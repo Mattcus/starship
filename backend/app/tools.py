@@ -69,9 +69,10 @@ def project_context(projects: list[Project], session: Session | None = None) -> 
     if not projects:
         return "No projects are currently stored in Starship."
     entries = []
+    grouped = tasks_by_project(session) if session is not None else {}
     for project in projects:
         status = project.status.strip().lower()
-        tasks = list_project_tasks(session, project.id) if session is not None and project.id is not None else []
+        tasks = grouped.get(project.id, [])
         lines = [
             f"- {project.title} (id {project.id}): status={project.status}; priority={project.priority}; progress={project.progress}%; deadline={project.deadline or 'none'}; updated={project.updated_at.isoformat()}"
         ]
@@ -184,6 +185,18 @@ def delete_project(session: Session, project_id: int) -> bool:
     session.delete(project)
     session.commit()
     return True
+
+
+def tasks_by_project(session: Session) -> dict[int, list[ProjectTask]]:
+    """Load every task in one query, grouped by project, in display order."""
+    grouped: dict[int, list[ProjectTask]] = {}
+    for task in session.exec(select(ProjectTask).order_by(ProjectTask.created_at, ProjectTask.id)).all():
+        grouped.setdefault(task.project_id, []).append(task)
+    return grouped
+
+
+def all_task_titles(session: Session) -> list[str]:
+    return list(session.exec(select(ProjectTask.title)).all())
 
 
 def list_project_tasks(session: Session, project_id: int) -> list[ProjectTask]:

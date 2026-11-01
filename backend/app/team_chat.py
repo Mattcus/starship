@@ -475,8 +475,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
     # also mentions a project name and priority (for example, "Make X high
     # priority"). The read-only overview shortcut is only for status questions.
     project_names = [project.title for project in tools.list_projects(session)]
-    task_names = [task.title for project in tools.list_projects(session)
-                  for task in tools.list_project_tasks(session, project.id or 0)]
+    task_names = tools.all_task_titles(session)
     requested_tool = ai.requested_action_tool(content, project_names=project_names, task_names=task_names)
     # Continue project intake in main and direct chats with the same policy.
     content = chat_policy.continue_project_intake(get_messages(session), content)
@@ -619,12 +618,13 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                 name, args = call["name"], call.get("arguments") or {}
                 if name == "list_projects":
                     projects = tools.list_projects(session)
+                    grouped = tools.tasks_by_project(session)
                     result = [{"id": p.id, "title": p.title, "status": p.status, "progress": p.progress,
                                "priority": p.priority, "deadline": p.deadline.isoformat() if p.deadline else None,
                                "description": p.description, "notes": p.notes,
                                "tasks": [{"id": task.id, "title": task.title, "status": task.status,
                                           "due_date": task.due_date.isoformat() if task.due_date else None}
-                                         for task in tools.list_project_tasks(session, p.id or 0)]}
+                                         for task in grouped.get(p.id, [])]}
                               for p in projects]
                 elif name == "list_opportunities":
                     result = [item.model_dump(mode="json") for item in tools.list_opportunities(session) if item.pipeline_stage not in {"closed", "declined", "archived"}]

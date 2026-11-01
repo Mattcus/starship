@@ -151,7 +151,8 @@ def next_steps(session: Session, now: datetime | None = None) -> dict:
                             "detail": f"{suggested_project.priority.title()} priority · no open tasks recorded",
                             "date": None, "project_id": suggested_project.id}
                            if suggested_project else None)
-    projects_finish = [finish_line(p, list(session.exec(select(ProjectTask).where(ProjectTask.project_id == p.id)).all())) for p in current_projects]
+    all_tasks = session.exec(select(ProjectTask)).all()
+    projects_finish = [finish_line(p, [task for task in all_tasks if task.project_id == p.id]) for p in current_projects]
     return {"generated_at": now.isoformat(), "calendar_fresh": calendar_fresh,
             "calendar_connected": calendar_service.configured(), "calendar_last_sync": latest_sync.isoformat() if latest_sync else None,
             "available_work_minutes_today": available_minutes,

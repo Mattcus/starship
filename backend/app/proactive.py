@@ -31,13 +31,14 @@ def _review_context(session: Session) -> str:
 
     projects = tools.list_projects(session)
     project_rows, task_rows = [], []
+    grouped = tools.tasks_by_project(session)
     for project in projects:
         project_rows.append(
             f"- {project.title} (project id {project.id}): work_type={project.work_type}; status={project.status}; priority={project.priority}; "
             f"progress={project.progress}%; deadline={project.deadline or 'none'} ({relative(project.deadline)}); "
             f"deadline_status={project.deadline_status}; scope_status={project.scope_status}"
         )
-        for task in tools.list_project_tasks(session, project.id or 0):
+        for task in grouped.get(project.id, []):
             task_rows.append(
                 f"- EXACT TRACKED TASK TITLE: {task.title!r}; project={project.title!r}; task_id={task.id}; "
                 f"status={task.status}; due={task.due_date or 'none'} ({relative(task.due_date)})"

@@ -251,6 +251,8 @@ async def scheduler_tick() -> None:
             session.commit()
             try:
                 briefing = await daily_briefings.create_daily_briefing(session, day=local_today)
+                if daily_briefings.notes_pending(briefing):
+                    briefing = await daily_briefings.create_daily_briefing(session, day=local_today, force=True)
                 key = f"daily-briefing-{local_today.isoformat()}"
                 if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None and count < settings.max_per_day:
                     content = json.loads(briefing.content)

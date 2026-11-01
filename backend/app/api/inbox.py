@@ -87,14 +87,17 @@ def get_daily_briefings(limit: int = 60, session: Session = Depends(session_dep)
 
 
 @router.get("/api/daily-briefings/today", dependencies=[Depends(require_auth)])
-async def get_today_briefing(session: Session = Depends(session_dep)):
-    row = await daily_briefings.create_daily_briefing(session)
+async def get_today_briefing(background_tasks: BackgroundTasks, session: Session = Depends(session_dep)):
+    row = await daily_briefings.create_daily_briefing(session, include_notes=False)
+    if daily_briefings.notes_pending(row):
+        background_tasks.add_task(daily_briefings.complete_pending_notes)
     return daily_briefings.briefing_json(row)
 
 
 @router.post("/api/daily-briefings/today/refresh", dependencies=[Depends(require_auth)])
-async def refresh_today_briefing(session: Session = Depends(session_dep)):
-    row = await daily_briefings.create_daily_briefing(session, force=True)
+async def refresh_today_briefing(background_tasks: BackgroundTasks, session: Session = Depends(session_dep)):
+    row = await daily_briefings.create_daily_briefing(session, force=True, include_notes=False)
+    background_tasks.add_task(daily_briefings.complete_pending_notes, regenerate=True)
     return daily_briefings.briefing_json(row)
 
 

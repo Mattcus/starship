@@ -26,8 +26,9 @@ def _date_window(day, timezone_name: str):
 def _snapshot(session: Session, day, timezone_name: str) -> dict:
     projects = tools.list_projects(session)
     project_rows = []
+    grouped = tools.tasks_by_project(session)
     for project in projects:
-        tasks = tools.list_project_tasks(session, project.id or 0)
+        tasks = grouped.get(project.id, [])
         done = [task for task in tasks if task.status in {"done", "completed"}]
         open_tasks = [task for task in tasks if task.status not in {"done", "completed"}]
         overdue = [task for task in open_tasks if task.due_date and task.due_date < day]
@@ -110,8 +111,12 @@ def _parse_notes(text: str, active: list[CrewMember]) -> list[dict]:
     return notes
 
 
-async def create_daily_briefing(session: Session, day=None, force: bool = False) -> DailyBriefing:
-    """Create today's briefing once, or refresh its current data on request."""
+async def create_daily_briefing(session: Session, day=None, force: bool = False, include_notes: bool = True) -> DailyBriefing:
+    """Create today's briefing once, or refresh its current data on request.
+
+    With include_notes=False the record-based briefing is saved immediately and
+    crew notes are left for a later background pass, so no page waits on a model.
+    """
     from datetime import date
 
     settings = _settings(session)
@@ -125,11 +130,17 @@ async def create_daily_briefing(session: Session, day=None, force: bool = False)
     row = session.exec(select(DailyBriefing).where(DailyBriefing.date_key == date_key)).first()
     if row is not None and not force:
         return row
+    previous_notes = []
+    if row is not None:
+        try:
+            previous_notes = json.loads(row.content).get("crew_notes") or []
+        except (TypeError, json.JSONDecodeError):
+            previous_notes = []
 
     snapshot = _snapshot(session, day, settings.timezone)
     active = list(session.exec(select(CrewMember).where(CrewMember.active.is_(True)).order_by(CrewMember.id)).all())
-    notes = []
-    if active:
+    notes = previous_notes
+    if active and include_notes:
         member = active[0]
         system = (
             f"You are preparing the daily Flammington Starship briefing for {day.isoformat()} ({settings.timezone}). "
@@ -155,6 +166,7 @@ async def create_daily_briefing(session: Session, day=None, force: bool = False)
 
     content = {**snapshot, "crew_notes": notes,
                "summary": _summary(snapshot),
+               "notes_pending": bool(active) and not include_notes and not notes,
                "generated_at": datetime.now(timezone.utc).isoformat(),
                "calendar_status": "synced" if snapshot["calendar_synced_at"] else "no_synced_events_in_window"}
     encoded = json.dumps(content, ensure_ascii=False)
@@ -168,6 +180,24 @@ async def create_daily_briefing(session: Session, day=None, force: bool = False)
     session.commit()
     session.refresh(row)
     return row
+
+
+def notes_pending(row: DailyBriefing) -> bool:
+    try:
+        return bool(json.loads(row.content).get("notes_pending"))
+    except (TypeError, json.JSONDecodeError):
+        return False
+
+
+async def complete_pending_notes(day=None, regenerate: bool = False) -> None:
+    """Background pass: add (or, on refresh, rewrite) crew notes for a saved briefing."""
+    from .db import engine
+    with Session(engine) as session:
+        settings = _settings(session)
+        day = day or datetime.now(ZoneInfo(settings.timezone)).date()
+        row = session.exec(select(DailyBriefing).where(DailyBriefing.date_key == day.isoformat())).first()
+        if row is not None and (regenerate or notes_pending(row)):
+            await create_daily_briefing(session, day=day, force=True)
 
 
 def _summary(snapshot: dict) -> str:

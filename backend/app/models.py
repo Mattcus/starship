@@ -25,6 +25,52 @@ class Project(SQLModel, table=True):
     notes: str = ""
     deadline_status: str = "unknown"
     scope_status: str = "unknown"
+    goal_id: Optional[int] = Field(default=None, foreign_key="goal.id", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Goal(SQLModel, table=True):
+    """A life or career outcome that projects, income and check-ins roll up to."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=200)
+    area: str = Field(default="career", index=True)
+    why: str = ""
+    target_date: Optional[date] = None
+    metric_label: str = ""
+    target_value: Optional[float] = None
+    current_value: Optional[float] = None
+    status: str = Field(default="active", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Commitment(SQLModel, table=True):
+    """Something Marcus said he would do on a given day, for crew accountability."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=240)
+    for_date: date = Field(index=True)
+    status: str = Field(default="open", index=True)
+    crew_member_id: Optional[int] = Field(default=None, foreign_key="crewmember.id", index=True)
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id", index=True)
+    task_id: Optional[int] = Field(default=None, foreign_key="projecttask.id")
+    note: str = ""
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Invoice(SQLModel, table=True):
+    """Money that is owed or expected, separate from payments actually received."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="project.id", index=True)
+    title: str = Field(min_length=1, max_length=200)
+    amount_cents: int = Field(gt=0)
+    currency: str = "AUD"
+    issued_on: Optional[date] = None
+    due_on: Optional[date] = Field(default=None, index=True)
+    status: str = Field(default="sent", index=True)
+    paid_income_id: Optional[int] = Field(default=None, foreign_key="receivedincome.id")
+    note: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
@@ -205,6 +251,7 @@ class ChatThread(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     member_id: int = Field(foreign_key="crewmember.id", index=True)
     title: str = "Crew conversation"
+    last_read_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
@@ -218,7 +265,9 @@ class ChatMessage(SQLModel, table=True):
     model_name: str = ""
     approval_action: str = ""
     approval_status: str = ""
-    created_at: datetime = Field(default_factory=now_utc)
+    # chat, check_in, follow_up or handoff: crew-initiated messages are labelled.
+    kind: str = "chat"
+    created_at: datetime = Field(default_factory=now_utc, index=True)
 
 
 class TeamChatMessage(SQLModel, table=True):
@@ -230,7 +279,8 @@ class TeamChatMessage(SQLModel, table=True):
     model_name: str = ""
     approval_action: str = ""
     approval_status: str = ""
-    created_at: datetime = Field(default_factory=now_utc)
+    kind: str = "chat"
+    created_at: datetime = Field(default_factory=now_utc, index=True)
 
 
 class ClaudeUsage(SQLModel, table=True):
@@ -295,6 +345,7 @@ class ProposedBlock(SQLModel, table=True):
     reason: str = ""
     status: str = Field(default="proposed", index=True)
     created_by: str = "user"
+    plan_batch: str = Field(default="", index=True)
     external_uid: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
@@ -339,6 +390,7 @@ class NotificationSettings(SQLModel, table=True):
     quiet_hours: str = "22:00-08:00"
     timezone: str = "Australia/Melbourne"
     max_per_day: int = 8
+    team_chat_last_read_at: Optional[datetime] = None
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 

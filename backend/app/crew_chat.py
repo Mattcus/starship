@@ -206,7 +206,7 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
     requested_tool = ai.requested_action_tool(
         content,
         project_names=[project.title for project in current_projects],
-        task_names=[task.title for project in current_projects for task in tools.list_project_tasks(session, project.id or 0)],
+        task_names=tools.all_task_titles(session),
     )
     content = chat_policy.continue_project_intake(get_messages(session, thread.id or 0), content)
     if content != get_messages(session, thread.id or 0)[-1].content:
@@ -286,12 +286,13 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     if "projects.read" not in member_permissions(member):
                         result = {"error": "This crew member does not have permission to read projects."}
                     else:
+                        grouped = tools.tasks_by_project(session)
                         result = [{"id": p.id, "title": p.title, "status": p.status, "progress": p.progress,
                                    "priority": p.priority, "deadline": p.deadline.isoformat() if p.deadline else None,
                                    "description": p.description, "notes": p.notes,
                                    "tasks": [{"id": task.id, "title": task.title, "status": task.status,
                                               "due_date": task.due_date.isoformat() if task.due_date else None}
-                                             for task in tools.list_project_tasks(session, p.id or 0)]}
+                                             for task in grouped.get(p.id, [])]}
                                   for p in tools.list_projects(session)]
                 elif name == "list_opportunities":
                     result = [item.model_dump(mode="json") for item in tools.list_opportunities(session) if item.pipeline_stage not in {"closed", "declined", "archived"}]
