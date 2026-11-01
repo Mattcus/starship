@@ -58,15 +58,15 @@ def _system_prompt(crew: list[CrewMember], memories: list[Memory], projects: lis
     from zoneinfo import ZoneInfo
     from .notifications import settings_for
     try:
-        current_date = datetime.now(ZoneInfo(settings_for(session).timezone)).date().isoformat()
+        current_date = datetime.now(ZoneInfo(settings_for(session).timezone)).strftime("%A %d %B %Y (%Y-%m-%d), %-I:%M %p local time")
     except Exception:
-        current_date = datetime.now(timezone.utc).date().isoformat()
+        current_date = datetime.now(timezone.utc).strftime("%A %d %B %Y (%Y-%m-%d)")
     needs_calendar = bool(re.search(r"\b(calendar|schedule|event|availability|free time|week|today|tomorrow|tonight|deadline|due date|work block)\b", latest_message, re.I))
     needs_opportunities = bool(re.search(r"\b(opportunit(?:y|ies)|grant|competition|funding|job|contract|publicity|showcase|festival|call for entries)\b", latest_message, re.I))
     opportunity_context = tools.opportunity_context(session) if needs_opportunities else "Not loaded for this turn; consult opportunity records only if the user's request makes them relevant."
     calendar_context = calendar_service.context(session) if needs_calendar else "Not loaded for this turn; consult calendar records only if the user's request makes them relevant."
     return f"""You are the user's personal AI crew. {style}{direct_role}
-Today's date is {current_date}. Verify current events, deadlines, progress, and completion against Starship records. Never describe a past date as upcoming.
+AUTHORITATIVE CLOCK: it is {current_date}. Use this exact weekday and date; never work out today's date from calendar entries or proposed blocks. Verify current events, deadlines, progress, and completion against Starship records. Never describe a past date as upcoming.
 Calendar rule: event times are in the explicit local timezone supplied with each event; never infer weekdays or read UTC timestamps as local. An all-day event occupies its local date only; its midnight storage timestamp is not an appointment or work session.
 Active roster:
 {roster or '- No active crew members.'}
