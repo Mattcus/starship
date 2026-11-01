@@ -160,3 +160,29 @@ def test_tool_turns_translate_to_anthropic_messages():
     assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant", "user"]
     assert messages[3]["content"][0] == {"type": "tool_use", "id": "call_1", "name": "list_projects", "input": {}}
     assert messages[4]["content"][0] == {"type": "tool_result", "tool_use_id": "call_1", "content": "[]"}
+
+
+def test_a_day_plan_mentioning_an_overview_still_reaches_the_model(monkeypatch):
+    plan = ("Good Morning crew, today my priorities are to work on the Bravado Score, starting from scratch after a "
+            "meeting with the director and receiving picture lock. Then we'll have a quick at-home overview of Georgy "
+            "Girl, going over entrances and exits and lighting up my lines. Then it's off to the theatre for another "
+            "dress rehearsal in the evening.")
+    with make_session() as db:
+        crew(db)
+        db.add_all([Project(title="Bravado Score", status="active"), Project(title="Georgy Girl", status="active")])
+        db.commit()
+        assert team_chat._current_project_overview(db, plan) is None
+        assert team_chat._current_project_overview(db, "We had an overview of Georgy Girl.") is None
+        assert team_chat._current_project_overview(db, "Can you give me an overview of Georgy Girl?").startswith(
+            "Current Starship record for Georgy Girl")
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+        monkeypatch.setenv("STARSHIP_PREVIEW", "false")
+        assert team_chat._current_project_overview(db, "Can you give me an overview of Georgy Girl?") is None
+
+        async def fake_claude(model, messages, tool_schemas, timeout, max_output, force_tool=None):
+            return ai.Completion("Big day. Bravado first while you're fresh.", [], "claude", model, 3000, 50)
+
+        monkeypatch.setattr(ai, "claude_chat", fake_claude)
+        messages = asyncio.run(team_chat.send_message(db, plan))
+        assert (messages[-1].content, messages[-1].provider) == ("Big day. Bravado first while you're fresh.", "claude")

@@ -340,7 +340,19 @@ def _recover_explicit_multi_project_update(session: Session, request: str, force
 
 
 def _current_project_overview(session: Session, request: str) -> str | None:
-    """Answer direct project overview/status requests from the live record only."""
+    """Answer a short, direct project status question from the live record only.
+
+    This shortcut exists for the small local model. Claude reads the same
+    records itself, and longer messages (a plan for the day that happens to say
+    "overview of Georgy Girl") need a real reply, not a record dump.
+    """
+    from . import chat_model
+    if chat_model.claude_selected(session):
+        return None
+    if len(request) > 160 or len(re.findall(r"[.!?](?:\s|$)", request.strip())) > 1:
+        return None
+    if not re.search(r"\?\s*$|^\s*(?:can|could|would|give|show|tell|what|where|how)\b", request, re.IGNORECASE):
+        return None
     asks_overview = re.search(
         r"\b(?:overview|current status|status currently|status of|tell me about|what do you know about|update on|where .* stand)\b",
         request,
