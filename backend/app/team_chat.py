@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_policy, deep_reasoning, tools
+from . import ai, approvals, calendar_service, chat_policy, crew_actions, crew_life, deep_reasoning, tools
 from .models import CrewMember, Memory, Project, ProjectTask, ProposedBlock, TeamChatMessage
 
 log = logging.getLogger(__name__)
@@ -84,6 +84,9 @@ Current contacts and opportunities from Starship:
 Calendar and availability:
 {calendar_context}
 Use calendar and opportunity records only when relevant to the user's current message. You may propose calendar blocks when useful. A proposal remains pending until Marcus approves it; do not claim it has been scheduled.
+
+{crew_life.goals_context(session)}
+This is the whole crew's shared room. Each member speaks in their own established voice and only on their own remit; when a member hands a thread over from a private chat, the invited members respond to that summary directly.
 
 Saved context:
 {memory_context or '- No saved memories.'}"""
@@ -381,8 +384,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
     live_context_query = current_project_query or calendar_query or addressed_member is not None
     # Chat history and memories are not evidence for live calendar/project facts,
     # and should not steer a direct member consultation outside that member's remit.
-    memories = [] if live_context_query else list(session.exec(select(Memory).where(Memory.category != "project_state")
-                                 .order_by(Memory.importance.desc(), Memory.updated_at.desc()).limit(25)).all())
+    memories = [] if live_context_query else crew_life.relevant_memories(session, content)
     active = [member for member in crew if member.active]
     role_speaker = _default_crew_speaker(content, crew)
     model_member = addressed_member or next((item for item in active if item.name.casefold() == role_speaker.casefold()), None) or (active[0] if active else CrewMember(name="The Crew", backend="ollama"))
@@ -525,8 +527,8 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                         return get_messages(session)
                     except (KeyError, TypeError, ValueError) as exc:
                         result = {"error": str(exc)}
-                elif name in {"record_received_income", "create_project", "update_project", "update_projects", "create_crew_member", "update_crew_member", "create_project_task", "update_project_task"}:
-                    if name == "record_received_income":
+                elif name in {"record_received_income", "create_project", "update_project", "update_projects", "create_crew_member", "update_crew_member", "create_project_task", "update_project_task"} | (crew_actions.WRITE_TOOLS - {"bring_in_crew"}):
+                    if name == "record_received_income" or name in crew_actions.WRITE_TOOLS:
                         result = _queue_proposal(session, name, args, speaker=model_member.name,
                                                 provider=provider, model=model)
                         if result.get("approval_required"):
@@ -575,3 +577,30 @@ def resolve_approval(session: Session, message: TeamChatMessage, approve: bool) 
     session.commit()
     session.refresh(message)
     return message
+
+
+async def handoff_replies(member_ids: list[int], summary: str, from_member: str = "") -> None:
+    """After a private chat is moved here, each invited member answers the handoff."""
+    from .db import engine
+    with Session(engine) as session:
+        crew = list(session.exec(select(CrewMember).order_by(CrewMember.name)).all())
+        projects = tools.list_projects(session)
+        for member_id in member_ids:
+            member = session.get(CrewMember, member_id)
+            if member is None or not member.active:
+                continue
+            system = _system_prompt(crew, [], projects, "crew", session, member, summary)
+            system += (f"\n{from_member or 'A teammate'} has just brought you into Main Chat with this summary: {summary}\n"
+                       f"Reply as {member.name} only: your own view in your remit, one concrete suggestion, and a question if you need one. Do not prefix your name.")
+            try:
+                completion = await ai.complete(member, [{"role": "system", "content": system},
+                                                        {"role": "user", "content": summary}], tool_schemas=[])
+                text = completion.text.strip()
+            except Exception:
+                log.warning("Handoff reply unavailable for crew member %s", member_id)
+                text = ""
+            session.add(TeamChatMessage(role="assistant", speaker=member.name, kind="handoff",
+                                        content=text or f"I'm here. I've read {from_member or 'the'} summary and will pick this up as soon as my model is available.",
+                                        provider=getattr(completion, "provider", "") if text else "",
+                                        model_name=getattr(completion, "model", "") if text else ""))
+            session.commit()

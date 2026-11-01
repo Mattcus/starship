@@ -277,6 +277,16 @@ def immediate_alert_priority(action_priority_score: int) -> bool:
     return int(action_priority_score) >= 85
 
 
+def _feedback_examples(session: Session) -> str:
+    """Recent thumbs-up/down on recommendations, so scoring learns Marcus's taste."""
+    rows = session.exec(select(Opportunity).where(Opportunity.recommendation_feedback.in_(["useful", "not_useful"]))
+                        .order_by(Opportunity.updated_at.desc()).limit(12)).all()
+    if not rows:
+        return ""
+    lines = [f"- {'USEFUL' if row.recommendation_feedback == 'useful' else 'NOT USEFUL'}: {row.title} ({row.opportunity_type}; {row.organisation or 'unknown organisation'})" for row in rows]
+    return "\nMarcus's recent feedback on past recommendations (score similar items accordingly):\n" + "\n".join(lines)
+
+
 def _profile_context(session: Session) -> str:
     profile = session.get(UserProfile, 1) or UserProfile()
     projects = tools.list_projects(session)
@@ -285,7 +295,8 @@ def _profile_context(session: Session) -> str:
             f"Professional profile: {profile.name}\n{profile.bio}\nSkills: {profile.skills}\n"
             f"Projects and ventures: {profile.portfolio_links}\n"
             f"Strategic priorities: {profile.professional_priorities}\nFlexibility preferences: {profile.flexibility_preferences}\n"
-            "Active Starship projects: " + ("; ".join(f"{p.title} — {p.description[:300]} (tags: {p.tags})" for p in active[:20]) or "none recorded"))
+            "Active Starship projects: " + ("; ".join(f"{p.title} — {p.description[:300]} (tags: {p.tags})" for p in active[:20]) or "none recorded")
+            + _feedback_examples(session))
 
 
 def _opportunity_analyst(session: Session, source: OpportunitySource, candidate: dict):
@@ -445,6 +456,11 @@ async def _process_candidate(session: Session, source: OpportunitySource, candid
     event_start = _as_datetime(analyzed.get("event_start_at"))
     event_end = _as_datetime(analyzed.get("event_end_at"))
     title = str(analyzed.get("title") or candidate["title"]).strip()[:240]
+    if prior is None and deadline and deadline < now.date():
+        # Already closed: remember it so it is not re-analyzed, but don't add it.
+        _remember_candidate(session, source, canonical, item_hash, "expired", now)
+        session.commit()
+        return 0
     if prior is None:
         similar = _similar_existing(session, title, canonical, event_date)
         if similar is not None:

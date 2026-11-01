@@ -213,6 +213,11 @@ async def scheduler_tick() -> None:
         # Two deliberate check-in windows make the cadence predictable while
         # keeping quiet hours in control. A separate source key prevents the
         # evening review from being deduplicated against the morning one.
+        if local_now.hour >= 10 and count < settings.max_per_day and not in_quiet_hours(now, settings):
+            for nudge in proactive.follow_ups(session, local_today, budget=min(2, settings.max_per_day - count)):
+                if nudge.id is not None:
+                    new_nudge_ids.append(nudge.id)
+                    count += 1
         # Save reminders before any model call below. An open SQLite write
         # transaction during a slow model request blocks every app write.
         session.commit()

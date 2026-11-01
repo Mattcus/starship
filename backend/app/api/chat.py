@@ -157,7 +157,7 @@ async def post_member_chat(member_id: int, body: ChatSendRequest, background_tas
 
 
 @router.post("/api/chat/approvals/{message_id}", dependencies=[Depends(require_auth)])
-async def approve_chat_action(message_id: int, body: ApprovalRequest, session: Session = Depends(session_dep)):
+async def approve_chat_action(message_id: int, body: ApprovalRequest, background_tasks: BackgroundTasks, session: Session = Depends(session_dep)):
     message = session.get(ChatMessage, message_id)
     if message is None:
         raise HTTPException(404, "Proposal not found")
@@ -167,7 +167,12 @@ async def approve_chat_action(message_id: int, body: ApprovalRequest, session: S
         calendar_result = await _resolve_chat_calendar_action(session, message, body.approved)
         if calendar_result is not None:
             return calendar_result
-        return crew_chat.resolve_approval(session, message, body.approved)
+        resolved = crew_chat.resolve_approval(session, message, body.approved)
+        action = json.loads(resolved.approval_action or "{}")
+        if body.approved and action.get("tool") == "bring_in_crew":
+            args = action.get("arguments", {})
+            background_tasks.add_task(team_chat.handoff_replies, args.get("member_ids", []), args.get("summary", ""), args.get("from_member", ""))
+        return resolved
     except ValueError as exc:
         session.rollback()
         raise HTTPException(409, str(exc)) from exc

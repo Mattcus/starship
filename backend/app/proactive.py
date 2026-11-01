@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, select
 
-from . import ai, calendar_service, tools
+from . import ai, calendar_service, crew_life, tools
 from .models import CalendarEvent, CrewMember, FinancialProfile, Nudge, Opportunity, Project, ProactiveReview, ReceivedIncome
 
 log = logging.getLogger(__name__)
@@ -125,9 +125,11 @@ async def review_member(session: Session, member: CrewMember, source_key: str) -
         return None
     context = _review_context(session)
     slot = source_key.rsplit("-", 1)[-1]
-    cadence = ("morning start-of-day check-in: identify today's most meaningful next action, account for deadlines and calendar availability, and offer one concrete suggestion for any usable open work window"
+    cadence = ("morning start-of-day check-in: identify today's most meaningful next action, account for deadlines and calendar availability, "
+               "and ask Marcus what he will commit to today (suggest one specific commitment if none is recorded for today)"
                if slot == "morning" else
-               "evening check-out: help Marcus close the day gently, acknowledge shipped progress when records show it, name any deadline risk, and choose one small next action for tomorrow")
+               "evening check-out: ask how today's recorded commitments went (name them), acknowledge shipped progress when records show it, "
+               "name any deadline risk, and choose one small next action for tomorrow")
     name = member.name.casefold()
     if name == "eleanor":
         remit = "Lead on practical execution: recommend one next action, resolve a project blocker or deadline uncertainty, and identify realistic jobs or funding that can support the chosen plan. Protect focus; do not suggest switching projects just because another idea is newer."
@@ -141,7 +143,13 @@ async def review_member(session: Session, member: CrewMember, source_key: str) -
 Personality: {member.personality or 'thoughtful and practical'}
 Your specific remit: {remit}
 This is the scheduled {slot} check-in ({cadence}). Send one concise, useful message at this scheduled check-in. Ground suggestions in current records, and be transparent if the calendar is not freshly synced. If there are no projects yet, make the check-in useful by reminding Marcus that he can create a project by chatting with the crew; do not invent work or import old personal memories. Use only the current project, explicit tracked-task, opportunity, and calendar rows below. No saved memories or earlier chat history are supplied. Never invent a tracked task or say a task is being tracked unless its exact title appears in EXPLICIT TRACKED TASK RECORDS. Do not derive dates or weekdays; use the app-calculated day offsets and supplied weekday/date. Do not describe an event as an early-morning or late-night work session unless the calendar row gives that exact local time. A completed project has no open work unless explicitly reopened. For a scheduled check-in, do not skip the message: if no deadline, opportunity, task, or progress item needs attention, offer a light accountability prompt grounded in the current empty or quiet state.
+You are messaging Marcus directly in your private chat with him, so write as yourself, conversationally; he can reply to you there.
+How you work: {crew_life.voice_guidance(member, tools.list_crew(session))}
+Your recent background work:
+{crew_life.member_recent_work(session, member)}
 Return only JSON: {{"should_message": true, "title": "short title", "message": "one concise message in your own voice"}}.
+
+{crew_life.goals_context(session)}
 
 {context}"""
     result = "fallback_message"
@@ -186,9 +194,64 @@ Return only JSON: {{"should_message": true, "title": "short title", "message": "
                       crew_member_id=member.id, source_key=source_key)
         session.add(nudge)
         session.flush()
+    if nudge is not None:
+        # The check-in also lands in the member's own chat tab, so Marcus can reply.
+        crew_life.post_crew_message(session, member, nudge.message, kind="check_in")
     session.add(ProactiveReview(source_key=source_key, crew_member_id=member.id or 0, result=result,
                                 created_at=datetime.now(timezone.utc)))
     session.commit()
     if nudge:
         session.refresh(nudge)
     return nudge
+
+
+def _member_named(session: Session, *names: str) -> CrewMember | None:
+    for name in names:
+        member = session.exec(select(CrewMember).where(CrewMember.name == name, CrewMember.active.is_(True))).first()
+        if member:
+            return member
+    return session.exec(select(CrewMember).where(CrewMember.active.is_(True)).order_by(CrewMember.id)).first()
+
+
+def follow_ups(session: Session, today, budget: int) -> list[Nudge]:
+    """Daily, deterministic follow-ups a real team would raise: stalled applications,
+    overdue invoices and relationships going cold. Each lands in the owner's chat."""
+    from .models import Contact, Invoice
+    created: list[Nudge] = []
+    week = today.strftime("%G-W%V")
+    candidates = []
+    stale_cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+    for item in session.exec(select(Opportunity).where(Opportunity.pipeline_stage.in_(["applied", "follow_up"]))).all():
+        updated = item.updated_at if item.updated_at.tzinfo else item.updated_at.replace(tzinfo=timezone.utc)
+        if updated <= stale_cutoff:
+            owner = _member_named(session, item.recommended_by or "", "Clara" if item.opportunity_type in {"publicity", "press", "showcase"} else "Maya")
+            days = (datetime.now(timezone.utc) - updated).days
+            candidates.append((f"follow-up-opportunity-{item.id}-{week}", owner, f"Follow up on {item.title}",
+                               f"It's been {days} days since anything moved on {item.title}. Want me to draft a short, friendly follow-up, "
+                               "or should we close it off so it stops taking up headspace?"))
+    for invoice in session.exec(select(Invoice).where(Invoice.status == "sent", Invoice.due_on < today)).all():
+        owner = _member_named(session, "Maya", "Eleanor")
+        days = (today - invoice.due_on).days
+        candidates.append((f"follow-up-invoice-{invoice.id}-{week}", owner, f"Invoice overdue: {invoice.title}",
+                           f"{invoice.title} (${invoice.amount_cents / 100:,.2f}) is {days} day{'s' if days != 1 else ''} past due. "
+                           "A polite nudge now is normal and protects your cash flow. Want me to help word it? If it's been paid, mark it paid and I'll log the income."))
+    cold_cutoff = datetime.now(timezone.utc) - timedelta(days=60)
+    for contact in session.exec(select(Contact).where(Contact.last_contacted.is_not(None), Contact.relationship_status.notin_(["archived", "inactive", "do_not_contact", "declined"]))).all():
+        last = contact.last_contacted if contact.last_contacted.tzinfo else contact.last_contacted.replace(tzinfo=timezone.utc)
+        if last <= cold_cutoff:
+            owner = _member_named(session, "Clara")
+            candidates.append((f"follow-up-contact-{contact.id}-{today:%Y-%m}", owner, f"Reconnect with {contact.name}",
+                               f"You haven't been in touch with {contact.name}{' at ' + contact.organisation if contact.organisation else ''} for over two months. "
+                               "A short, genuine update on what you're making is a good reason to reach out. Want a draft?"))
+    for key, owner, title, message in candidates:
+        if len(created) >= budget or owner is None:
+            break
+        if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is not None:
+            continue
+        nudge = Nudge(title=f"{owner.name}: {title}", message=message, kind="follow_up", crew_member_id=owner.id, source_key=key)
+        session.add(nudge)
+        crew_life.post_crew_message(session, owner, message, kind="follow_up")
+        session.flush()
+        created.append(nudge)
+    session.commit()
+    return created

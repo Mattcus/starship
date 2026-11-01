@@ -1,0 +1,234 @@
+"""Approval-gated actions for goals, commitments, invoices and crew handoffs."""
+from datetime import date, datetime, timezone
+
+from sqlmodel import Session, select
+
+from .models import Commitment, CrewMember, Goal, Invoice, Project, TeamChatMessage
+
+GOAL_AREAS = {"career", "creative", "financial", "wellbeing", "life"}
+GOAL_FIELDS = {"title", "area", "why", "target_date", "metric_label", "target_value", "current_value", "tracks", "status"}
+
+TOOLS = [
+    {"type": "function", "function": {
+        "name": "set_commitment",
+        "description": "Propose recording something Marcus says he will do (today unless he names a day), so the crew can follow up on it. Use his words; one commitment per call.",
+        "parameters": {"type": "object", "properties": {
+            "title": {"type": "string"}, "for_date": {"type": ["string", "null"], "description": "YYYY-MM-DD; null means today"},
+            "project_id": {"type": ["integer", "null"]}, "note": {"type": "string"},
+        }, "required": ["title"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "update_commitment",
+        "description": "Propose marking a recorded commitment done, missed or dropped when Marcus reports on it.",
+        "parameters": {"type": "object", "properties": {
+            "commitment_id": {"type": "integer"}, "status": {"type": "string", "enum": ["open", "done", "missed", "dropped"]},
+            "note": {"type": "string"},
+        }, "required": ["commitment_id", "status"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "create_goal",
+        "description": "Propose a life or career goal Marcus has stated. Only use details he gave; ask about the why or a target date if it would help.",
+        "parameters": {"type": "object", "properties": {
+            "title": {"type": "string"}, "area": {"type": "string", "enum": sorted(GOAL_AREAS)}, "why": {"type": "string"},
+            "target_date": {"type": ["string", "null"]}, "metric_label": {"type": "string"},
+            "target_value": {"type": ["number", "null"]}, "current_value": {"type": ["number", "null"]},
+        }, "required": ["title", "area"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "update_goal",
+        "description": "Propose changes to an existing goal, such as progress toward its target or a new status.",
+        "parameters": {"type": "object", "properties": {
+            "goal_id": {"type": "integer"}, "changes": {"type": "object", "properties": {
+                "title": {"type": "string"}, "area": {"type": "string", "enum": sorted(GOAL_AREAS)}, "why": {"type": "string"},
+                "target_date": {"type": ["string", "null"]}, "metric_label": {"type": "string"},
+                "target_value": {"type": ["number", "null"]}, "current_value": {"type": ["number", "null"]},
+                "status": {"type": "string", "enum": ["active", "achieved", "paused", "dropped"]},
+            }, "additionalProperties": False},
+        }, "required": ["goal_id", "changes"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "record_invoice",
+        "description": "Propose tracking money Marcus has invoiced or is owed (not yet received) for a project.",
+        "parameters": {"type": "object", "properties": {
+            "project_id": {"type": "integer"}, "title": {"type": "string"}, "amount": {"type": "number", "exclusiveMinimum": 0},
+            "due_on": {"type": ["string", "null"]}, "issued_on": {"type": ["string", "null"]}, "note": {"type": "string"},
+        }, "required": ["project_id", "title", "amount"], "additionalProperties": False},
+    }},
+]
+
+HANDOFF_TOOL = {"type": "function", "function": {
+    "name": "bring_in_crew",
+    "description": "Propose moving this conversation to Main Chat and bringing in one or more teammates whose expertise is needed. Write a short summary of the situation for them.",
+    "parameters": {"type": "object", "properties": {
+        "member_names": {"type": "array", "items": {"type": "string"}},
+        "summary": {"type": "string", "description": "What the teammates need to know, in two or three sentences."},
+    }, "required": ["member_names", "summary"], "additionalProperties": False},
+}}
+
+WRITE_TOOLS = {tool["function"]["name"] for tool in TOOLS} | {"bring_in_crew"}
+
+
+def _date(value) -> date | None:
+    if value in (None, ""):
+        return None
+    return date.fromisoformat(str(value)[:10])
+
+
+def _today(session: Session) -> date:
+    from .crew_life import local_today
+    return local_today(session)
+
+
+def _build_set_commitment(session: Session, args: dict) -> dict:
+    title = str(args.get("title", "")).strip()[:240]
+    if not title:
+        return {"error": "What should the commitment say?"}
+    try:
+        for_date = _date(args.get("for_date")) or _today(session)
+    except ValueError:
+        return {"error": "Use YYYY-MM-DD for the commitment date."}
+    project_id = args.get("project_id")
+    if project_id is not None and session.get(Project, int(project_id)) is None:
+        project_id = None
+    payload = {"title": title, "for_date": for_date.isoformat(), "project_id": project_id,
+               "note": str(args.get("note", ""))[:500], "crew_member_id": args.get("crew_member_id")}
+    when = "today" if for_date == _today(session) else for_date.strftime("%a %d %b")
+    return {"summary": f"Commit to {when}: {title}", "action": {"tool": "set_commitment", "arguments": payload}}
+
+
+def _apply_set_commitment(session: Session, args: dict) -> None:
+    session.add(Commitment(title=args["title"], for_date=date.fromisoformat(args["for_date"]), project_id=args.get("project_id"),
+                           crew_member_id=args.get("crew_member_id"), note=args.get("note", "")))
+    session.commit()
+
+
+def _build_update_commitment(session: Session, args: dict) -> dict:
+    commitment = session.get(Commitment, int(args.get("commitment_id", 0)))
+    status = str(args.get("status", ""))
+    if commitment is None:
+        return {"error": "I couldn't find that commitment."}
+    if status not in {"open", "done", "missed", "dropped"}:
+        return {"error": "Status must be open, done, missed or dropped."}
+    payload = {"commitment_id": commitment.id, "status": status, "note": str(args.get("note", ""))[:500]}
+    return {"summary": f"Mark commitment {status}: {commitment.title}", "action": {"tool": "update_commitment", "arguments": payload}}
+
+
+def _apply_update_commitment(session: Session, args: dict) -> None:
+    commitment = session.get(Commitment, int(args["commitment_id"]))
+    if commitment is None:
+        raise ValueError("The commitment no longer exists.")
+    commitment.status = args["status"]
+    if args.get("note"):
+        commitment.note = args["note"]
+    commitment.updated_at = datetime.now(timezone.utc)
+    session.add(commitment)
+    session.commit()
+
+
+def _clean_goal_fields(raw: dict) -> dict:
+    changes = {key: value for key, value in raw.items() if key in GOAL_FIELDS}
+    if "area" in changes and changes["area"] not in GOAL_AREAS:
+        changes["area"] = "life"
+    if "target_date" in changes:
+        changes["target_date"] = _date(changes["target_date"]).isoformat() if changes["target_date"] else None
+    for key in ("target_value", "current_value"):
+        if key in changes and changes[key] is not None:
+            changes[key] = float(changes[key])
+    return changes
+
+
+def _build_create_goal(session: Session, args: dict) -> dict:
+    try:
+        fields = _clean_goal_fields(args)
+    except ValueError:
+        return {"error": "Use YYYY-MM-DD for the goal's target date."}
+    if not str(fields.get("title", "")).strip():
+        return {"error": "A goal needs a title."}
+    fields.setdefault("area", "career")
+    return {"summary": f"Add goal ({fields['area']}): {fields['title']}", "action": {"tool": "create_goal", "arguments": fields}}
+
+
+def _apply_create_goal(session: Session, args: dict) -> None:
+    data = dict(args)
+    data["target_date"] = _date(data.get("target_date"))
+    session.add(Goal(**data))
+    session.commit()
+
+
+def _build_update_goal(session: Session, args: dict) -> dict:
+    goal = session.get(Goal, int(args.get("goal_id", 0)))
+    if goal is None:
+        return {"error": "I couldn't find that goal."}
+    try:
+        changes = _clean_goal_fields(args.get("changes") or {})
+    except ValueError:
+        return {"error": "Use YYYY-MM-DD for the goal's target date."}
+    if not changes:
+        return {"error": "No goal fields were provided."}
+    return {"summary": f"Update goal: {goal.title}", "action": {"tool": "update_goal", "arguments": {"goal_id": goal.id, "changes": changes}}}
+
+
+def _apply_update_goal(session: Session, args: dict) -> None:
+    goal = session.get(Goal, int(args["goal_id"]))
+    if goal is None:
+        raise ValueError("The goal no longer exists.")
+    for key, value in args["changes"].items():
+        setattr(goal, key, _date(value) if key == "target_date" else value)
+    goal.updated_at = datetime.now(timezone.utc)
+    session.add(goal)
+    session.commit()
+
+
+def _build_record_invoice(session: Session, args: dict) -> dict:
+    project = session.get(Project, int(args.get("project_id", 0) or 0))
+    if project is None:
+        return {"error": "Which project is this invoice for?"}
+    try:
+        amount = float(args.get("amount", 0))
+        due_on, issued_on = _date(args.get("due_on")), _date(args.get("issued_on"))
+    except (TypeError, ValueError):
+        return {"error": "I need a valid amount and YYYY-MM-DD dates for the invoice."}
+    if amount <= 0:
+        return {"error": "The invoice amount must be greater than zero."}
+    payload = {"project_id": project.id, "title": str(args.get("title") or f"Invoice for {project.title}")[:200],
+               "amount": round(amount, 2), "due_on": due_on.isoformat() if due_on else None,
+               "issued_on": issued_on.isoformat() if issued_on else None, "note": str(args.get("note", ""))[:500]}
+    due = f", due {due_on.isoformat()}" if due_on else ""
+    return {"summary": f"Track invoice ${amount:,.2f} for {project.title}{due}", "action": {"tool": "record_invoice", "arguments": payload}}
+
+
+def _apply_record_invoice(session: Session, args: dict) -> None:
+    if session.get(Project, int(args["project_id"])) is None:
+        raise ValueError("The linked project no longer exists.")
+    session.add(Invoice(project_id=int(args["project_id"]), title=args["title"], amount_cents=round(float(args["amount"]) * 100),
+                        due_on=_date(args.get("due_on")), issued_on=_date(args.get("issued_on")), note=args.get("note", "")))
+    session.commit()
+
+
+def _build_bring_in_crew(session: Session, args: dict) -> dict:
+    names = [str(name).strip() for name in args.get("member_names") or [] if str(name).strip()]
+    crew = list(session.exec(select(CrewMember).where(CrewMember.active.is_(True))).all())
+    invited = [member for member in crew if any(member.name.casefold() == name.casefold() for name in names)
+               and member.id != args.get("from_member_id")]
+    summary = str(args.get("summary", "")).strip()[:1200]
+    if not invited:
+        return {"error": "Name an active teammate to bring in."}
+    if not summary:
+        return {"error": "Write a short summary for your teammates first."}
+    payload = {"member_ids": [member.id for member in invited], "summary": summary,
+               "from_member_id": args.get("from_member_id"), "from_member": args.get("from_member", "")}
+    return {"summary": f"Move this to Main Chat and bring in {', '.join(member.name for member in invited)}",
+            "action": {"tool": "bring_in_crew", "arguments": payload}}
+
+
+def _apply_bring_in_crew(session: Session, args: dict) -> None:
+    names = [member.name for member in (session.get(CrewMember, member_id) for member_id in args["member_ids"]) if member]
+    session.add(TeamChatMessage(role="assistant", speaker=args.get("from_member") or "The Crew", kind="handoff",
+                                content=f"Bringing in {', '.join(names)}. {args['summary']}"))
+    session.commit()
+
+
+def register(builders: dict, appliers: dict) -> None:
+    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "bring_in_crew"):
+        builders[name] = globals()[f"_build_{name}"]
+        appliers[name] = globals()[f"_apply_{name}"]

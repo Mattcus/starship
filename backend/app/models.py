@@ -40,6 +40,8 @@ class Goal(SQLModel, table=True):
     metric_label: str = ""
     target_value: Optional[float] = None
     current_value: Optional[float] = None
+    # manual, monthly_income (3-month average of received income) or projects_shipped
+    tracks: str = "manual"
     status: str = Field(default="active", index=True)
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)

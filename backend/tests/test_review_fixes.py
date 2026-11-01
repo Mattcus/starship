@@ -190,7 +190,8 @@ def test_push_links_open_the_related_record():
     assert notifications.nudge_url(Nudge(title="t", message="m", kind="task_deadline", source_key="task-deadline-3-9-2026-11-02")) == "/?project=3"
     assert notifications.nudge_url(Nudge(title="t", message="m", kind="opportunity")) == "/?section=Opportunities"
     assert notifications.nudge_url(Nudge(title="t", message="m", kind="calendar_event")) == "/?section=Calendar"
-    assert notifications.nudge_url(Nudge(title="t", message="m", kind="crew_review")) == "/?section=Meetings"
+    assert notifications.nudge_url(Nudge(title="t", message="m", kind="crew_review")) == "/?section=Inbox"
+    assert notifications.nudge_url(Nudge(title="t", message="m", kind="crew_review", crew_member_id=2)) == "/?section=Chat&member=2"
 
 
 def test_stale_reminders_are_not_pushed_late(monkeypatch):

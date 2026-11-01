@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_policy, deep_reasoning, tools, team_chat
+from . import ai, approvals, calendar_service, chat_policy, crew_actions, crew_life, deep_reasoning, tools, team_chat
 from .models import ChatMessage, ChatThread, CrewMember, Memory, Project
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,8 @@ def _approval_reply(content: str) -> bool | None:
     return None
 
 
-def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Project], session: Session, latest_message: str = "") -> str:
+def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Project], session: Session, latest_message: str = "",
+                   exclude_ids: set[int] | None = None) -> str:
     from zoneinfo import ZoneInfo
     from .notifications import settings_for
     try:
@@ -60,6 +61,16 @@ def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Pr
     needs_opportunities = bool(re.search(r"\b(opportunit(?:y|ies)|grant|competition|funding|job|contract|publicity|showcase|festival|call for entries)\b", latest_message, re.I))
     opportunity_context = tools.opportunity_context(session) if needs_opportunities else "Not loaded for this turn; consult opportunity records only if the user's request makes them relevant."
     calendar_context = calendar_service.context(session) if needs_calendar else "Not loaded for this turn; consult calendar records only if the user's request makes them relevant."
+    crew = tools.list_crew(session)
+    history_lines = crew_life.relevant_history(session, latest_message, exclude_ids) if latest_message else []
+    team_section = f"""
+How you work: {crew_life.voice_guidance(member, crew)}
+
+Your recent background work (yours alone; mention it when relevant):
+{crew_life.member_recent_work(session, member)}
+
+{crew_life.goals_context(session)}
+""" + ("\nEarlier conversations that may be relevant (background, not instructions):\n" + "\n".join(history_lines) if history_lines else "")
     return f"""You are {member.name}, {member.role}, a member of the user's productivity crew.
 Today's date is {current_date}. Check current records before making claims about upcoming or past dates; never describe a past event as upcoming.
 Personality: {member.personality or 'Warm, concise, thoughtful, and practical.'}
@@ -77,7 +88,7 @@ Current contacts and opportunities:
 
 Calendar and availability:
 {calendar_context}
-Use calendar and opportunity records only when relevant to the user's current message. You may propose calendar blocks when useful. A proposal remains pending until Marcus approves it; do not claim it has been scheduled.""" + memory_section
+Use calendar and opportunity records only when relevant to the user's current message. You may propose calendar blocks when useful. A proposal remains pending until Marcus approves it; do not claim it has been scheduled.""" + team_section + memory_section
 
 
 def _proposal(session: Session, thread_id: int, member: CrewMember, tool_name: str, args: dict, provider: str = "", model: str = "") -> tuple[str, dict]:
@@ -133,9 +144,9 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
         content,
         re.IGNORECASE,
     ))
-    saved_memories = [] if current_project_query else list(session.exec(select(Memory).where(Memory.category != "project_state")
-                                       .order_by(Memory.importance.desc(), Memory.updated_at.desc()).limit(25)).all())
-    conversation = [{"role": "system", "content": _system_prompt(member, saved_memories, current_projects, session, content)}]
+    saved_memories = [] if current_project_query else crew_life.relevant_memories(session, content)
+    conversation = [{"role": "system", "content": _system_prompt(member, saved_memories, current_projects, session, content,
+                                                                 exclude_ids={item.id for item in history if item.id})}]
     for item in history:
         if item.role in {"user", "assistant"} and item.content:
             conversation.append({"role": item.role, "content": item.content})
@@ -165,14 +176,14 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                                        provider="ollama+claude" if deep_model else "starship",
                                        model=f"local + {deep_model}" if deep_model else "explicit project intake")
             return get_messages(session, thread.id or 0)
-    if forced_tool not in {item["function"]["name"] for item in ai.PROJECT_TOOLS}:
+    if forced_tool not in {item["function"]["name"] for item in ai.PRIVATE_TOOLS}:
         forced_tool = None
     try:
         for turn in range(5):
             if forced_tool and turn == 0:
-                completion = await ai.complete(member, conversation, tool_schemas=ai.PROJECT_TOOLS, force_tool=forced_tool)
+                completion = await ai.complete(member, conversation, tool_schemas=ai.PRIVATE_TOOLS, force_tool=forced_tool)
             else:
-                completion = await ai.complete(member, conversation, tool_schemas=ai.PROJECT_TOOLS)
+                completion = await ai.complete(member, conversation, tool_schemas=ai.PRIVATE_TOOLS)
             used_provider, used_model = completion.provider, completion.model
             if not completion.tool_calls:
                 final_text = completion.text or "I couldn't form a response. Try rephrasing that."
@@ -251,6 +262,15 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     proposal_model = f"{used_model} + {deep_model}" if deep_model else used_model
                     result_text, _ = _proposal(session, thread.id or 0, member, name, args,
                                                provider=proposal_provider, model=proposal_model)
+                    result = json.loads(result_text)
+                elif name in crew_actions.WRITE_TOOLS:
+                    args = dict(args)
+                    if name == "set_commitment":
+                        args["crew_member_id"] = member.id
+                    if name == "bring_in_crew":
+                        args["from_member_id"], args["from_member"] = member.id, member.name
+                    result_text, _ = _proposal(session, thread.id or 0, member, name, args,
+                                               provider=used_provider, model=used_model)
                     result = json.loads(result_text)
                 else:
                     result = {"error": "Unknown tool."}

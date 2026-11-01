@@ -200,3 +200,8 @@ def apply_action(session: Session, action: dict) -> None:
     elif action["tool"] == "update_project_task":
         if tools.update_project_task(session, int(args["task_id"]), args["changes"]) is None:
             raise ValueError("The task no longer exists.")
+
+
+from . import crew_actions  # noqa: E402  (registers goal, commitment, invoice and handoff actions)
+
+crew_actions.register(EXTRA_BUILDERS, EXTRA_APPLIERS)

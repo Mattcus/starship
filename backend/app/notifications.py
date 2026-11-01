@@ -195,7 +195,9 @@ def nudge_url(nudge: Nudge) -> str:
     project = re.match(r"^(?:deadline|task-deadline)-(\d+)-", nudge.source_key or "")
     if project:
         return f"/?project={project.group(1)}"
-    section = _SECTION_BY_KIND.get(nudge.kind, "Meetings")
+    if nudge.kind in {"crew_review", "follow_up", "crew_chat"} and nudge.crew_member_id:
+        return f"/?section=Chat&member={nudge.crew_member_id}"
+    section = _SECTION_BY_KIND.get(nudge.kind, "Inbox")
     return f"/?section={section}"
 
 

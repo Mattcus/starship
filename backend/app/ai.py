@@ -139,7 +139,12 @@ TOOLS = [
 ]
 # Both chat surfaces use the same tool set; the private chat is scoped by its
 # crew member's identity and remit, not by a weaker set of capabilities.
+from .crew_actions import HANDOFF_TOOL, TOOLS as _CREW_TOOLS  # noqa: E402
+
+TOOLS = TOOLS + _CREW_TOOLS
 PROJECT_TOOLS = TOOLS
+# Private chats can also hand a conversation over to Main Chat.
+PRIVATE_TOOLS = TOOLS + [HANDOFF_TOOL]
 
 
 def requested_action_tool(content: str, *, project_names: list[str] | None = None, task_names: list[str] | None = None) -> str | None:
