@@ -2,12 +2,12 @@
 import json
 import logging
 import re
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, calendar_service, chat_policy, deep_reasoning, tools, team_chat
-from .models import ChatMessage, ChatThread, CrewMember, Memory, Project, ProjectTask, ReceivedIncome
+from . import ai, approvals, calendar_service, chat_policy, deep_reasoning, tools, team_chat
+from .models import ChatMessage, ChatThread, CrewMember, Memory, Project
 
 log = logging.getLogger(__name__)
 
@@ -83,102 +83,13 @@ Use calendar and opportunity records only when relevant to the user's current me
 def _proposal(session: Session, thread_id: int, member: CrewMember, tool_name: str, args: dict, provider: str = "", model: str = "") -> tuple[str, dict]:
     if "projects.write" not in member_permissions(member):
         return json.dumps({"error": "This crew member does not have permission to propose project changes."}), {}
-    if tool_name == "record_received_income":
-        project_id = int(args.get("project_id", 0))
-        project = tools.get_project(session, project_id)
-        if project is None:
-            return json.dumps({"error": "I couldn't match that receipt to an existing project. Please name the project."}), {}
-        try:
-            amount = float(args.get("amount", 0))
-            received_on = date.fromisoformat(str(args.get("received_on", "")))
-        except (TypeError, ValueError):
-            return json.dumps({"error": "I need a valid amount and the date the money arrived before preparing the receipt."}), {}
-        if amount <= 0:
-            return json.dumps({"error": "The received amount must be greater than zero."}), {}
-        receipt_type = str(args.get("receipt_type", "payment"))
-        if receipt_type not in {"payment", "deposit", "milestone", "royalty", "product_sale", "other"}:
-            receipt_type = "payment"
-        payload = {"project_id": project_id, "amount": round(amount, 2), "received_on": received_on.isoformat(),
-                   "receipt_type": receipt_type, "note": str(args.get("note", ""))[:500]}
-        summary = f"Record ${amount:,.2f} received for {project.title} on {received_on.isoformat()}"
-    elif tool_name == "create_project":
-        project = Project(**{key: value for key, value in args.items() if key != "initial_tasks"})
-        duplicate = session.exec(select(Project).where(Project.title.ilike(project.title.strip()))).first()
-        if duplicate:
-            return json.dumps({"error": f"A project named {duplicate.title} already exists in Starship. I haven't created a duplicate; use that existing record for the requested changes or tasks."}), {}
-        payload = project.model_dump(mode="json", exclude={"id", "created_at", "updated_at"})
-        payload["initial_tasks"] = [item for item in args.get("initial_tasks", []) if str(item.get("title", "")).strip()]
-        summary = f"Create project: {project.title}"
-    elif tool_name == "update_project":
-        project_id = int(args["project_id"])
-        existing = tools.get_project(session, project_id)
-        if existing is None:
-            return json.dumps({"error": f"Project {project_id} was not found."}), {}
-        changes = args.get("changes") or {}
-        allowed = set(Project.model_fields) - {"id", "created_at", "updated_at"}
-        changes = {key: value for key, value in changes.items() if key in allowed}
-        if not changes:
-            return json.dumps({"error": "No editable project fields were provided."}), {}
-        payload = {"project_id": project_id, "changes": changes}
-        summary = f"Update project: {existing.title}"
-    elif tool_name == "update_projects":
-        updates = []
-        titles = []
-        editable = set(Project.model_fields) - {"id", "created_at", "updated_at"}
-        for update in args.get("updates") or []:
-            project_id = team_chat._project_id_from_args(session, update)
-            existing = tools.get_project(session, project_id) if project_id is not None else None
-            changes = {key: value for key, value in (update.get("changes") or {}).items() if key in editable}
-            if existing is not None and changes:
-                updates.append({"project_id": project_id, "changes": changes})
-                titles.append(existing.title)
-        if not updates:
-            return json.dumps({"error": "No valid existing project updates were provided."}), {}
-        payload = {"updates": updates}
-        summary = "Update Starship projects: " + ", ".join(titles)
-    elif tool_name == "create_crew_member":
-        name = str(args.get("name", "")).strip()
-        if not name:
-            return json.dumps({"error": "A crew member name is required."}), {}
-        duplicate = session.exec(select(CrewMember).where(CrewMember.name.ilike(name))).first()
-        if duplicate:
-            return json.dumps({"error": f"A crew member named {duplicate.name} already exists."}), {}
-        payload = dict(args, name=name)
-        summary = f"Add crew member: {name} — {payload.get('role', '')}"
-    elif tool_name == "update_crew_member":
-        member_id = int(args["member_id"])
-        existing = tools.get_crew_member(session, member_id)
-        if existing is None:
-            return json.dumps({"error": f"Crew member {member_id} was not found."}), {}
-        changes = {key: value for key, value in (args.get("changes") or {}).items()
-                   if key in {"name", "role", "description", "personality", "avatar", "active", "check_in_style", "check_in_frequency", "quiet_hours"}}
-        if not changes:
-            return json.dumps({"error": "No editable crew profile fields were provided."}), {}
-        payload = {"member_id": member_id, "changes": changes}
-        summary = f"Update crew profile: {existing.name}"
-    elif tool_name == "create_project_task":
-        project_id = int(args["project_id"])
-        project = tools.get_project(session, project_id)
-        if project is None:
-            return json.dumps({"error": f"Project {project_id} was not found."}), {}
-        task_data = {key: args[key] for key in ("title", "section", "description", "estimate_minutes", "due_date") if key in args}
-        payload = {"project_id": project_id, **task_data}
-        summary = f"Add task to {project.title}: {task_data['title']}"
-    elif tool_name == "update_project_task":
-        task_id = int(args["task_id"])
-        task = session.get(ProjectTask, task_id)
-        if task is None:
-            return json.dumps({"error": f"Task {task_id} was not found."}), {}
-        changes = {key: value for key, value in (args.get("changes") or {}).items() if key in {"title", "section", "description", "status", "estimate_minutes", "due_date"}}
-        if not changes:
-            return json.dumps({"error": "No editable task fields were provided."}), {}
-        payload = {"task_id": task_id, "changes": changes}
-        summary = f"Update task: {task.title}"
-    action = {"tool": tool_name, "arguments": payload}
-    session.add(ChatMessage(thread_id=thread_id, role="assistant", content=summary, provider=provider, model_name=model,
-                            approval_action=json.dumps(action), approval_status="pending"))
+    proposal = approvals.build_proposal(session, tool_name, args)
+    if "error" in proposal:
+        return json.dumps({"error": proposal["error"]}), {}
+    session.add(ChatMessage(thread_id=thread_id, role="assistant", content=proposal["summary"], provider=provider, model_name=model,
+                            approval_action=json.dumps(proposal["action"]), approval_status="pending"))
     session.commit()
-    return json.dumps({"proposal": summary, "approval_required": True}), action
+    return json.dumps({"proposal": proposal["summary"], "approval_required": True}), proposal["action"]
 
 
 async def send_message(session: Session, member: CrewMember, thread: ChatThread, content: str) -> list[ChatMessage]:
@@ -359,50 +270,7 @@ def resolve_approval(session: Session, message: ChatMessage, approve: bool) -> C
     if message.approval_status != "pending" or not message.approval_action:
         raise ValueError("This proposal is no longer pending.")
     if approve:
-        action = json.loads(message.approval_action)
-        args = action["arguments"]
-        if action["tool"] == "record_received_income":
-            project_id = int(args["project_id"])
-            if session.get(Project, project_id) is None:
-                raise ValueError("The linked project no longer exists.")
-            amount = float(args["amount"])
-            received_on = date.fromisoformat(str(args["received_on"]))
-            if amount <= 0:
-                raise ValueError("The received amount must be greater than zero.")
-            session.add(ReceivedIncome(project_id=project_id, amount_cents=round(amount * 100), received_on=received_on,
-                receipt_type=str(args.get("receipt_type", "payment")), note=str(args.get("note", "")).strip()[:500]))
-        elif action["tool"] == "create_project":
-            initial_tasks = args.pop("initial_tasks", [])
-            tools.create_project_with_tasks(session, Project(**args), initial_tasks)
-        elif action["tool"] == "update_project":
-            updated = tools.update_project(session, int(args["project_id"]), args["changes"])
-            if updated is None:
-                raise ValueError("The project no longer exists.")
-        elif action["tool"] == "update_projects":
-            updates = args.get("updates") or []
-            for update in updates:
-                project_id = int(update["project_id"])
-                if tools.get_project(session, project_id) is None:
-                    raise ValueError("A project in this proposal no longer exists. Nothing was saved.")
-                deadline = update.get("changes", {}).get("deadline")
-                if isinstance(deadline, str) and deadline:
-                    from datetime import date
-                    date.fromisoformat(deadline)
-            for update in updates:
-                tools.update_project(session, int(update["project_id"]), update["changes"])
-        elif action["tool"] == "create_crew_member":
-            args["id"] = None
-            tools.create_crew_member(session, CrewMember(**args))
-        elif action["tool"] == "update_crew_member":
-            if tools.update_crew_member(session, int(args["member_id"]), args["changes"]) is None:
-                raise ValueError("The crew member no longer exists.")
-        elif action["tool"] == "create_project_task":
-            data = dict(args)
-            project_id = int(data.pop("project_id"))
-            tools.create_project_task(session, project_id, ProjectTask(**data), source="crew")
-        elif action["tool"] == "update_project_task":
-            if tools.update_project_task(session, int(args["task_id"]), args["changes"]) is None:
-                raise ValueError("The task no longer exists.")
+        approvals.apply_action(session, json.loads(message.approval_action))
         message.approval_status = "approved"
         message.content = message.content.removeprefix("Proposed ")
         message.content += " — approved and saved."
