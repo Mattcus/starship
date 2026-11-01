@@ -107,3 +107,56 @@ def test_recent_history_skips_old_turns_and_clips_long_ones():
                 TeamChatMessage(role="user", speaker="You", content="now")]
     turns = team_chat._recent_history(messages)
     assert len(turns) == 1 and turns[0]["content"].startswith("Maya: xxx") and turns[0]["content"].endswith(" …")
+
+
+def test_chat_uses_claude_within_budget_and_falls_back_locally_with_a_label(monkeypatch):
+    from app import chat_model
+    from app.models import ClaudeUsage, NotificationSettings
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("STARSHIP_PREVIEW", "false")
+    calls = []
+
+    async def fake_claude(model, messages, tool_schemas, timeout, max_output, force_tool=None):
+        calls.append(("claude", force_tool))
+        return ai.Completion("From Claude", [], "claude", model, 10000, 500)
+
+    async def fake_local(member, messages, tool_schemas=None, force_tool=None):
+        calls.append(("local", force_tool))
+        return ai.Completion("From Qwen", [], "ollama", "qwen3.5:9b")
+
+    monkeypatch.setattr(ai, "claude_chat", fake_claude)
+    monkeypatch.setattr(ai, "complete", fake_local)
+    with make_session() as db:
+        member = CrewMember(name="Eleanor")
+        messages = [{"role": "system", "content": "rules"}, {"role": "user", "content": "hi"}]
+        first = asyncio.run(chat_model.complete(db, member, messages, []))
+        assert (first.provider, first.model) == ("claude", "claude-sonnet-5-5")
+        usage = db.exec(select(ClaudeUsage)).one()
+        assert usage.status == "succeeded" and usage.reserved_usd == 0 and round(usage.cost_usd, 4) == 0.025
+
+        monkeypatch.setenv("ANTHROPIC_MONTHLY_SPEND_LIMIT_USD", "0.03")
+        capped = asyncio.run(chat_model.complete(db, member, messages, []))
+        assert capped.model == "qwen3.5:9b · Claude limit reached"
+
+        settings = db.get(NotificationSettings, 1)
+        settings.chat_model = "local"
+        db.add(settings)
+        db.commit()
+        local = asyncio.run(chat_model.complete(db, member, messages, []))
+        assert local.model == "qwen3.5:9b"
+        assert [kind for kind, _ in calls] == ["claude", "local", "local"]
+
+
+def test_tool_turns_translate_to_anthropic_messages():
+    system, messages = ai._anthropic_messages([
+        {"role": "system", "content": "rules"},
+        {"role": "assistant", "content": "Eleanor: earlier"},
+        {"role": "user", "content": "list them"},
+        {"role": "assistant", "content": None, "tool_calls": [
+            {"id": "call.1", "type": "function", "function": {"name": "list_projects", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "call.1", "content": "[]"},
+    ])
+    assert system == "rules"
+    assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant", "user"]
+    assert messages[3]["content"][0] == {"type": "tool_use", "id": "call_1", "name": "list_projects", "input": {}}
+    assert messages[4]["content"][0] == {"type": "tool_result", "tool_use_id": "call_1", "content": "[]"}

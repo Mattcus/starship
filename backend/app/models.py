@@ -395,6 +395,7 @@ class NotificationSettings(SQLModel, table=True):
     timezone: str = "Australia/Melbourne"
     max_per_day: int = 8
     team_chat_last_read_at: Optional[datetime] = None
+    chat_model: str = "claude"
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 

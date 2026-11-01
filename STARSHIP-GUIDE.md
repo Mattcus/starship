@@ -64,7 +64,7 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 
 **Bringing people in:** if a private chat needs another view ("Clara should weigh in on this"), the crew member will propose moving it to Main Chat. Approve it, and the invited members reply there with the summary in hand. Use Main Chat directly for anything cross-cutting, such as the week's priorities or a big decision.
 
-**Deep reviews:** if you add an Anthropic API key, complex questions (fit, trade-offs, project scoping) get a capped Claude second opinion on top of the local answer. Settings → System & AI shows usage against the limits.
+**Which model is answering:** crew chats run on Claude (about 3–4 US cents a message, capped at US$15 a month) and everything in the background stays on the free local model. The label under each crew name says which model wrote the message. Switch chats to local any time in Settings → System & AI, which also shows this month's spend. If the cap is reached, chats carry on locally until the month resets.
 
 ## 5. Opportunities: making the pipeline work for you
 

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_policy, crew_actions, crew_life, deep_reasoning, tools
+from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, deep_reasoning, tools
 from .models import CrewMember, Memory, Project, ProjectTask, ProposedBlock, TeamChatMessage
 
 log = logging.getLogger(__name__)
@@ -489,9 +489,9 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
             # profile actions. Without this, the prompt could describe tools
             # but the model could neither call them nor query live records.
             if forced_tool and turn == 0:
-                completion = await ai.complete(model_member, conversation, tool_schemas=ai.TOOLS, force_tool=forced_tool)
+                completion = await chat_model.complete(session, model_member, conversation, tool_schemas=ai.TOOLS, force_tool=forced_tool)
             else:
-                completion = await ai.complete(model_member, conversation, tool_schemas=ai.TOOLS)
+                completion = await chat_model.complete(session, model_member, conversation, tool_schemas=ai.TOOLS)
             provider, model = completion.provider, completion.model
             if not completion.tool_calls and forced_tool:
                 try:
@@ -525,7 +525,8 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                     selected = next((index for index, (speaker, _) in enumerate(replies)
                                      if any(item.name.casefold() == speaker.casefold() for item in crew)), 0)
                     speaker, draft = replies[selected]
-                    draft = await crew_life.keep_reply_honest(model_member, conversation, draft)
+                    if provider == "ollama":
+                        draft = await crew_life.keep_reply_honest(model_member, conversation, draft)
                     deep_member = addressed_member or next(
                         (item for item in crew if item.name.casefold() == speaker.casefold()), model_member
                     )
@@ -544,6 +545,10 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
 
             assistant_calls = [{"id": call["id"], "type": "function", "function": {"name": call["name"], "arguments": json.dumps(call["arguments"], ensure_ascii=False)}} for call in completion.tool_calls]
             conversation.append({"role": "assistant", "content": completion.text or None, "tool_calls": assistant_calls})
+            if completion.text.strip() and any(not call["name"].startswith("list_") for call in completion.tool_calls):
+                # A proposal ends the turn, so keep what the member said alongside it.
+                session.add(TeamChatMessage(role="assistant", speaker=model_member.name, provider=provider, model_name=model,
+                                            content=crew_life.clean_reply(completion.text, model_member.name)))
             for call in completion.tool_calls:
                 name, args = call["name"], call.get("arguments") or {}
                 if name == "list_projects":
@@ -647,8 +652,8 @@ async def handoff_replies(member_ids: list[int], summary: str, from_member: str 
             system += (f"\n{from_member or 'A teammate'} has just brought you into Main Chat with this summary: {summary}\n"
                        f"Reply as {member.name} only: your own view in your remit, one concrete suggestion, and a question if you need one. Do not prefix your name.")
             try:
-                completion = await ai.complete(member, [{"role": "system", "content": system},
-                                                        {"role": "user", "content": summary}], tool_schemas=[])
+                completion = await chat_model.complete(session, member, [{"role": "system", "content": system},
+                                                                         {"role": "user", "content": summary}], tool_schemas=[])
                 text = crew_life.clean_reply(completion.text, member.name)
             except Exception:
                 log.warning("Handoff reply unavailable for crew member %s", member_id)

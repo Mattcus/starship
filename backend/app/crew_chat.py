@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_policy, crew_actions, crew_life, deep_reasoning, tools, team_chat
+from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, deep_reasoning, tools, team_chat
 from .models import ChatMessage, ChatThread, CrewMember, Memory, Project
 
 log = logging.getLogger(__name__)
@@ -185,13 +185,14 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
     try:
         for turn in range(5):
             if forced_tool and turn == 0:
-                completion = await ai.complete(member, conversation, tool_schemas=ai.PRIVATE_TOOLS, force_tool=forced_tool)
+                completion = await chat_model.complete(session, member, conversation, tool_schemas=ai.PRIVATE_TOOLS, force_tool=forced_tool)
             else:
-                completion = await ai.complete(member, conversation, tool_schemas=ai.PRIVATE_TOOLS)
+                completion = await chat_model.complete(session, member, conversation, tool_schemas=ai.PRIVATE_TOOLS)
             used_provider, used_model = completion.provider, completion.model
             if not completion.tool_calls:
                 final_text = completion.text or "I couldn't form a response. Try rephrasing that."
-                final_text = await crew_life.keep_reply_honest(member, conversation, final_text)
+                if completion.provider == "ollama":
+                    final_text = await crew_life.keep_reply_honest(member, conversation, final_text)
                 if requested_tool is None:
                     final_text, deep_provider, deep_note = await deep_reasoning.maybe_supercharge(
                         session, member, content, final_text, conversation,

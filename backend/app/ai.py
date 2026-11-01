@@ -268,6 +268,8 @@ class Completion:
     tool_calls: list[dict[str, Any]]
     provider: str
     model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 def _ollama_endpoint(base_url: str) -> str:
@@ -385,6 +387,80 @@ async def claude_deep_review(model: str, system: str, messages: list[dict], time
     return text, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
 
 
+def _anthropic_messages(messages: list[dict]) -> tuple[str, list[dict]]:
+    """Translate OpenAI-style chat history (system, tool calls, tool results) into Anthropic's shape."""
+    system = "\n\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "system")
+    converted: list[dict] = []
+    pending_ids: list[str] = []
+
+    def add(role: str, blocks: list[dict]) -> None:
+        if not blocks:
+            return
+        if converted and converted[-1]["role"] == role:
+            converted[-1]["content"].extend(blocks)
+        else:
+            converted.append({"role": role, "content": blocks})
+
+    for message in messages:
+        role = message.get("role")
+        text = str(message.get("content") or "").strip()
+        if role == "user":
+            add("user", [{"type": "text", "text": text}] if text else [])
+        elif role == "assistant":
+            blocks = [{"type": "text", "text": text}] if text else []
+            for index, call in enumerate(message.get("tool_calls") or []):
+                function = call.get("function") or {}
+                args = function.get("arguments") or {}
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                call_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(call.get("id") or "")) or f"call_{len(converted)}_{index}"
+                pending_ids.append(call_id)
+                blocks.append({"type": "tool_use", "id": call_id, "name": function.get("name", ""), "input": args})
+            add("assistant", blocks)
+        elif role == "tool":
+            call_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(message.get("tool_call_id") or ""))
+            if call_id not in pending_ids:
+                call_id = pending_ids[0] if pending_ids else ""
+            if call_id:
+                pending_ids.remove(call_id)
+                add("user", [{"type": "tool_result", "tool_use_id": call_id, "content": text or "{}"}])
+    if converted and converted[0]["role"] != "user":
+        converted.insert(0, {"role": "user", "content": [{"type": "text", "text": "(Earlier conversation follows.)"}]})
+    return system, converted
+
+
+async def claude_chat(model: str, messages: list[dict], tool_schemas: list[dict], timeout: httpx.Timeout,
+                      max_output_tokens: int, force_tool: str | None = None) -> Completion:
+    """One Claude chat turn with Starship's tools; writes still only become approval proposals."""
+    key = os.getenv("ANTHROPIC_API_KEY", "")
+    if not key:
+        raise RuntimeError("Anthropic is not configured")
+    system, converted = _anthropic_messages(messages)
+    payload: dict[str, Any] = {"model": model, "max_tokens": max_output_tokens, "system": system, "messages": converted}
+    if tool_schemas:
+        payload["tools"] = [{"name": tool["function"]["name"], "description": tool["function"].get("description", ""),
+                             "input_schema": tool["function"].get("parameters") or {"type": "object", "properties": {}}}
+                            for tool in tool_schemas]
+        if force_tool and any(tool["name"] == force_tool for tool in payload["tools"]):
+            payload["tool_choice"] = {"type": "tool", "name": force_tool}
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+            json=payload,
+        )
+        response.raise_for_status()
+    data = response.json()
+    text = "\n".join(block.get("text", "") for block in data.get("content", []) if block.get("type") == "text").strip()
+    calls = [{"id": block.get("id", ""), "name": block.get("name", ""), "arguments": block.get("input") or {}}
+             for block in data.get("content", []) if block.get("type") == "tool_use"]
+    usage = data.get("usage") or {}
+    return Completion(text, calls, "claude", model, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)))
+
+
 async def complete(member, messages: list[dict], tool_schemas: list[dict] | None = None, force_tool: str | None = None) -> Completion:
     """Use the configured local Ollama primary, then the local fallback only."""
     preferred = (member.backend or "ollama").strip().lower()
@@ -430,9 +506,9 @@ def provider_status() -> dict:
         "anthropic_configured": bool(os.getenv("ANTHROPIC_API_KEY")),
         "anthropic_model": "claude-sonnet-5-5",
         "anthropic_deep_review_enabled": os.getenv("ANTHROPIC_DEEP_REVIEW_ENABLED", "true").lower() == "true",
-        "anthropic_daily_call_limit": int_setting("ANTHROPIC_DAILY_CALL_LIMIT", 4),
-        "anthropic_monthly_call_limit": int_setting("ANTHROPIC_MONTHLY_CALL_LIMIT", 60),
-        "anthropic_monthly_spend_limit_usd": float_setting("ANTHROPIC_MONTHLY_SPEND_LIMIT_USD", 5.0),
-        "anthropic_max_input_tokens": max(1000, int_setting("ANTHROPIC_MAX_INPUT_TOKENS", 16000)),
+        "anthropic_daily_call_limit": int_setting("ANTHROPIC_DAILY_CALL_LIMIT", 60),
+        "anthropic_monthly_call_limit": int_setting("ANTHROPIC_MONTHLY_CALL_LIMIT", 900),
+        "anthropic_monthly_spend_limit_usd": float_setting("ANTHROPIC_MONTHLY_SPEND_LIMIT_USD", 15.0),
+        "anthropic_max_input_tokens": max(1000, int_setting("ANTHROPIC_MAX_INPUT_TOKENS", 24000)),
         "anthropic_max_output_tokens": max(256, int_setting("ANTHROPIC_MAX_OUTPUT_TOKENS", 2000)),
     }

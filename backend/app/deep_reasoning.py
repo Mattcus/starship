@@ -52,6 +52,11 @@ def _aware(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
+def _chat_choice(session: Session) -> str:
+    from . import chat_model
+    return chat_model.selected(session)
+
+
 def usage_status(session: Session) -> dict:
     """Return non-secret usage and hard-limit state for the settings view."""
     now, day_start, month_start = _periods()
@@ -63,14 +68,15 @@ def usage_status(session: Session) -> dict:
         "configured": enabled(),
         "enabled": os.getenv("ANTHROPIC_DEEP_REVIEW_ENABLED", "true").lower() == "true",
         "model": MODEL_DEFAULT,
+        "chat_model": _chat_choice(session),
         "today_calls": len(daily),
-        "today_limit": _setting_int("ANTHROPIC_DAILY_CALL_LIMIT", 4),
+        "today_limit": _setting_int("ANTHROPIC_DAILY_CALL_LIMIT", 60),
         "month_calls": len(monthly),
-        "month_call_limit": _setting_int("ANTHROPIC_MONTHLY_CALL_LIMIT", 60),
+        "month_call_limit": _setting_int("ANTHROPIC_MONTHLY_CALL_LIMIT", 900),
         "month_spend_usd": round(sum(row.cost_usd for row in monthly), 4),
         "month_reserved_usd": round(sum(row.reserved_usd for row in monthly), 4),
-        "month_spend_limit_usd": _setting_float("ANTHROPIC_MONTHLY_SPEND_LIMIT_USD", 5.0),
-        "max_input_tokens": _setting_int("ANTHROPIC_MAX_INPUT_TOKENS", 16000, 1000),
+        "month_spend_limit_usd": _setting_float("ANTHROPIC_MONTHLY_SPEND_LIMIT_USD", 15.0),
+        "max_input_tokens": _setting_int("ANTHROPIC_MAX_INPUT_TOKENS", 24000, 1000),
         "max_output_tokens": _setting_int("ANTHROPIC_MAX_OUTPUT_TOKENS", 2000, 256),
         "resets_at": (month_start.replace(year=month_start.year + (1 if month_start.month == 12 else 0),
                                             month=1 if month_start.month == 12 else month_start.month + 1)).isoformat(),
@@ -195,6 +201,10 @@ async def maybe_supercharge(session: Session, member, request: str, local_answer
     """
     if not allow or not enabled() or not local_answer.strip():
         return local_answer, None, None
+    from . import chat_model
+    if chat_model.claude_selected(session):
+        # Claude already answers crew chats; a second Claude pass would only double the cost.
+        return local_answer, None, None
     reason = _mandatory_reason(request)
     if reason is None:
         should_call, reason = await _local_reasoning_decision(member, request, local_answer)
@@ -202,7 +212,7 @@ async def maybe_supercharge(session: Session, member, request: str, local_answer
             return local_answer, None, None
     # Keep this pinned to the rate-card entry used for hard spend reservations.
     model = MODEL_DEFAULT
-    max_input = _setting_int("ANTHROPIC_MAX_INPUT_TOKENS", 16000, 1000)
+    max_input = _setting_int("ANTHROPIC_MAX_INPUT_TOKENS", 24000, 1000)
     max_output = _setting_int("ANTHROPIC_MAX_OUTPUT_TOKENS", 2000, 256)
     timeout = httpx.Timeout(float(os.getenv("MODEL_TIMEOUT_SECONDS", "90")), connect=float(os.getenv("MODEL_CONNECT_TIMEOUT_SECONDS", "4")))
     system, messages = _review_messages(conversation, request, local_answer, member)

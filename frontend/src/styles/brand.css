@@ -359,8 +359,10 @@ button.list-row:hover { background: rgb(255 255 255 / 2%); }
 .msg { max-width: min(680px, 88%); display: grid; gap: 4px; animation: msg-in var(--med) var(--ease); }
 @keyframes msg-in { from { transform: translateY(4px); } }
 .msg.mine { align-self: flex-end; }
-.msg .who { display: flex; align-items: center; gap: 8px; font: 500 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.msg .who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 500 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .msg.mine .who { justify-content: flex-end; }
+.msg .who .model-tag { text-transform: none; letter-spacing: 0; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.msg .who .model-tag.fallback { color: var(--flame-text); border-color: var(--flame-wash); background: var(--flame-wash); }
 .msg .bubble { padding: 11px 14px; border-radius: var(--r-lg); background: var(--surface-2); border: 1px solid var(--line-soft); font-size: 15px; }
 .msg.mine .bubble { background: color-mix(in srgb, var(--flame) 12%, var(--surface-2)); border-color: color-mix(in srgb, var(--flame) 30%, var(--line-soft)); }
 .msg.crew-initiated .bubble { border-left: 3px solid var(--gold); }

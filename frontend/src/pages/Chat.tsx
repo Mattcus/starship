@@ -3,11 +3,22 @@ import { History, MessagesSquare, Search, Send, X } from 'lucide-react';
 import { api, ChatMessage, Conversation, Crew, Project, post, timeAgo } from '../lib/api';
 import { ApprovalCard, ChatContent, useChatTasks } from '../ChatContent';
 import { Avatar, Empty, Notice } from '../components/ui';
+import { modelName } from '../ModelUsage';
 
 type Page = { messages: ChatMessage[]; has_more: boolean };
 type Hit = { conversation: string; conversation_title: string; id: number; speaker: string; content: string; created_at: string };
 
 const KIND_LABEL: Record<string, string> = { check_in: 'check-in', follow_up: 'follow-up', handoff: 'handoff' };
+
+/** Which model wrote a crew message, e.g. "Claude Sonnet 5.5" or "Local · qwen3.5:9b · Claude limit reached". */
+function modelTag(message: ChatMessage): string {
+  const name = (message.model_name || '').trim();
+  if (name.startsWith('claude-')) return modelName(name);
+  const review = name.match(/^(.+?) \+ (claude-[\w-]+)/);
+  if (review) return `Local · ${review[1]} + ${modelName(review[2])} review`;
+  if (message.provider === 'ollama' || /^(qwen|llama|gemma|mistral|phi|deepseek)/i.test(name)) return `Local · ${name}`;
+  return '';
+}
 
 function endpoint(key: string) {
   return key === 'main' ? '/team-chat' : `/chat/members/${key.replace('member-', '')}`;
@@ -27,11 +38,17 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
+  const [answering, setAnswering] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const tasks = useChatTasks(projects, api);
 
   useEffect(() => { setActiveState(initialKey); }, [initialKey]);
+  useEffect(() => {
+    api<{ chat_model: string; claude_available: boolean; ollama_primary_model: string; claude_usage: { model: string } }>('/models/status')
+      .then(status => setAnswering(status.chat_model === 'claude' && status.claude_available ? modelName(status.claude_usage.model) : `Local · ${status.ollama_primary_model}`))
+      .catch(() => setAnswering(''));
+  }, []);
 
   const loadTabs = useCallback(async () => {
     try { setConversations(await api<Conversation[]>('/conversations')); } catch (e) { setError((e as Error).message); }
@@ -153,7 +170,8 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
           return <div key={message.id} className={'msg' + (mine ? ' mine' : '') + (crewInitiated ? ' crew-initiated' : '')}>
             <div className="who">{!mine && <Avatar name={speaker} crew={crew} small />}<span>{speaker}</span>
               {crewInitiated && <span className="chip gold">{KIND_LABEL[message.kind] || message.kind}</span>}
-              <span>{timeAgo(message.created_at)}</span></div>
+              <span>{timeAgo(message.created_at)}</span>
+              {!mine && modelTag(message) && <span className={'model-tag' + (/limit|unavailable|too long/.test(modelTag(message)) ? ' fallback' : '')}>{modelTag(message)}</span>}</div>
             <div className="bubble">
               <ChatContent text={message.content} projects={projects} tasks={tasks} onOpenProject={onOpenProject} />
               {action ? <ApprovalCard action={action} status={message.approval_status} busy={busy} projects={projects} tasks={tasks}
@@ -161,7 +179,7 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
             </div>
           </div>;
         })}
-        {sending && <div className="thinking"><i /><i /><i /><span>{active === 'main' ? 'The crew is' : `${title} is`} thinking</span></div>}
+        {sending && <div className="thinking"><i /><i /><i /><span>{active === 'main' ? 'The crew is' : `${title} is`} thinking{answering ? ` · ${answering}` : ''}</span></div>}
       </div>}
       <form className="composer" onSubmit={send}>
         <textarea rows={1} value={draft} disabled={!!hits} placeholder={active === 'main' ? 'Message the crew' : `Message ${title}`}

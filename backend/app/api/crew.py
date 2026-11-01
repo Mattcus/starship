@@ -25,7 +25,7 @@ from .. import runtime, tools
 from .. import ai, crew_chat
 from ..models import ChatMessage
 from .. import team_chat
-from .. import calendar_service, deep_reasoning, meetings, notifications, opportunity_service, opportunity_intelligence, scheduler, daily_briefings, execution
+from .. import calendar_service, chat_model, deep_reasoning, meetings, notifications, opportunity_service, opportunity_intelligence, scheduler, daily_briefings, execution
 from fastapi import APIRouter
 
 from .common import *  # noqa: F401,F403
@@ -75,5 +75,18 @@ def remove_crew_member(member_id: int, session: Session = Depends(session_dep)):
 
 @router.get("/api/models/status", dependencies=[Depends(require_auth)])
 def models_status(session: Session = Depends(session_dep)):
-    return {**ai.provider_status(), "claude_usage": deep_reasoning.usage_status(session)}
+    return {**ai.provider_status(), "claude_usage": deep_reasoning.usage_status(session),
+            "chat_model": chat_model.selected(session), "claude_available": chat_model.claude_available()}
+
+
+@router.patch("/api/models/chat", dependencies=[Depends(require_auth)])
+def set_chat_model(body: dict, session: Session = Depends(session_dep)):
+    choice = str(body.get("chat_model", "")).strip().lower()
+    if choice not in chat_model.CHOICES:
+        raise HTTPException(422, "Choose claude or local.")
+    settings = notifications.settings_for(session)
+    settings.chat_model = choice
+    session.add(settings)
+    session.commit()
+    return models_status(session)
 
