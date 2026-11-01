@@ -67,7 +67,8 @@ def conversations(session: Session = Depends(session_dep)):
 
     settings = notifications.settings_for(session)
     last_team = session.exec(select(TeamChatMessage).order_by(TeamChatMessage.id.desc()).limit(1)).first()
-    team_read = aware(settings.team_chat_last_read_at)
+    recent = datetime.now(timezone.utc) - timedelta(hours=48)
+    team_read = aware(settings.team_chat_last_read_at) or recent
     team_unread = session.exec(select(TeamChatMessage).where(
         TeamChatMessage.role == "assistant",
         *([TeamChatMessage.created_at > team_read] if team_read else []),
@@ -80,7 +81,7 @@ def conversations(session: Session = Depends(session_dep)):
         last = unread = None
         if thread:
             last = session.exec(select(ChatMessage).where(ChatMessage.thread_id == thread.id).order_by(ChatMessage.id.desc()).limit(1)).first()
-            read_at = aware(thread.last_read_at)
+            read_at = aware(thread.last_read_at) or recent
             unread = len(session.exec(select(ChatMessage.id).where(
                 ChatMessage.thread_id == thread.id, ChatMessage.role == "assistant",
                 *([ChatMessage.created_at > read_at] if read_at else []),

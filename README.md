@@ -14,7 +14,25 @@ To create a project, open **Crew**, choose Eleanor, Clara, or Maya, and talk thr
 
 Local Ollama remains the default for every ordinary conversation, with the PC model first and the Mac model as its only fallback. When `ANTHROPIC_API_KEY` is configured, STARSHIP can automatically add a single tool-free Claude Sonnet 5.5 reasoning pass for opportunity-fit reviews, conflicting priorities, substantial project review/scoping, or other unusually complex requests identified by the local model. Claude is not a crew member, primary model, or fallback, and it cannot make changes; existing project/task/calendar approval cards still apply. Usage is visible under **More → Claude usage**.
 
-Claude is disabled until an API key is placed in the ignored `backend/.env`. The default hard limits are two calls per UTC day, 30 per UTC month, US$2 monthly spend, 16,000 input tokens, and 2,000 output tokens per call. STARSHIP asks Anthropic's token-count endpoint for the exact input size before reserving the maximum possible request cost; it holds a reservation before sending and records returned token usage after success. If the key is missing, a limit is reached, or Claude fails, the crew keeps its local answer. Keep API keys in the ignored `.env`; status and usage endpoints never return them.
+Claude is disabled until an API key is placed in the ignored `backend/.env`. The default hard limits are four calls per UTC day, 60 per UTC month, US$5 monthly spend, 16,000 input tokens, and 2,000 output tokens per call. STARSHIP asks Anthropic's token-count endpoint for the exact input size before reserving the maximum possible request cost; it holds a reservation before sending and records returned token usage after success. If the key is missing, a limit is reached, or Claude fails, the crew keeps its local answer. Keep API keys in the ignored `.env`; status and usage endpoints never return them.
+
+## How Starship is organised (November 2026 overhaul)
+
+Five sections, the same on desktop and phone, plus Settings:
+
+- **Today** — the one next action, today's free time, ranked priorities, your commitments for the day, notes and check-ins from the crew, goal progress and creative income. It loads in a single request and never waits on an AI model.
+- **Chat** — Main Chat for the whole crew, plus a private tab for Eleanor, Clara and Maya. Crew members message you in their own tab on their own schedule: morning and evening check-ins (built around what you committed to), and follow-ups on stalled applications, overdue invoices and contacts going cold. When a conversation needs a teammate, the crew member proposes moving it to Main Chat with a short summary; once you approve, the invited members reply there. Every message is kept: chat loads the latest page, **Load earlier messages** walks back through the full history, and the search box searches all of it.
+- **Work** — Projects, Goals, **Plan week**, Calendar and Money. Goals can track a number you update, your three-month average creative income, or linked projects shipped. Plan week fits open tasks into free working time (earliest due first, at most `PLAN_DAILY_FOCUS_MINUTES` of focus a day, default 240) and writes nothing to iCloud until you approve blocks. Money shows the 12-month trend, progress against your target, invoices you're owed (marking one paid logs the income) and the received-payment ledger.
+- **Opportunities** — the pipeline, sources, contacts and pitch profile. Expired listings are skipped, links already reviewed are not re-analysed unless the page changes, and your thumbs-up/down feedback steers future scoring.
+- **Inbox** — reminders, discoveries and check-ins with filters, every proposal still awaiting approval, crew meetings (action items can become tasks) and the briefing archive.
+
+The crew can propose commitments, goals, goal updates and invoices in chat; like every other change, these wait for your approval. Press `/` or `⌘K` anywhere to search projects, tasks, goals, opportunities, contacts, memories and chats.
+
+All-day calendar entries (holidays, birthdays) no longer count as busy time. Set `ALL_DAY_EVENTS_BLOCK=true` in `backend/.env` if you want them to.
+
+### Safe preview
+
+`backend/scripts/preview.sh` runs a private copy of Starship on port 8090 against a snapshot of the database, with the scheduler, push notifications, Claude calls and iCloud writes turned off. Use it to try changes without affecting your real data or devices.
 
 ## Run locally
 
@@ -167,4 +185,4 @@ The importer creates a timestamped database backup first and skips matching proj
 
 ## Data
 
-SQLite defaults to `backend/flammington.db` when started from the backend directory. Set `DATABASE_URL` to change it. Tables are created on startup; the Alembic history is in `backend/migrations`.
+SQLite defaults to `backend/starship.db`, wherever the server is started from. Set `DATABASE_URL` to change it. On startup Starship creates new tables and adds any new columns to an existing database without touching existing data; the Alembic history is in `backend/migrations`. Daily snapshots are written to `backend/backups/` (latest 14 kept).

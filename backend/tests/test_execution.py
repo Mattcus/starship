@@ -60,7 +60,7 @@ def test_next_steps_prioritize_urgent_calendar_and_task_records():
         assert result["calendar_fresh"] is True
         assert result["items"][0]["kind"] == "calendar"
         assert any(item["kind"] == "task" and item["title"] == "Polish the build" for item in result["items"])
-        assert any(item["kind"] == "opportunity" and item["title"] == "Finish the grant application" for item in result["items"])
+        assert any(item["kind"] == "opportunity" and "Finish the grant application" in item["detail"] for item in result["items"])
 
 
 def test_next_steps_marks_unsynced_calendar_as_unknown():

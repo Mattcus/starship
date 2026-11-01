@@ -7,7 +7,8 @@ type Request = <T>(path:string, init?:RequestInit)=>Promise<T>;
 
 export function useChatTasks(projects:ChatProject[], request:Request) {
   const [tasks,setTasks]=useState<ChatTask[]>([]);
-  useEffect(()=>{let live=true;Promise.all(projects.map(project=>request<ChatTask[]>(`/projects/${project.id}/tasks`).catch(()=>[]))).then(rows=>{if(live)setTasks(rows.flat())});return()=>{live=false}},[projects,request]);
+  // One request for every task, refreshed when the project list changes.
+  useEffect(()=>{let live=true;request<ChatTask[]>('/tasks').then(rows=>{if(live)setTasks(Array.isArray(rows)?rows:[])}).catch(()=>undefined);return()=>{live=false}},[projects,request]);
   return tasks;
 }
 
@@ -78,6 +79,19 @@ export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpen
   const batchUpdates=tool==='update_projects'&&Array.isArray(args.updates)?args.updates:[];
   const projectId=tool==='update_project'||tool==='create_project_task'||tool==='approve_calendar_block'||tool==='record_received_income'?Number(args.project_id):task?.project_id;
   const project=projects.find(item=>item.id===projectId);
+  const extra:Record<string,[string,string]>={
+    set_commitment:['COMMITMENT',`${args.title}${args.for_date?` · ${args.for_date}`:''}`],
+    update_commitment:['COMMITMENT UPDATE',`Mark ${args.status}`],
+    create_goal:['NEW GOAL',args.title],
+    update_goal:['GOAL UPDATE',`Goal #${args.goal_id}`],
+    record_invoice:['INVOICE',`${new Intl.NumberFormat(undefined,{style:'currency',currency:'AUD'}).format(Number(args.amount)||0)} · ${projects.find(item=>item.id===Number(args.project_id))?.title||'project'}`],
+    bring_in_crew:['MOVE TO MAIN CHAT',args.summary||'Bring in teammates'],
+  };
+  if(extra[tool]){const [kind,heading]=extra[tool];const fields=tool==='update_goal'?args.changes||{}:tool==='create_goal'?{area:args.area,why:args.why,target_date:args.target_date,target:args.target_value}:tool==='record_invoice'?{title:args.title,due:args.due_on}:{};
+    return <div className="approval-card"><div className="approval-card-heading"><span className="approval-card-icon"><Check size={14}/></span><span><small>{kind} PROPOSED</small><b>{heading}</b></span></div>
+      {Object.entries(fields).filter(([,value])=>value!==undefined&&value!==null&&value!=='').length>0&&<dl className="approval-change-list">{Object.entries(fields).filter(([,value])=>value!==undefined&&value!==null&&value!=='').map(([key,value])=><div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{String(value)}</dd></div>)}</dl>}
+      {status==='pending'?<div className="approval-actions"><button disabled={busy} className="btn btn-primary btn-sm" onClick={()=>onResolve(true)}><Check size={14}/> Approve</button><button disabled={busy} className="btn btn-sm" onClick={()=>onResolve(false)}>Dismiss</button></div>:<span className={'approval-state '+status}>{status==='approved'?(tool==='bring_in_crew'?'Moved to Main Chat':'Approved and saved'):'Dismissed'}</span>}
+    </div>;}
   const label=tool==='record_received_income'?'RECEIVED PAYMENT':tool==='approve_calendar_block'?'CALENDAR EVENT':tool.includes('crew_member')?'CREW PROFILE':tool.includes('project_task')?'PROJECT TASK':tool==='create_project'?'NEW PROJECT':tool==='update_projects'?'PROJECT UPDATES':'PROJECT UPDATE';
   const title=tool==='record_received_income'?`${new Intl.NumberFormat(undefined,{style:'currency',currency:'AUD'}).format(Number(args.amount)||0)} · ${project?.title||`Project #${args.project_id}`}`:tool==='approve_calendar_block'?args.title:tool==='create_project'?args.title:tool==='update_projects'?`${batchUpdates.length} project records`:tool==='update_project'?project?.title||`Project #${args.project_id}`:tool==='create_project_task'?args.title:tool==='update_project_task'?task?.title||`Task #${args.task_id}`:tool==='create_crew_member'?args.name:tool==='update_crew_member'?`Crew member #${args.member_id}`:'Calendar block';
   const changes=tool==='update_project'||tool==='update_project_task'||tool==='update_crew_member'?args.changes||{}:{};
@@ -92,6 +106,6 @@ export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpen
     {batchUpdates.map((update:any,index:number)=>{const linkedProject=projects.find(item=>item.id===Number(update.project_id));return <div className="approval-batch-item" key={`${update.project_id}-${index}`}><b>{linkedProject?.title||`Project #${update.project_id}`}</b><dl className="approval-change-list">{Object.entries(update.changes||{}).map(([key,value])=><div key={key}><dt>{pretty(key)}</dt><dd>{String(value??'—')}</dd></div>)}</dl>{linkedProject&&<button className="approval-project-link" onClick={()=>onOpenProject(linkedProject.id)}><Anchor size={13}/> Open {linkedProject.title}<ArrowUpRight size={12}/></button>}</div>})}
     {Object.keys(changes).length>0&&<dl className="approval-change-list">{Object.entries(changes).map(([key,value])=><div key={key}><dt>{pretty(key)}</dt><dd>{String(value??'—')}</dd></div>)}</dl>}
     {project&&<button className="approval-project-link" onClick={()=>onOpenProject(project.id)}><Anchor size={13}/> {project.title}<ArrowUpRight size={12}/></button>}
-    {status==='pending'?<div className="approval-actions"><button disabled={busy} className="primary" onClick={()=>onResolve(true)}><Check size={14}/> Approve</button><button disabled={busy} className="secondary" onClick={()=>onResolve(false)}>Dismiss</button></div>:<span className={'approval-state '+status}>{status==='approved'?'Approved and saved':'Dismissed'}</span>}
+    {status==='pending'?<div className="approval-actions"><button disabled={busy} className="btn btn-primary btn-sm" onClick={()=>onResolve(true)}><Check size={14}/> Approve</button><button disabled={busy} className="btn btn-sm" onClick={()=>onResolve(false)}>Dismiss</button></div>:<span className={'approval-state '+status}>{status==='approved'?'Approved and saved':'Dismissed'}</span>}
   </div>;
 }

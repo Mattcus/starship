@@ -106,3 +106,9 @@ def remove_project(project_id: int, session: Session = Depends(session_dep)):
     if not tools.delete_project(session, project_id):
         raise HTTPException(404, "Project not found")
 
+
+
+@router.get("/api/tasks", response_model=list[ProjectTask], dependencies=[Depends(require_auth)])
+def all_tasks(session: Session = Depends(session_dep)):
+    """Every task in one request (chat uses it to link task mentions)."""
+    return [task for tasks in tools.tasks_by_project(session).values() for task in tasks]

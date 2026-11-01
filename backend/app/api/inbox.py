@@ -76,8 +76,18 @@ def cancel_meeting(meeting_id: int, session: Session = Depends(session_dep)):
 
 
 @router.get("/api/nudges", response_model=list[Nudge], dependencies=[Depends(require_auth)])
-def get_nudges(session: Session = Depends(session_dep)):
-    return list(session.exec(select(Nudge).order_by(Nudge.created_at.desc())).all())
+def get_nudges(limit: int = 300, session: Session = Depends(session_dep)):
+    return list(session.exec(select(Nudge).order_by(Nudge.created_at.desc()).limit(max(1, min(limit, 1000)))).all())
+
+
+@router.post("/api/nudges/read-all", dependencies=[Depends(require_auth)])
+def read_all_nudges(session: Session = Depends(session_dep)):
+    rows = session.exec(select(Nudge).where(Nudge.status == "unread")).all()
+    for nudge in rows:
+        nudge.status = "read"
+        session.add(nudge)
+    session.commit()
+    return {"updated": len(rows)}
 
 
 @router.get("/api/daily-briefings", dependencies=[Depends(require_auth)])

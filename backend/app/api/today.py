@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlmodel import Session, select
 
 from .. import crew_life, daily_briefings, execution, tools
-from ..models import (ChatMessage, Commitment, Contact, CrewMember, Goal, Memory, Nudge, Opportunity, Project,
+from ..models import (ChatMessage, ChatThread, Commitment, Contact, CrewMember, Goal, Memory, Nudge, Opportunity, Project,
                       ProjectTask, ProposedBlock, TeamChatMessage)
 from . import chat as chat_routes
 from .common import require_auth, session_dep
@@ -104,3 +104,18 @@ def search(q: str, session: Session = Depends(session_dep)):
                         "detail": f"{hit['conversation_title']} · {hit['speaker']} · {hit['created_at'][:10]}"})
     return {"query": term, "results": results}
 
+
+
+@router.get("/api/approvals/pending")
+def pending_approvals(session: Session = Depends(session_dep)):
+    """Every crew proposal still waiting for a decision, across all chats."""
+    members = {thread_id: member for thread_id, member in session.exec(
+        select(ChatThread.id, CrewMember).where(ChatThread.member_id == CrewMember.id)).all()}
+    rows = []
+    for message in session.exec(select(ChatMessage).where(ChatMessage.approval_status == "pending").order_by(ChatMessage.id.desc())).all():
+        member = members.get(message.thread_id)
+        rows.append({"id": message.id, "conversation": f"member-{member.id}" if member else "main", "speaker": member.name if member else "Crew",
+                     "summary": message.content, "created_at": message.created_at.isoformat()})
+    for message in session.exec(select(TeamChatMessage).where(TeamChatMessage.approval_status == "pending").order_by(TeamChatMessage.id.desc())).all():
+        rows.append({"id": message.id, "conversation": "main", "speaker": message.speaker, "summary": message.content, "created_at": message.created_at.isoformat()})
+    return sorted(rows, key=lambda row: row["created_at"], reverse=True)

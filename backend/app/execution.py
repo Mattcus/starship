@@ -90,12 +90,16 @@ def next_steps(session: Session, now: datetime | None = None) -> dict:
         days = (event_start.astimezone(ZoneInfo(settings.timezone)).date() - today).days
         if days <= 2:
             hours_until = max(0, (event_start - now).total_seconds() / 3600)
-            items.append({"kind": "calendar", "title": f"Prepare for {event.title}", "detail": f"Calendar event · {event_start.isoformat()}", "priority": 120 - hours_until * 4, "date": event_start.date().isoformat()})
+            local_start = event_start.astimezone(ZoneInfo(settings.timezone))
+            when = "all day" if event.all_day else local_start.strftime("%a %d %b · %-I:%M %p")
+            items.append({"kind": "calendar", "title": f"Prepare for {event.title}", "detail": f"Calendar · {when}",
+                          "priority": 120 - hours_until * 4, "date": max(local_start.date(), today).isoformat()})
     for opportunity in opportunities:
         if opportunity.deadline and opportunity.deadline >= today:
             days = (opportunity.deadline - today).days
             if days <= 14:
-                items.append({"kind": "opportunity", "title": opportunity.recommended_next_action or f"Review {opportunity.title}", "detail": f"Opportunity deadline · {opportunity.deadline}", "priority": 90 - days + (opportunity.opportunity_fit_score or 0) / 10, "date": opportunity.deadline.isoformat()})
+                next_action = opportunity.recommended_next_action or "Review the source and decide"
+                items.append({"kind": "opportunity", "title": opportunity.title, "detail": f"Closes {opportunity.deadline:%a %d %b} · {next_action[:110]}{'…' if len(next_action) > 110 else ''}", "priority": 90 - days + (opportunity.opportunity_fit_score or 0) / 10, "date": opportunity.deadline.isoformat()})
     for task in tasks:
         project = project_by_id.get(task.project_id) or session.get(Project, task.project_id)
         if not project or project.status not in {"active", "blocked"}:
