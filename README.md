@@ -28,7 +28,7 @@ Five sections, the same on desktop and phone, plus Settings:
 
 The crew can propose commitments, goals, goal updates and invoices in chat; like every other change, these wait for your approval. Press `/` or `⌘K` anywhere to search projects, tasks, goals, opportunities, contacts, memories and chats.
 
-All-day calendar entries (holidays, birthdays) no longer count as busy time. Set `ALL_DAY_EVENTS_BLOCK=true` in `backend/.env` if you want them to.
+The cached iCloud calendar syncs automatically a minute after startup and then hourly (read-only; **Sync** in Calendar still works on demand). All-day calendar entries (holidays, birthdays) no longer count as busy time. Set `ALL_DAY_EVENTS_BLOCK=true` in `backend/.env` if you want them to.
 
 ### Safe preview
 

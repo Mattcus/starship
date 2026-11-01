@@ -17,7 +17,7 @@ Do these in order. Each one makes something else smarter.
    Write the **why** for each. The crew reads it and uses it when advising you.
 4. **Link every active project to a goal** (open the project → Edit project → Serves goal). Projects that serve no goal are the first candidates to pause.
 5. **Add time estimates to tasks.** The week planner uses them, and tasks without one are planned as one hour.
-6. **Sync the calendar** (Work → Calendar → Sync). Free time, "Coming up", the planner and clash checks all depend on it. Starship doesn't sync on its own yet, so sync whenever your week changes.
+6. **Let the calendar sync.** Starship reads your iCloud calendars a minute after it starts and then every hour, so free time, "Coming up", the planner and clash checks stay current. Use Work → Calendar → Sync if you've just changed something and don't want to wait.
 7. **Turn on push** on your iPhone: open Starship from the Home Screen icon, then Settings → Notifications → Enable on this device → Send test. Set quiet hours that match your sleep.
 8. **Give the crew a look.** Settings → Crew → Edit profile lets you pick each member's colour and refine their remit and voice. The more specific the personality ("pushes back when I overcommit", "talks in practical next steps"), the more distinct each member becomes.
 9. **Keep the Mac mini awake.** Check-ins, meetings, source scans and briefings only happen while the backend is running. In System Settings → Energy, prevent automatic sleep, and leave the launcher window open.

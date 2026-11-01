@@ -168,6 +168,45 @@ def fetch_events(start: datetime, end: datetime) -> tuple[str, list[dict]]:
     raise RuntimeError("Calendar sync did not complete.")
 
 
+async def sync_cached_calendar(session, start: datetime | None = None, end: datetime | None = None) -> dict:
+    """Read iCloud events for a window and mirror them into the local cache.
+
+    Read-only towards iCloud. Raises RuntimeError for configuration problems
+    and other exceptions for network/server failures; the cache is unchanged
+    unless the whole read succeeds.
+    """
+    import asyncio
+    from sqlmodel import select
+    from .models import CalendarEvent, CalendarSyncStatus
+
+    now = datetime.now(timezone.utc)
+    start = start or now - timedelta(days=14)
+    end = end or now + timedelta(days=60)
+    calendar_name, remote_events = await asyncio.to_thread(fetch_events, start, end)
+    seen = set()
+    synced_at = datetime.now(timezone.utc)
+    for data in remote_events:
+        seen.add(data["external_key"])
+        existing = session.exec(select(CalendarEvent).where(CalendarEvent.external_key == data["external_key"])).first()
+        if existing is None:
+            existing = CalendarEvent(**data)
+        else:
+            for key, value in data.items():
+                setattr(existing, key, value)
+        existing.synced_at = synced_at
+        session.add(existing)
+    for cached in session.exec(select(CalendarEvent).where(CalendarEvent.start_at < end, CalendarEvent.end_at >= start)).all():
+        if cached.external_key not in seen:
+            session.delete(cached)
+    sync_state = session.get(CalendarSyncStatus, 1) or CalendarSyncStatus()
+    sync_state.synced_at = synced_at
+    sync_state.calendar_name = calendar_name
+    sync_state.event_count = len(remote_events)
+    session.add(sync_state)
+    session.commit()
+    return {"ok": True, "calendar_name": calendar_name, "events": len(remote_events), "synced_at": synced_at}
+
+
 def create_event(title: str, start_at: datetime, end_at: datetime, description: str) -> str:
     """Write an event after its proposed work block is approved."""
     from .runtime import preview_mode

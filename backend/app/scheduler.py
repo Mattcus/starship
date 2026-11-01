@@ -284,10 +284,27 @@ async def scheduler_tick() -> None:
         await deliver_pending()
 
 
+async def calendar_sync_job() -> None:
+    """Keep the cached iCloud calendar fresh so free time, planning and clash checks stay accurate."""
+    from . import calendar_service
+    if not calendar_service.configured():
+        return
+    with Session(engine) as session:
+        try:
+            result = await calendar_service.sync_cached_calendar(session)
+            log.info("Calendar synced automatically (%s events)", result["events"])
+        except Exception as exc:
+            session.rollback()
+            log.warning("Automatic calendar sync failed (%s)", type(exc).__name__)
+
+
 def start_scheduler() -> None:
     if not scheduler.running:
         scheduler.add_job(scheduler_tick, "interval", minutes=1, id="starship-tick",
                           replace_existing=True, max_instances=1, coalesce=True)
+        # Hourly, plus once shortly after startup.
+        scheduler.add_job(calendar_sync_job, "interval", minutes=60, id="calendar-sync", replace_existing=True,
+                          max_instances=1, coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=1))
         with Session(engine) as session:
             settings = settings_for(session)
         reschedule_backup(settings.timezone)

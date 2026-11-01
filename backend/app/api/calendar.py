@@ -62,34 +62,13 @@ async def sync_calendar(start: datetime | None = None, end: datetime | None = No
     if end <= start:
         raise HTTPException(422, "Calendar end must be after start")
     try:
-        calendar_name, remote_events = await asyncio.to_thread(calendar_service.fetch_events, start, end)
+        return await calendar_service.sync_cached_calendar(session, start, end)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
+        session.rollback()
         log.warning("Calendar sync failed (%s)", type(exc).__name__)
         raise HTTPException(502, f"Could not read calendar events from iCloud ({type(exc).__name__}). Try syncing again in a moment. Starship did not change any calendar entries.") from exc
-    seen = set()
-    synced_at = datetime.now(timezone.utc)
-    for data in remote_events:
-        seen.add(data["external_key"])
-        existing = session.exec(select(CalendarEvent).where(CalendarEvent.external_key == data["external_key"])).first()
-        if existing is None:
-            existing = CalendarEvent(**data)
-        else:
-            for key, value in data.items():
-                setattr(existing, key, value)
-        existing.synced_at = synced_at
-        session.add(existing)
-    for cached in session.exec(select(CalendarEvent).where(CalendarEvent.start_at < end, CalendarEvent.end_at >= start)).all():
-        if cached.external_key not in seen:
-            session.delete(cached)
-    sync_state = session.get(CalendarSyncStatus, 1) or CalendarSyncStatus()
-    sync_state.synced_at = synced_at
-    sync_state.calendar_name = calendar_name
-    sync_state.event_count = len(remote_events)
-    session.add(sync_state)
-    session.commit()
-    return {"ok": True, "calendar_name": calendar_name, "events": len(remote_events), "synced_at": synced_at}
 
 
 @router.get("/api/calendar/availability", dependencies=[Depends(require_auth)])

@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from app import ai, notifications, scheduler
 from app.meetings import create_meeting, run_meeting
-from app.models import CrewMember, Nudge, NotificationSettings, Project, ProactiveReview, PushSubscription
+from app.models import CalendarEvent, CalendarSyncStatus, CrewMember, Nudge, NotificationSettings, Project, ProactiveReview, PushSubscription
 from app.scheduler import check_in_slot, in_quiet_hours
 
 
@@ -180,3 +180,24 @@ def test_chat_push_retries_transient_delivery_failure(monkeypatch):
     monkeypatch.setattr(notifications.asyncio, "sleep", no_wait)
     assert asyncio.run(notifications.deliver_chat_reply("Mira replied", "/", body="A useful response")) == 1
     assert calls == 2
+
+
+def test_automatic_calendar_sync_mirrors_events_and_skips_when_unconfigured(monkeypatch):
+    from app import calendar_service
+    session = make_session()
+    start = datetime(2026, 11, 2, 9, 0, tzinfo=timezone.utc)
+    session.add(CalendarEvent(external_key="gone", uid="old", title="Cancelled", start_at=start, end_at=start + timedelta(hours=1)))
+    session.commit()
+    remote = [{"external_key": "cal/new/1", "uid": "new", "calendar_url": "cal", "calendar_name": "Home", "calendar_color": "",
+               "title": "Rehearsal", "description": "", "start_at": start, "end_at": start + timedelta(hours=2), "all_day": False}]
+    monkeypatch.setattr(calendar_service, "fetch_events", lambda a, b: ("Home", remote))
+    result = asyncio.run(calendar_service.sync_cached_calendar(session, start - timedelta(days=1), start + timedelta(days=1)))
+    titles = [event.title for event in session.exec(select(CalendarEvent)).all()]
+    assert result["events"] == 1 and titles == ["Rehearsal"]
+    assert session.get(CalendarSyncStatus, 1).event_count == 1
+
+    called = []
+    monkeypatch.setattr(calendar_service, "configured", lambda: False)
+    monkeypatch.setattr(calendar_service, "sync_cached_calendar", lambda *a, **k: called.append(1))
+    asyncio.run(scheduler.calendar_sync_job())
+    assert called == []
