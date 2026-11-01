@@ -2,7 +2,7 @@
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
@@ -67,6 +67,8 @@ def _system_prompt(crew: list[CrewMember], memories: list[Memory], projects: lis
     calendar_context = calendar_service.context(session) if needs_calendar else "Not loaded for this turn; consult calendar records only if the user's request makes them relevant."
     return f"""You are the user's personal AI crew. {style}{direct_role}
 AUTHORITATIVE CLOCK: it is {current_date}. Use this exact weekday and date; never work out today's date from calendar entries or proposed blocks. Verify current events, deadlines, progress, and completion against Starship records. Never describe a past date as upcoming.
+DATES (next three weeks): {crew_life.date_strip(session)}
+{crew_life.GROUND_RULES}
 Calendar rule: event times are in the explicit local timezone supplied with each event; never infer weekdays or read UTC timestamps as local. An all-day event occupies its local date only; its midnight storage timestamp is not an appointment or work session.
 Active roster:
 {roster or '- No active crew members.'}
@@ -150,6 +152,51 @@ def _roundtable_messages(text: str, crew: list[CrewMember], default_speaker: str
 
 def _default_crew_speaker(content: str, crew: list[CrewMember]) -> str:
     """Choose a sensible fallback label if the model omits speaker attribution."""
+    match = _role_match(content, crew)
+    active = [member for member in crew if member.active]
+    return match.name if match else (active[0].name if active else "The Crew")
+
+
+HISTORY_MESSAGES = 12
+HISTORY_WINDOW = timedelta(hours=24)
+
+
+def _recent_history(messages: list[TeamChatMessage]) -> list[dict]:
+    """The live thread of conversation, labelled by speaker so the model knows who said what.
+
+    Legacy placeholder speakers and pending approval cards are left out; very
+    long turns are clipped so the current exchange always fits the context.
+    """
+    if not messages:
+        return []
+    latest = _aware(messages[-1].created_at)
+    recent = [m for m in messages[-HISTORY_MESSAGES - 1:-1]
+              if m.content and m.role in {"user", "assistant"} and latest - _aware(m.created_at) <= HISTORY_WINDOW
+              and m.speaker not in {"The Bridge", "The Crew"} and not re.match(r"\s*NAME\s*:", m.content)]
+    turns = []
+    for message in recent:
+        text = message.content if len(message.content) <= 1200 else message.content[:1200] + " …"
+        turns.append({"role": message.role, "content": text if message.role == "user" else f"{message.speaker}: {text}"})
+    return turns
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _last_speaker(messages: list[TeamChatMessage], crew: list[CrewMember]) -> CrewMember | None:
+    """Who Marcus was just talking to, so a follow-up like "do that" goes back to them."""
+    names = {member.name.casefold(): member for member in crew if member.active}
+    for message in reversed(messages[-6:]):
+        if message.role == "assistant" and message.speaker.casefold() in names:
+            if datetime.now(timezone.utc) - _aware(message.created_at) <= timedelta(hours=3):
+                return names[message.speaker.casefold()]
+            return None
+    return None
+
+
+def _role_match(content: str, crew: list[CrewMember]) -> CrewMember | None:
+    """The crew member whose remit clearly matches the message, if any."""
     text = content.casefold()
     role_hints = [
         (r"\b(marketing|publicity|publicist|brand|press|audience|promotion|social media|showcase|release)\b", "clara"),
@@ -161,8 +208,8 @@ def _default_crew_speaker(content: str, crew: list[CrewMember]) -> str:
         if re.search(pattern, text):
             match = next((item for item in active if item.name.casefold() == preferred_name), None)
             if match:
-                return match.name
-    return active[0].name if active else "The Crew"
+                return match
+    return None
 
 
 def _addressed_member(content: str, crew: list[CrewMember]) -> CrewMember | None:
@@ -386,16 +433,17 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
     # and should not steer a direct member consultation outside that member's remit.
     memories = [] if live_context_query else crew_life.relevant_memories(session, content)
     active = [member for member in crew if member.active]
-    role_speaker = _default_crew_speaker(content, crew)
-    model_member = addressed_member or next((item for item in active if item.name.casefold() == role_speaker.casefold()), None) or (active[0] if active else CrewMember(name="The Crew", backend="ollama"))
+    thread = get_messages(session)
+    # Who answers: the member Marcus named, else the one whose remit clearly
+    # fits, else whoever he was just talking to (so "do that" stays with them).
+    model_member = (addressed_member or _role_match(content, crew) or _last_speaker(thread, crew)
+                    or (active[0] if active else CrewMember(name="The Crew", backend="ollama")))
     projects = tools.list_projects(session)
-    history = get_messages(session)[-24:]
     conversation = [{"role": "system", "content": _system_prompt(crew, memories, projects, mode, session, addressed_member, content)}]
-    for message in ([] if live_context_query else history):
-        if message.role in {"user", "assistant"} and message.content:
-            conversation.append({"role": message.role, "content": message.content})
-    if live_context_query:
-        conversation.append({"role": "user", "content": content})
+    # Always carry the recent exchange: dropping it is how "tonight's tech
+    # rehearsal" lost which show it was about. Live records still win on facts.
+    conversation.extend(_recent_history(thread))
+    conversation.append({"role": "user", "content": content})
     if not addressed_member:
         conversation[0]["content"] += (f"\n{model_member.name} is the lead voice selected for this request because of their remit. "
             f"Their role is {model_member.role}; use the personality and description listed for them in the active roster. "
@@ -465,7 +513,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                     session.commit()
                     return get_messages(session)
             if not completion.tool_calls:
-                fallback = addressed_member.name if addressed_member else _default_crew_speaker(content, crew)
+                fallback = model_member.name
                 replies = _roundtable_messages(completion.text, crew, default_speaker=fallback)
                 if addressed_member:
                     # Direct chats always represent the member, regardless of
@@ -477,6 +525,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                     selected = next((index for index, (speaker, _) in enumerate(replies)
                                      if any(item.name.casefold() == speaker.casefold() for item in crew)), 0)
                     speaker, draft = replies[selected]
+                    draft = await crew_life.keep_reply_honest(model_member, conversation, draft)
                     deep_member = addressed_member or next(
                         (item for item in crew if item.name.casefold() == speaker.casefold()), model_member
                     )
@@ -489,7 +538,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                     if deep_note:
                         reviewed += f"\n\n_{deep_note}_"
                     replies[selected] = (speaker, reviewed)
-                session.add_all(TeamChatMessage(role="assistant", speaker=speaker, content=reply, provider=reply_provider, model_name=reply_model) for speaker, reply in replies)
+                session.add_all(TeamChatMessage(role="assistant", speaker=speaker, content=crew_life.clean_reply(reply, speaker), provider=reply_provider, model_name=reply_model) for speaker, reply in replies)
                 session.commit()
                 return get_messages(session)
 
@@ -508,7 +557,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                                          for task in grouped.get(p.id, [])]}
                               for p in projects]
                 elif name == "list_opportunities":
-                    result = [item.model_dump(mode="json") for item in tools.list_opportunities(session) if item.pipeline_stage not in {"closed", "declined", "archived"}]
+                    result = [tools.opportunity_brief(item) for item in tools.list_opportunities(session) if item.pipeline_stage not in {"closed", "declined", "archived"}]
                 elif name == "list_project_tasks":
                     result = [task.model_dump(mode="json") for task in tools.list_project_tasks(session, int(args["project_id"]))]
                 elif name == "list_calendar_events":
@@ -529,6 +578,11 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                         result = {"error": str(exc)}
                 elif name in {"record_received_income", "create_project", "update_project", "update_projects", "create_crew_member", "update_crew_member", "create_project_task", "update_project_task"} | (crew_actions.WRITE_TOOLS - {"bring_in_crew"}):
                     if name == "record_received_income" or name in crew_actions.WRITE_TOOLS:
+                        args = dict(args)
+                        if name == "set_commitment":
+                            args["crew_member_id"] = model_member.id
+                        if name == "add_opportunity":
+                            args["recommended_by"] = model_member.name
                         result = _queue_proposal(session, name, args, speaker=model_member.name,
                                                 provider=provider, model=model)
                         if result.get("approval_required"):
@@ -595,7 +649,7 @@ async def handoff_replies(member_ids: list[int], summary: str, from_member: str 
             try:
                 completion = await ai.complete(member, [{"role": "system", "content": system},
                                                         {"role": "user", "content": summary}], tool_schemas=[])
-                text = completion.text.strip()
+                text = crew_life.clean_reply(completion.text, member.name)
             except Exception:
                 log.warning("Handoff reply unavailable for crew member %s", member_id)
                 text = ""

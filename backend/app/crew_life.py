@@ -25,6 +25,12 @@ def local_today(session: Session) -> date:
         return datetime.now(timezone.utc).date()
 
 
+def date_strip(session: Session, days: int = 21) -> str:
+    """The next few weeks as weekday-date pairs, so weekdays are looked up rather than guessed."""
+    today = local_today(session)
+    return ", ".join(f"{day:%a %d %b}" for day in (today + timedelta(days=offset) for offset in range(days)))
+
+
 def thread_for(session: Session, member: CrewMember) -> ChatThread:
     thread = session.exec(select(ChatThread).where(ChatThread.member_id == member.id)).first()
     if thread is None:
@@ -131,6 +137,55 @@ def goals_context(session: Session) -> str:
     return ("GOALS (what the work is for):\n" + ("\n".join(goal_lines) or "- No goals recorded yet. If it fits the conversation, help Marcus name one.")
             + "\nRECENT COMMITMENTS:\n" + ("\n".join(commitment_lines) or "- None recorded.")
             + "\nMONEY: " + money)
+
+
+GROUND_RULES = (
+    "GROUND RULES (these matter more than anything else here):\n"
+    "1. Facts come only from the Starship records and this conversation. Use project and people names exactly as recorded. "
+    "Never guess Marcus's role in a project (composer, actor, developer) or what an event belongs to; if the records and "
+    "conversation don't settle it, ask one short question.\n"
+    "2. Follow the conversation. Words like 'this', 'that' or 'tonight' refer to what was just discussed.\n"
+    "3. If Marcus's message could mean two opposite things, ask which he means before acting on it.\n"
+    "4. You can only change Starship by calling one of your tools, which creates an approval card. Never say you created, "
+    "added, moved, removed, saved, noted or scheduled anything otherwise. If no tool does what he asks (for example sending "
+    "an email or applying for him), say so plainly and tell him where in Starship to do it.\n"
+    "5. Use the day counts given with deadlines and the DATES list for weekdays; never work out a weekday or a distance yourself.\n"
+    "6. Talk to Marcus as 'you', never as 'Marcus' or 'he'. Don't start your reply with your own name."
+)
+
+
+_UNBACKED_ACTION = re.compile(
+    r"\bI(?:'ve|’ve| have)?\s+(?:just\s+|now\s+|already\s+|also\s+)?(?:created|added|removed|deleted|moved|saved|updated|"
+    r"scheduled|recorded|logged|noted|marked|excluded|archived|booked|set up)\b", re.I)
+
+
+async def keep_reply_honest(member: CrewMember, conversation: list[dict], text: str) -> str:
+    """A text-only reply cannot have changed anything. If it claims it did, ask for one rewrite."""
+    if not _UNBACKED_ACTION.search(text):
+        return text
+    from . import ai
+    correction = ("Your draft says you changed something in Starship, but no tool was called this turn, so nothing changed. "
+                  "Rewrite the reply without claiming any change. If a change is needed, say what you'd propose and ask Marcus "
+                  "to confirm. Keep everything else that was useful. Reply with the rewritten message only.")
+    try:
+        retry = await ai.complete(member, conversation + [{"role": "assistant", "content": text},
+                                                          {"role": "user", "content": correction}], tool_schemas=[])
+        rewritten = retry.text.strip()
+    except Exception:
+        rewritten = ""
+    if rewritten and not _UNBACKED_ACTION.search(rewritten):
+        return rewritten
+    return text + "\n\n_Nothing has been changed in Starship yet; ask me to propose it if you want it saved._"
+
+
+def clean_reply(text: str, speaker: str) -> str:
+    """Remove the formatting debris small models leave at the start of a turn."""
+    text = text.strip()
+    text = re.sub(rf"^(?:\*\*)?{re.escape(speaker)}(?:\*\*)?(?:\s*[:—–-]\s*(?:\*\*)?\s*|\s*\n+)", "", text, flags=re.I)
+    first_line = text.split("\n", 1)[0]
+    if text.startswith("**") and first_line.count("**") % 2 == 1:
+        text = text[2:].lstrip()
+    return text.strip()
 
 
 def voice_guidance(member: CrewMember, crew: list[CrewMember]) -> str:

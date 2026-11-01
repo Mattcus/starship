@@ -1,5 +1,6 @@
 """Local-first chat routing, with an explicit bounded Claude reasoning pass."""
 import json
+import logging
 import os
 import re
 import ast
@@ -7,6 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+
+log = logging.getLogger(__name__)
 
 
 TOOLS = [
@@ -268,24 +271,51 @@ class Completion:
 
 
 def _ollama_endpoint(base_url: str) -> str:
-    base = base_url.rstrip("/")
-    return f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
+    base = base_url.rstrip("/").removesuffix("/v1")
+    return f"{base}/api/chat"
+
+
+def _num_ctx() -> int:
+    """Context window requested from Ollama on every call.
+
+    Ollama's default (4096 tokens) is far smaller than a crew turn: the system
+    prompt, project records, tool schemas and recent history together run to
+    roughly 10k tokens, and Ollama silently drops whatever does not fit. Every
+    call uses the same value so the model is not reloaded between callers.
+    """
+    try:
+        return max(4096, int(os.getenv("OLLAMA_NUM_CTX", "16384")))
+    except ValueError:
+        return 16384
+
+
+def _native_messages(messages: list[dict]) -> list[dict]:
+    """Translate OpenAI-style chat history into Ollama's native message shape."""
+    native = []
+    for message in messages:
+        item = {"role": message.get("role", "user"), "content": message.get("content") or ""}
+        if message.get("tool_calls"):
+            calls = []
+            for call in message["tool_calls"]:
+                function = call.get("function") or {}
+                args = function.get("arguments") or {}
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                calls.append({"function": {"name": function.get("name", ""), "arguments": args}})
+            item["tool_calls"] = calls
+        native.append(item)
+    return native
 
 
 async def _call_ollama(base_url: str, model: str, messages: list[dict], timeout: httpx.Timeout, tool_schemas: list[dict], force_tool: str | None = None) -> Completion:
     request_messages = messages
     request_tools = tool_schemas
-    payload = {
-        "model": model, "messages": request_messages, "tools": request_tools, "stream": False,
-        "temperature": 0.35,
-        # Qwen thinking models can occasionally put the entire answer in
-        # their reasoning channel and leave message.content empty. Starship
-        # needs the final answer text for chat, so request no reasoning output.
-        "reasoning_effort": "none",
-    }
     if force_tool:
-        # Ollama's OpenAI-compatible endpoint does not implement tool_choice.
-        # Offer only the requested tool and make the instruction explicit.
+        # Ollama has no tool_choice. Offer only the requested tool and make
+        # the instruction explicit.
         selected = [tool for tool in tool_schemas if tool.get("function", {}).get("name") == force_tool]
         if selected:
             request_tools = selected
@@ -296,19 +326,27 @@ async def _call_ollama(base_url: str, model: str, messages: list[dict], timeout:
                 system["content"] = str(system.get("content", "")) + "\n\n" + directive
             else:
                 request_messages.insert(0, {"role": "system", "content": directive})
-            payload["messages"] = request_messages
-            payload["tools"] = request_tools
+    payload = {
+        "model": model, "messages": _native_messages(request_messages), "tools": request_tools, "stream": False,
+        # Qwen thinking models can put the whole answer in the reasoning
+        # channel and leave content empty; Starship needs the answer text.
+        "think": False,
+        "options": {"temperature": 0.35, "num_ctx": _num_ctx()},
+    }
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(_ollama_endpoint(base_url), json=payload)
         response.raise_for_status()
-    message = response.json()["choices"][0]["message"]
+    data = response.json()
+    if data.get("prompt_eval_count", 0) >= payload["options"]["num_ctx"] - 64:
+        log.warning("Ollama prompt filled the %s-token context; older context was dropped", payload["options"]["num_ctx"])
+    message = data["message"]
     calls = []
-    for call in message.get("tool_calls") or []:
+    for index, call in enumerate(message.get("tool_calls") or []):
         function = call.get("function") or {}
         args = function.get("arguments", {})
         if isinstance(args, str):
             args = json.loads(args)
-        calls.append({"id": call.get("id", ""), "name": function.get("name", ""), "arguments": args})
+        calls.append({"id": call.get("id") or f"call_{index}", "name": function.get("name", ""), "arguments": args})
     return Completion(message.get("content") or "", calls, "ollama", model)
 
 

@@ -114,7 +114,7 @@ def test_ollama_explicit_action_offers_only_the_matching_tool(monkeypatch):
             pass
 
         def json(self):
-            return {"choices": [{"message": {"content": "", "tool_calls": []}}]}
+            return {"message": {"content": "", "tool_calls": []}}
 
     class FakeClient:
         def __init__(self, **_kwargs):
@@ -136,6 +136,8 @@ def test_ollama_explicit_action_offers_only_the_matching_tool(monkeypatch):
     assert [tool["function"]["name"] for tool in captured["tools"]] == ["update_project"]
     assert "must call the update_project function" in captured["messages"][0]["content"]
     assert "tool_choice" not in captured
+    assert captured["options"]["num_ctx"] >= 16384
+    assert captured["think"] is False
 
 
 def test_project_change_is_applied_only_after_approval():

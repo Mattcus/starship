@@ -99,6 +99,8 @@ OLLAMA_PRIMARY_URL=http://100.x.y.z:11434
 OLLAMA_PRIMARY_MODEL=qwen3.5:9b
 OLLAMA_FALLBACK_URL=http://127.0.0.1:11434
 OLLAMA_FALLBACK_MODEL=qwen3.5:4b
+# Context window requested on every call (Ollama's own default of 4096 is too small for a crew turn)
+OLLAMA_NUM_CTX=16384
 COOKIE_HTTPS_ONLY=true
 ```
 

@@ -1,10 +1,12 @@
-"""Approval-gated actions for goals, commitments, invoices and crew handoffs."""
+"""Approval-gated actions for goals, commitments, invoices, opportunities and crew handoffs."""
 from datetime import date, datetime, timezone
 
 from sqlmodel import Session, select
 
-from .models import Commitment, CrewMember, Goal, Invoice, Project, TeamChatMessage
+from .models import Commitment, CrewMember, Goal, Invoice, Opportunity, Project, TeamChatMessage
 
+OPPORTUNITY_STAGES = {"new", "interested", "drafting", "applied", "follow_up"}
+OPPORTUNITY_TYPES = {"grant", "job", "commission", "competition", "residency", "showcase", "festival", "publicity", "other"}
 GOAL_AREAS = {"career", "creative", "financial", "wellbeing", "life"}
 GOAL_FIELDS = {"title", "area", "why", "target_date", "metric_label", "target_value", "current_value", "tracks", "status"}
 
@@ -45,6 +47,18 @@ TOOLS = [
                 "status": {"type": "string", "enum": ["active", "achieved", "paused", "dropped"]},
             }, "additionalProperties": False},
         }, "required": ["goal_id", "changes"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "add_opportunity",
+        "description": "Propose adding an opportunity (grant, job, program, call for entries) that Marcus pasted or described to the Opportunities pipeline. Use only details from the conversation.",
+        "parameters": {"type": "object", "properties": {
+            "title": {"type": "string"}, "organisation": {"type": "string"},
+            "opportunity_type": {"type": "string", "enum": sorted(OPPORTUNITY_TYPES)},
+            "deadline": {"type": ["string", "null"], "description": "Application closing date, YYYY-MM-DD"},
+            "source_url": {"type": "string"}, "summary": {"type": "string", "description": "Two or three sentences: what it is and who can apply."},
+            "pipeline_stage": {"type": "string", "enum": sorted(OPPORTUNITY_STAGES), "description": "Default interested"},
+            "project_id": {"type": ["integer", "null"]},
+        }, "required": ["title"], "additionalProperties": False},
     }},
     {"type": "function", "function": {
         "name": "record_invoice",
@@ -205,6 +219,38 @@ def _apply_record_invoice(session: Session, args: dict) -> None:
     session.commit()
 
 
+def _build_add_opportunity(session: Session, args: dict) -> dict:
+    title = str(args.get("title", "")).strip()[:240]
+    if not title:
+        return {"error": "What is the opportunity called?"}
+    try:
+        deadline = _date(args.get("deadline"))
+    except ValueError:
+        return {"error": "Use YYYY-MM-DD for the closing date."}
+    existing = session.exec(select(Opportunity).where(Opportunity.title == title)).first()
+    if existing is not None:
+        return {"error": f"'{title}' is already in the pipeline (stage {existing.pipeline_stage})."}
+    stage = args.get("pipeline_stage") if args.get("pipeline_stage") in OPPORTUNITY_STAGES else "interested"
+    kind = args.get("opportunity_type") if args.get("opportunity_type") in OPPORTUNITY_TYPES else "other"
+    project_id = args.get("project_id")
+    if project_id is not None and session.get(Project, int(project_id)) is None:
+        project_id = None
+    payload = {"title": title, "organisation": str(args.get("organisation", ""))[:200], "opportunity_type": kind,
+               "deadline": deadline.isoformat() if deadline else None, "source_url": str(args.get("source_url", ""))[:500],
+               "description": str(args.get("summary", ""))[:2000], "pipeline_stage": stage, "project_id": project_id,
+               "recommended_by": str(args.get("recommended_by", ""))[:80]}
+    closes = f", closes {deadline:%d %b}" if deadline else ""
+    return {"summary": f"Add opportunity to {stage.replace('_', ' ')}: {title}{closes}",
+            "action": {"tool": "add_opportunity", "arguments": payload}}
+
+
+def _apply_add_opportunity(session: Session, args: dict) -> None:
+    from . import tools
+    data = dict(args)
+    data["deadline"] = _date(data.get("deadline"))
+    tools.create_opportunity(session, Opportunity(**data))
+
+
 def _build_bring_in_crew(session: Session, args: dict) -> dict:
     names = [str(name).strip() for name in args.get("member_names") or [] if str(name).strip()]
     crew = list(session.exec(select(CrewMember).where(CrewMember.active.is_(True))).all())
@@ -229,6 +275,6 @@ def _apply_bring_in_crew(session: Session, args: dict) -> None:
 
 
 def register(builders: dict, appliers: dict) -> None:
-    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "bring_in_crew"):
+    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]

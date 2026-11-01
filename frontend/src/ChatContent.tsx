@@ -86,8 +86,9 @@ export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpen
     update_goal:['GOAL UPDATE',`Goal #${args.goal_id}`],
     record_invoice:['INVOICE',`${new Intl.NumberFormat(undefined,{style:'currency',currency:'AUD'}).format(Number(args.amount)||0)} · ${projects.find(item=>item.id===Number(args.project_id))?.title||'project'}`],
     bring_in_crew:['MOVE TO MAIN CHAT',args.summary||'Bring in teammates'],
+    add_opportunity:['OPPORTUNITY',args.title],
   };
-  if(extra[tool]){const [kind,heading]=extra[tool];const fields=tool==='update_goal'?args.changes||{}:tool==='create_goal'?{area:args.area,why:args.why,target_date:args.target_date,target:args.target_value}:tool==='record_invoice'?{title:args.title,due:args.due_on}:{};
+  if(extra[tool]){const [kind,heading]=extra[tool];const fields=tool==='update_goal'?args.changes||{}:tool==='create_goal'?{area:args.area,why:args.why,target_date:args.target_date,target:args.target_value}:tool==='record_invoice'?{title:args.title,due:args.due_on}:tool==='add_opportunity'?{organisation:args.organisation,stage:args.pipeline_stage,closes:args.deadline,summary:args.description}:{};
     return <div className="approval-card"><div className="approval-card-heading"><span className="approval-card-icon"><Check size={14}/></span><span><small>{kind} PROPOSED</small><b>{heading}</b></span></div>
       {Object.entries(fields).filter(([,value])=>value!==undefined&&value!==null&&value!=='').length>0&&<dl className="approval-change-list">{Object.entries(fields).filter(([,value])=>value!==undefined&&value!==null&&value!=='').map(([key,value])=><div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{String(value)}</dd></div>)}</dl>}
       {status==='pending'?<div className="approval-actions"><button disabled={busy} className="btn btn-primary btn-sm" onClick={()=>onResolve(true)}><Check size={14}/> Approve</button><button disabled={busy} className="btn btn-sm" onClick={()=>onResolve(false)}>Dismiss</button></div>:<span className={'approval-state '+status}>{status==='approved'?(tool==='bring_in_crew'?'Moved to Main Chat':'Approved and saved'):'Dismissed'}</span>}

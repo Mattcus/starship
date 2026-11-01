@@ -57,6 +57,7 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 - "I'll finish the cue sheet today" → a commitment.
 - "I invoiced Bravado $1,500, due the 30th" → a tracked invoice.
 - "The deposit arrived, $750 for Bravado" → logged income.
+- Paste a call-out and say "add this to Interested" → an opportunity in the pipeline, credited to that crew member.
 - "Add a goal: release an album by June" → a goal.
 - "Mark the trailer task done", "push the deadline to the 12th" → project and task updates.
 - "Book me two hours tomorrow morning for JetLance" → a calendar block.

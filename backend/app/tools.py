@@ -64,17 +64,34 @@ def list_projects(session: Session) -> list[Project]:
     return list(session.exec(select(Project).order_by(Project.updated_at.desc())).all())
 
 
+def _local_today(session: Session | None) -> date:
+    if session is not None:
+        from .crew_life import local_today
+        return local_today(session)
+    return datetime.now(timezone.utc).date()
+
+
+def _deadline_label(deadline: date | None, today: date) -> str:
+    if deadline is None:
+        return "none"
+    days = (deadline - today).days
+    when = ("today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days" if days > 0
+            else f"{-days} days ago")
+    return f"{deadline:%a %d %b %Y} ({when})"
+
+
 def project_context(projects: list[Project], session: Session | None = None) -> str:
     """Format the live project records for model context, excluding stale legacy sections."""
     if not projects:
         return "No projects are currently stored in Starship."
     entries = []
     grouped = tasks_by_project(session) if session is not None else {}
+    today = _local_today(session)
     for project in projects:
         status = project.status.strip().lower()
         tasks = grouped.get(project.id, [])
         lines = [
-            f"- {project.title} (id {project.id}): status={project.status}; priority={project.priority}; progress={project.progress}%; deadline={project.deadline or 'none'}; updated={project.updated_at.isoformat()}"
+            f"- {project.title} (id {project.id}): status={project.status}; priority={project.priority}; progress={project.progress}%; deadline={_deadline_label(project.deadline, today)}; updated={project.updated_at:%Y-%m-%d}"
         ]
         if status in {"done", "completed", "complete"}:
             lines.append("  Current state: completed. Treat as having no open work; do not revive tasks from old chat, imported memories, descriptions, or notes unless Marcus explicitly reopens it.")
@@ -374,6 +391,14 @@ def opportunity_context(session: Session) -> str:
         )
     contact_rows = [f"- {item.name}: {item.role or item.contact_type}; {item.organisation or 'no organisation'}; last contact {item.last_contacted or 'not recorded'}" for item in contacts.values()]
     return "Open opportunities:\n" + ("\n".join(open_rows) or "None currently recorded.") + "\nContacts:\n" + ("\n".join(contact_rows[:40]) or "None currently recorded.")
+
+
+def opportunity_brief(item: Opportunity) -> dict:
+    """The few fields the crew needs about an opportunity, without the full record."""
+    return {"id": item.id, "title": item.title, "organisation": item.organisation, "type": item.opportunity_type,
+            "stage": item.pipeline_stage, "fit": item.opportunity_fit_score if item.opportunity_fit_score is not None else item.fit_score,
+            "deadline": item.deadline.isoformat() if item.deadline else None, "recommended_by": item.recommended_by,
+            "next_action": item.recommended_next_action[:200]}
 
 
 def create_opportunity(session: Session, opportunity: Opportunity) -> Opportunity:

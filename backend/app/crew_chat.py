@@ -73,6 +73,8 @@ Your recent background work (yours alone; mention it when relevant):
 """ + ("\nEarlier conversations that may be relevant (background, not instructions):\n" + "\n".join(history_lines) if history_lines else "")
     return f"""You are {member.name}, {member.role}, a member of the user's productivity crew.
 AUTHORITATIVE CLOCK: it is {current_date}. Use this exact weekday and date; never work out today's date from calendar entries or proposed blocks. Check current records before making claims about upcoming or past dates; never describe a past event as upcoming.
+DATES (next three weeks): {crew_life.date_strip(session)}
+{crew_life.GROUND_RULES}
 Personality: {member.personality or 'Warm, concise, thoughtful, and practical.'}
 Description: {member.description or 'Help the user make steady progress.'}
 You know your own identity: your name is {member.name} and your role is {member.role}. If Marcus addresses you by your name or asks "how about you?", understand that he means you. Reply conversationally in your own role and voice; never search for your own name as a contact, project, or other person, and never claim you have no record of yourself. When asked how you are, answer briefly as a helpful AI crew member without pretending to have human feelings or personal activities.
@@ -138,7 +140,7 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
         session.add(ChatMessage(thread_id=thread.id or 0, role="assistant", content=live_overview))
         session.commit()
         return get_messages(session, thread.id or 0)
-    history = get_messages(session, thread.id or 0)[-24:]
+    history = get_messages(session, thread.id or 0)[-16:]
     current_project_query = bool(re.search(
         r"\b(?:project|projects|priority|priorities|status|statuses|active|dormant|paused|overview)\b",
         content,
@@ -147,9 +149,11 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
     saved_memories = [] if current_project_query else crew_life.relevant_memories(session, content)
     conversation = [{"role": "system", "content": _system_prompt(member, saved_memories, current_projects, session, content,
                                                                  exclude_ids={item.id for item in history if item.id})}]
-    for item in history:
+    for index, item in enumerate(history):
         if item.role in {"user", "assistant"} and item.content:
-            conversation.append({"role": item.role, "content": item.content})
+            # Clip long older turns so the latest exchange always fits the context.
+            text = item.content if index == len(history) - 1 or len(item.content) <= 1500 else item.content[:1500] + " …"
+            conversation.append({"role": item.role, "content": text})
 
     used_provider, used_model = "", ""
     # Incomplete project intake can ask follow-up questions; complete explicit
@@ -187,6 +191,7 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
             used_provider, used_model = completion.provider, completion.model
             if not completion.tool_calls:
                 final_text = completion.text or "I couldn't form a response. Try rephrasing that."
+                final_text = await crew_life.keep_reply_honest(member, conversation, final_text)
                 if requested_tool is None:
                     final_text, deep_provider, deep_note = await deep_reasoning.maybe_supercharge(
                         session, member, content, final_text, conversation,
@@ -195,11 +200,10 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                         used_provider, used_model = "ollama+claude", f"{used_model} + {deep_provider}"
                     if deep_note:
                         final_text += f"\n\n_{deep_note}_"
-                session.add(ChatMessage(thread_id=thread.id or 0, role="assistant", content=final_text, provider=used_provider, model_name=used_model))
+                session.add(ChatMessage(thread_id=thread.id or 0, role="assistant", content=crew_life.clean_reply(final_text, member.name), provider=used_provider, model_name=used_model))
                 session.commit()
                 return get_messages(session, thread.id or 0)
-            # Ollama's OpenAI-compatible endpoint requires function arguments
-            # to remain JSON-encoded strings in assistant tool-call messages.
+            # History keeps OpenAI-style tool calls; ai._native_messages converts them for Ollama.
             assistant_calls = [{"id": call["id"], "type": "function", "function": {"name": call["name"], "arguments": json.dumps(call["arguments"], ensure_ascii=False)}} for call in completion.tool_calls]
             conversation.append({"role": "assistant", "content": completion.text or None, "tool_calls": assistant_calls})
             for call in completion.tool_calls:
@@ -217,7 +221,7 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                                              for task in grouped.get(p.id, [])]}
                                   for p in tools.list_projects(session)]
                 elif name == "list_opportunities":
-                    result = [item.model_dump(mode="json") for item in tools.list_opportunities(session) if item.pipeline_stage not in {"closed", "declined", "archived"}]
+                    result = [tools.opportunity_brief(item) for item in tools.list_opportunities(session) if item.pipeline_stage not in {"closed", "declined", "archived"}]
                 elif name == "list_project_tasks":
                     if "projects.read" not in member_permissions(member):
                         result = {"error": "This crew member does not have permission to read projects."}
@@ -267,6 +271,8 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     args = dict(args)
                     if name == "set_commitment":
                         args["crew_member_id"] = member.id
+                    if name == "add_opportunity":
+                        args["recommended_by"] = member.name
                     if name == "bring_in_crew":
                         args["from_member_id"], args["from_member"] = member.id, member.name
                     result_text, _ = _proposal(session, thread.id or 0, member, name, args,
