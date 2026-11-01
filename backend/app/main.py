@@ -23,7 +23,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .db import engine, init_db
 from .models import CalendarEvent, CalendarSyncStatus, Contact, CrewMember, DailyBriefing, FinancialProfile, ReceivedIncome, Meeting, Memory, Nudge, NotificationSettings, Opportunity, OpportunitySource, Project, ProjectTask, ProposedBlock, ProactiveReview, PushSubscription, TeamChatMessage, UserProfile
-from . import tools
+from . import runtime, tools
 from . import ai, crew_chat
 from .models import ChatMessage
 from . import team_chat
@@ -63,7 +63,8 @@ def startup() -> None:
         tools.sync_all_project_memories(session)
         opportunity_intelligence.seed_profile(session)
         opportunity_intelligence.seed_sources(session)
-    scheduler.start_scheduler()
+    if not runtime.preview_mode():
+        scheduler.start_scheduler()
 
 
 @app.on_event("shutdown")

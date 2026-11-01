@@ -10,6 +10,7 @@ import httpx
 from sqlmodel import Session, select
 
 from . import ai
+from .runtime import preview_mode
 from .models import ClaudeUsage
 
 
@@ -33,6 +34,8 @@ def _setting_float(name: str, default: float) -> float:
 
 
 def enabled() -> bool:
+    if preview_mode():
+        return False
     return os.getenv("ANTHROPIC_DEEP_REVIEW_ENABLED", "true").lower() == "true" and bool(os.getenv("ANTHROPIC_API_KEY"))
 
 

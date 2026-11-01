@@ -170,6 +170,9 @@ def fetch_events(start: datetime, end: datetime) -> tuple[str, list[dict]]:
 
 def create_event(title: str, start_at: datetime, end_at: datetime, description: str) -> str:
     """Write an event after its proposed work block is approved."""
+    from .runtime import preview_mode
+    if preview_mode():
+        raise RuntimeError("Preview mode does not write to iCloud Calendar.")
     client, _, calendar = _calendars()
     timezone_name = working_hours()["timezone"]
     local_start = start_at.astimezone(ZoneInfo(timezone_name))

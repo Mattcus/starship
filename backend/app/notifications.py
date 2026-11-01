@@ -12,6 +12,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlmodel import Session, select
 
 from .db import engine
+from .runtime import preview_mode
 from .models import CrewMember, NotificationSettings, Nudge, PushSubscription
 
 log = logging.getLogger(__name__)
@@ -133,6 +134,8 @@ def _is_quiet_hours(now: datetime, quiet_hours: str, timezone_name: str) -> bool
 
 
 def _send_one(subscription: PushSubscription, payload: dict, private_key: str) -> tuple[bool, bool, str | None]:
+    if preview_mode():
+        return False, False, "Preview mode: push delivery is disabled."
     from pywebpush import WebPushException, webpush
     from py_vapid import Vapid
 
