@@ -163,3 +163,17 @@ def test_today_and_conversations_endpoints(monkeypatch):
     assert any(hit["content"] == "message 3" for hit in found)
     assert {"steps", "briefing", "commitments", "goals", "projects", "crew_activity", "money", "counts"} <= set(today)
     assert today["counts"]["chat_unread"] == 0  # opening the thread marked it read
+
+
+def test_crew_get_stable_identity_colours():
+    from app import tools
+    session = make_session()
+    for name in ("Maya", "Eleanor", "Clara", "Jonah"):
+        session.add(CrewMember(name=name))
+    session.commit()
+    tools.ensure_crew_colors(session)
+    colours = {member.name: member.color for member in session.exec(select(CrewMember)).all()}
+    assert colours["Eleanor"] == "#FF8A24" and colours["Clara"] == "#F4C92E" and colours["Maya"] == "#8FB3B2"
+    assert colours["Jonah"] not in {"#FF8A24", "#F4C92E", "#8FB3B2"}
+    added = tools.create_crew_member(session, CrewMember(name="Rae"))
+    assert added.color not in set(colours.values())

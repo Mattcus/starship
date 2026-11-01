@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, Check, LogOut, Moon, Plus } from 'lucide-react';
-import { api, Crew, del, patch, post } from '../lib/api';
+import { api, colorFor, Crew, CREW_COLORS, del, patch, post } from '../lib/api';
 import { Avatar, Card, Empty, Modal, Notice, PageHead, Tabs, useLoad } from '../components/ui';
 import ActivityStatus from '../ActivityStatus';
 import ModelUsage from '../ModelUsage';
@@ -26,6 +26,15 @@ function CrewEditor({ member, onClose, onSaved }: { member: Crew | null; onClose
   }
   return <Modal title={member ? `${member.name}'s profile` : 'New crew member'} kicker="Crew" onClose={onClose}>
     <form onSubmit={save}><div className="form-grid">
+      <div className="span-2 row" style={{ gap: 14, flexWrap: 'nowrap' }}>
+        <span className="avatar" style={{ '--tint': form.color || colorFor(form.name || '?'), width: 52, height: 52, fontSize: 22 } as React.CSSProperties}>{(form.name || '?').slice(0, 1).toUpperCase()}</span>
+        <div className="stack" style={{ gap: 6 }}><span className="kicker">Colour</span>
+          <div className="row" style={{ gap: 6 }} role="radiogroup" aria-label="Crew colour">
+            {CREW_COLORS.map(color => <button type="button" key={color} role="radio" aria-checked={(form.color || '').toUpperCase() === color} aria-label={`Colour ${color}`}
+              onClick={() => set({ color })} className="swatch" style={{ background: color, outline: (form.color || '').toUpperCase() === color ? '2px solid var(--text)' : 'none' }} />)}
+            <label className="swatch custom" title="Choose any colour" style={{ display: 'grid' }}><input type="color" aria-label="Custom colour" value={form.color || '#FF8A24'} onChange={e => set({ color: e.target.value.toUpperCase() })} /></label>
+          </div></div>
+      </div>
       <label>Name<input required autoFocus value={form.name || ''} onChange={e => set({ name: e.target.value })} /></label>
       <label>Role<input value={form.role || ''} onChange={e => set({ role: e.target.value })} placeholder="e.g. Publicist" /></label>
       <label className="span-2">Remit — what they own<textarea rows={3} value={form.description || ''} onChange={e => set({ description: e.target.value })} /></label>

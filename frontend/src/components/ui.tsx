@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { Crew, tintFor } from '../lib/api';
+import { colorFor, Crew } from '../lib/api';
 
 export function PageHead({ kicker, title, intro, children }: { kicker?: string; title: string; intro?: React.ReactNode; children?: React.ReactNode }) {
   return <header className="page-head">
@@ -21,7 +21,7 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 }
 
 export function Avatar({ name, crew, small }: { name: string; crew?: Crew[]; small?: boolean }) {
-  return <span className={`avatar ${small ? 'sm ' : ''}${tintFor(name, crew)}`} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
+  return <span className={'avatar' + (small ? ' sm' : '')} style={{ '--tint': colorFor(name, crew) } as React.CSSProperties} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>;
 }
 
 export function Progress({ value, tone = '' }: { value: number; tone?: '' | 'gold' | 'flame' }) {

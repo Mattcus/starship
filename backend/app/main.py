@@ -29,8 +29,10 @@ async def lifespan(_: FastAPI):
     init_db()
     with Session(engine) as session:
         tools.sync_all_project_memories(session)
+        tools.ensure_crew_colors(session)
         opportunity_intelligence.seed_profile(session)
         opportunity_intelligence.seed_sources(session)
+        opportunity_intelligence.repair_sources(session)
     if not runtime.preview_mode():
         scheduler.start_scheduler()
     yield

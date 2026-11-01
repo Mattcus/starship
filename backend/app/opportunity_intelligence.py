@@ -37,6 +37,33 @@ def _json_list(value: str) -> list[str]:
         return []
 
 
+# Sites that refuse automated checks (HTTP 403 on robots.txt). Starship does not
+# bypass bot protection, so these are paused with a note instead of failing daily.
+BLOCKED_SOURCES = {
+    "https://creative.vic.gov.au/funding-opportunities/find-a-funding-opportunity":
+        "Creative Victoria blocks automated checks. Paused: subscribe to its newsletter, or paste a listing into Extract from a link or text.",
+    "https://www.unrealengine.com/megagrants":
+        "Epic blocks automated checks. Paused: MegaGrants are rolling, so apply directly when a project is ready.",
+}
+
+
+def repair_sources(session: Session) -> None:
+    """One-off registry fixes: bad discovered feeds and sites that block checks."""
+    for source in session.exec(select(OpportunitySource)).all():
+        changed = False
+        if "oembed" in (source.feed_url or "").lower():
+            # An embed endpoint was mistaken for a feed; fall back to the page itself.
+            source.feed_url, source.last_content_hash, changed = "", "", True
+            source.last_checked_at = None
+        reason = BLOCKED_SOURCES.get(source.canonical_url)
+        if reason and source.enabled and "robots" in (source.last_error or "").lower():
+            source.enabled, source.last_error, changed = False, reason, True
+        if changed:
+            source.updated_at = datetime.now(timezone.utc)
+            session.add(source)
+    session.commit()
+
+
 def seed_sources(session: Session) -> int:
     """Add reviewed official starting sources without overwriting user edits."""
     with open(CATALOG, encoding="utf-8") as handle:
@@ -164,7 +191,7 @@ class _PageParser(HTMLParser):
             self._skip += 1
         if tag.lower() == "a" and attrs.get("href"):
             self._anchor, self._href = [], attrs["href"]
-        if tag.lower() == "link" and attrs.get("href") and "alternate" in attrs.get("rel", "").lower() and any(x in attrs.get("type", "").lower() for x in ("rss", "atom", "xml")):
+        if tag.lower() == "link" and attrs.get("href") and "alternate" in attrs.get("rel", "").lower() and any(x in attrs.get("type", "").lower() for x in ("rss", "atom")) and "oembed" not in attrs.get("href", "").lower():
             self.feeds.append(attrs["href"])
 
     def handle_endtag(self, tag):
@@ -213,6 +240,8 @@ def _page_candidates(html: str, base_url: str, keywords: list[str]) -> list[dict
         target = urljoin(base_url, href)
         title = title[:240]
         if not title or len(title) < 8 or target in seen or target.startswith(("mailto:", "javascript:")):
+            continue
+        if title.lower().startswith(("see all", "view all", "browse all")) or title.lower().strip() in {"opportunity", "opportunities"}:
             continue
         if not any(term in title.lower() for term in terms):
             continue
@@ -584,6 +613,15 @@ async def _collect_source(session: Session, source: OpportunitySource, *, force:
                         candidates = _page_candidates(raw, final, _json_list(source.keywords))
                 else:
                     candidates = _page_candidates(raw, final, _json_list(source.keywords))
+        keywords = [word.lower() for word in _json_list(source.keywords) if len(word) > 2]
+        if source.category == "work" and keywords:
+            # Job boards list every role; only analyse the ones in Marcus's lane.
+            candidates = [item for item in candidates
+                          if any(word in f"{item['title']} {item.get('summary', '')}".lower() for word in keywords)]
+        elif not candidates and method == "page" and "html" in content_type:
+            # A single-page call (e.g. a submissions page) has no list of links;
+            # analyse the page itself, which is re-checked only when it changes.
+            candidates = [{"title": source.name, "url": final, "summary": ""}]
         page_hash = hashlib.sha256(raw.encode("utf-8", errors="ignore")).hexdigest()
         # Keep a newly discovered feed even if one candidate fails below.
         session.add(source)

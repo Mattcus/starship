@@ -1,0 +1,92 @@
+# Getting the most out of Starship
+
+Starship works best as a daily habit with a weekly rhythm. The crew can only be as useful as what it knows about you, so the first half hour of setup pays off for months.
+
+## 1. One-time setup (about 30 minutes)
+
+Do these in order. Each one makes something else smarter.
+
+1. **Fill in your pitch profile** (Opportunities → Pitch profile). Your skills and portfolio links are currently empty, and they're the biggest lever for opportunity scoring. List concrete skills ("orchestral and hybrid scoring", "Unreal Engine gameplay", "After Effects motion design", "musical theatre composition"), the kinds of work you want, and links to your best work. Adjust the scoring weights if, for example, flexibility matters more to you than income.
+2. **Set your money targets** (Work → Money → Targets). Enter the monthly creative income that would replace your day job, plus your monthly expenses. This turns the income chart into "how close am I?" and lets Maya talk about real progress.
+3. **Name 2–4 goals** (Work → Goals). For example:
+   - *Earn my living from creative work*: financial, tracks monthly income, target = your replacement figure.
+   - *Ship JetLance on Steam*: creative, tracks projects shipped.
+   - *Build a screen-composing career*: career, with a number you update, such as credits.
+   - *Protect my health while doing it*: wellbeing.
+
+   Write the **why** for each. The crew reads it and uses it when advising you.
+4. **Link every active project to a goal** (open the project → Edit project → Serves goal). Projects that serve no goal are the first candidates to pause.
+5. **Add time estimates to tasks.** The week planner uses them, and tasks without one are planned as one hour.
+6. **Sync the calendar** (Work → Calendar → Sync). Free time, "Coming up", the planner and clash checks all depend on it. Starship doesn't sync on its own yet, so sync whenever your week changes.
+7. **Turn on push** on your iPhone: open Starship from the Home Screen icon, then Settings → Notifications → Enable on this device → Send test. Set quiet hours that match your sleep.
+8. **Give the crew a look.** Settings → Crew → Edit profile lets you pick each member's colour and refine their remit and voice. The more specific the personality ("pushes back when I overcommit", "talks in practical next steps"), the more distinct each member becomes.
+9. **Keep the Mac mini awake.** Check-ins, meetings, source scans and briefings only happen while the backend is running. In System Settings → Energy, prevent automatic sleep, and leave the launcher window open.
+
+## 2. The daily loop (5 minutes, twice a day)
+
+**Morning, from Today:**
+- Read the **Next action**. If it's right, tap **Commit to this today**; if not, type your own commitment. Pick one to three. Commitments are what the evening check-in asks about.
+- Glance at **What matters now** and the crew notes.
+- Reply to the morning check-in in that crew member's chat tab, even with one line ("Doing the Bravado cue edits, 2 hours"). Replies give the crew context for tomorrow.
+
+**Evening:**
+- Tick off commitments, or tap **Let go** on ones that didn't happen. Missed is fine; it's a signal, not a judgement.
+- Answer the evening check-in honestly. Patterns, like always dropping the same task, are exactly what Eleanor and Maya can help with.
+
+## 3. The weekly rhythm
+
+| When | What | Where |
+|---|---|---|
+| Monday morning | **Plan my week**, then approve the blocks you'll actually do | Work → Plan week |
+| Monday | Triage new opportunities: move to Interested or Declined, thumbs up/down | Opportunities |
+| Midweek | Clear the Inbox: mark all read, snooze what can wait | Inbox |
+| Friday | A scheduled weekly crew meeting, then turn its action items into tasks | Inbox → Meetings |
+| Monthly | Log received payments, mark invoices paid, check progress against target | Work → Money |
+
+Tip: schedule the weekly meeting once (Inbox → Meetings → *Weekly planning*, repeat weekly) and it runs on its own.
+
+## 4. Working with the crew
+
+Each member has a lane. Ask the right person and you'll get sharper answers.
+
+- **Eleanor (execution):** "What should I cut this week?", "Break the JetLance vertical slice into tasks", "I'm stuck on Bravado — help me pick the next step." Ask her to scope new projects; she'll ask about finish line, deadline and priority, then propose them for approval.
+- **Clara (publicity):** "Draft a short note to [contact] about Georgy Girl closing night", "Is this showcase worth entering?", "Plan a low-key announcement for the JetLance demo." She watches publicity-type leads and contacts going cold.
+- **Maya (wellbeing, career, money):** "Should I apply for this grant?", "Am I overcommitted?", "How am I tracking against my income goal?" She owns overdue-invoice and application follow-ups.
+
+**Things you can just say in chat** (each becomes an approval card):
+- "I'll finish the cue sheet today" → a commitment.
+- "I invoiced Bravado $1,500, due the 30th" → a tracked invoice.
+- "The deposit arrived, $750 for Bravado" → logged income.
+- "Add a goal: release an album by June" → a goal.
+- "Mark the trailer task done", "push the deadline to the 12th" → project and task updates.
+- "Book me two hours tomorrow morning for JetLance" → a calendar block.
+
+**Bringing people in:** if a private chat needs another view ("Clara should weigh in on this"), the crew member will propose moving it to Main Chat. Approve it, and the invited members reply there with the summary in hand. Use Main Chat directly for anything cross-cutting, such as the week's priorities or a big decision.
+
+**Deep reviews:** if you add an Anthropic API key, complex questions (fit, trade-offs, project scoping) get a capped Claude second opinion on top of the local answer. Settings → System & AI shows usage against the limits.
+
+## 5. Opportunities: making the pipeline work for you
+
+- **Feedback trains it.** Thumbs up or down on recommendations; recent feedback is fed into every new assessment.
+- **Move cards along.** New → Interested → Drafting → Applied. Applications sitting still for two weeks trigger a follow-up from the recommending crew member.
+- **Draft from the card.** Use the pitch or cover-letter draft and edit it. Nothing is ever sent for you.
+- **Sites that block monitoring** (Creative Victoria, City of Melbourne arts grants, GrantConnect, Epic MegaGrants): subscribe to their newsletters. When something interesting arrives, paste the link or text into **Extract from a link or text** and it lands in the pipeline with a fit score.
+- **Add your own sources** under Opportunities → Sources: any public page or RSS feed, with keywords and a polling interval. Job boards (category "work") only analyse listings that match their keywords, so keep those specific.
+- **Log contacts.** People in Contacts with a "last contacted" date get a gentle reconnect nudge from Clara after two months.
+
+## 6. Small things that help
+
+- **Search everything** with `/` or `⌘K`: projects, tasks, goals, opportunities, contacts, memories and every chat message ever sent.
+- **Snooze rather than ignore.** Snoozed reminders come back in three hours; dismissed ones are gone.
+- **Keep project statuses honest.** Mark finished work *done* and parked work *paused*. Today, the briefing and the crew all reason from these records, so stale statuses mean stale advice.
+- **Use the deadline and scope fields.** "Decisions to make" on Today lists projects missing a confirmed deadline or finish line; clearing them makes planning far better.
+- **Tune the notification limit** (Settings → Notifications) if pushes feel like too many or too few. Check-ins, follow-ups and deadlines all share that daily budget.
+- **If something looks off**, the status line at the bottom of the sidebar shows real health: sources failing or the calendar out of date.
+
+## 7. Best use cases
+
+- **Monday reset:** Plan my week, approve blocks, commit to Monday's first task. Ten minutes and the week has a shape.
+- **"Should I take this?":** paste a gig, grant or job into Main Chat and ask Maya and Eleanor to weigh it against your goals, calendar and income.
+- **Finishing a project:** ask Eleanor to define the finish line and the last 5–10 tasks, link the project to a goal, then let the planner schedule them.
+- **Getting paid on time:** log invoices as you send them. Maya follows up when they're overdue, and marking one paid updates your income goal automatically.
+- **Staying visible without being an influencer:** ask Clara for one meaningful update per project milestone and a short list of people worth telling.

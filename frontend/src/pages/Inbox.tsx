@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, Check, Clock3, Play, Plus, X } from 'lucide-react';
 import { api, asDate, Crew, del, Nudge, patch, post, Project, timeAgo } from '../lib/api';
-import { Card, Empty, Notice, PageHead, Skeleton, Tabs, useLoad } from '../components/ui';
+import { Avatar, Card, Empty, Notice, PageHead, Skeleton, Tabs, useLoad } from '../components/ui';
 import DailyBriefings from '../DailyBriefings';
 
 export type InboxTab = 'all' | 'crew' | 'deadlines' | 'opportunities' | 'meetings' | 'briefings';
@@ -137,7 +137,7 @@ export default function Inbox({ tab, setTab, crew, projects, nav, onChanged }: {
               <span className="unread-dot" />
               <div style={{ minWidth: 0 }}>
                 <div className="row" style={{ gap: 8 }}><span className="chip">{KIND_LABEL[item.kind] || item.kind.replaceAll('_', ' ')}</span>
-                  {item.crew_member_id && members[item.crew_member_id] && <span className="meta">{members[item.crew_member_id]}</span>}
+                  {item.crew_member_id && members[item.crew_member_id] && <span className="row" style={{ gap: 6 }}><Avatar name={members[item.crew_member_id]} crew={crew} small /><span className="meta">{members[item.crew_member_id]}</span></span>}
                   <span className="meta">{timeAgo(item.created_at)}</span>
                   {item.status === 'snoozed' && item.snoozed_until && <span className="meta"><Clock3 size={11} /> until {asDate(item.snoozed_until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}</div>
                 <b style={{ display: 'block', marginTop: 6 }}>{item.title}</b>

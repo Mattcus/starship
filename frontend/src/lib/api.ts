@@ -31,7 +31,7 @@ export type Project = {
 };
 export type Task = { id: number; project_id: number; title: string; section: string; description: string; status: string; estimate_minutes: number | null; due_date: string | null };
 export type Crew = {
-  id: number; name: string; role: string; personality: string; description: string; avatar: string; backend: string;
+  id: number; name: string; role: string; personality: string; description: string; avatar: string; color: string; backend: string;
   model_name: string; active: boolean; check_in_style: string; check_in_frequency: string; quiet_hours: string; permissions: string;
 };
 export type Goal = {
@@ -100,12 +100,12 @@ export const timeAgo = (value: string) => {
 export const clockTime = (value: string) => asDate(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const pretty = (value: string) => value.replaceAll('_', ' ');
 
-// Crew members get a stable identity tint from the brand palette.
-const TINTS = ['tint-flame', 'tint-gold', 'tint-teal', 'tint-ivory'];
-export const tintFor = (name: string | null | undefined, crew: Crew[] = []) => {
-  if (!name) return 'tint-ivory';
-  const known: Record<string, string> = { eleanor: 'tint-flame', clara: 'tint-gold', maya: 'tint-teal' };
-  if (known[name.toLowerCase()]) return known[name.toLowerCase()];
-  const index = crew.findIndex(member => member.name === name);
-  return TINTS[(index >= 0 ? index : name.length) % TINTS.length];
+// Crew members get a stable identity colour; members can override it in Settings.
+export const CREW_COLORS = ['#FF8A24', '#F4C92E', '#8FB3B2', '#ACA0C3', '#9DB39E', '#8DB4D9', '#F0907F', '#F3F0E9'];
+const DEFAULT_COLORS: Record<string, string> = { eleanor: '#FF8A24', clara: '#F4C92E', maya: '#8FB3B2' };
+export const colorFor = (name: string | null | undefined, crew: Crew[] = []) => {
+  if (!name) return '#F3F0E9';
+  const member = crew.find(item => item.name.toLowerCase() === name.toLowerCase());
+  if (member?.color) return member.color;
+  return DEFAULT_COLORS[name.toLowerCase()] || CREW_COLORS[(name.length + name.charCodeAt(0)) % CREW_COLORS.length];
 };

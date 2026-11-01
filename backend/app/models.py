@@ -226,6 +226,8 @@ class CrewMember(SQLModel, table=True):
     personality: str = ""
     description: str = ""
     avatar: str = ""
+    # Identity colour (#RRGGBB) used for this member's initial avatar everywhere.
+    color: str = ""
     backend: str = "ollama"
     model_name: str = ""
     active: bool = True

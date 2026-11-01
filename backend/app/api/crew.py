@@ -59,6 +59,8 @@ def crew_detail(member_id: int, session: Session = Depends(session_dep)):
 
 @router.patch("/api/crew/{member_id}", response_model=CrewMember, dependencies=[Depends(require_auth)])
 def edit_crew_member(member_id: int, changes: dict, session: Session = Depends(session_dep)):
+    if "color" in changes and not tools.HEX_COLOR.match(str(changes["color"] or "")):
+        raise HTTPException(422, "Colour must be a hex value such as #FF8A24.")
     member = tools.update_crew_member(session, member_id, changes)
     if member is None:
         raise HTTPException(404, "Crew member not found")

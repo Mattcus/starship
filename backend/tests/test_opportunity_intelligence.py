@@ -198,3 +198,21 @@ def test_scheduled_and_manual_source_scans_are_serialized(monkeypatch, tmp_path)
     asyncio.run(run_two_scans())
     assert maximum_active == 1
 
+
+
+def test_embed_links_are_not_treated_as_feeds_and_repairs_apply():
+    html = ('<link rel="alternate" type="text/xml+oembed" href="https://example.org/wp-json/oembed/1.0/embed?format=xml">'
+            '<link rel="alternate" type="application/rss+xml" href="https://example.org/feed/">')
+    parser = intelligence._PageParser()
+    parser.feed(html)
+    assert parser.feeds == ["https://example.org/feed/"]
+    session = make_session()
+    session.add(OpportunitySource(name="VicScreen", canonical_url="https://vicscreen.vic.gov.au/funding/",
+                                  feed_url="https://vicscreen.vic.gov.au/wp-json/oembed/1.0/embed?format=xml"))
+    session.add(OpportunitySource(name="Epic", canonical_url="https://www.unrealengine.com/megagrants",
+                                  last_error="Could not confirm robots policy (HTTP 403)."))
+    session.commit()
+    intelligence.repair_sources(session)
+    rows = {row.name: row for row in session.exec(select(OpportunitySource)).all()}
+    assert rows["VicScreen"].feed_url == "" and rows["VicScreen"].enabled
+    assert not rows["Epic"].enabled and "blocks automated checks" in rows["Epic"].last_error

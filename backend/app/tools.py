@@ -419,8 +419,36 @@ def get_crew_member(session: Session, member_id: int) -> Optional[CrewMember]:
     return session.get(CrewMember, member_id)
 
 
+# Brand-derived identity colours; the first three are the founding crew's.
+CREW_COLORS = ["#FF8A24", "#F4C92E", "#8FB3B2", "#ACA0C3", "#9DB39E", "#8DB4D9", "#F0907F", "#F3F0E9"]
+_DEFAULT_COLORS = {"eleanor": "#FF8A24", "clara": "#F4C92E", "maya": "#8FB3B2"}
+HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def next_crew_color(session: Session, name: str = "") -> str:
+    if name.casefold() in _DEFAULT_COLORS:
+        return _DEFAULT_COLORS[name.casefold()]
+    used = {member.color.upper() for member in session.exec(select(CrewMember)).all() if member.color}
+    return next((color for color in CREW_COLORS if color not in used), CREW_COLORS[len(used) % len(CREW_COLORS)])
+
+
+def ensure_crew_colors(session: Session) -> None:
+    """Give every crew member an identity colour the first time Starship sees them."""
+    changed = False
+    for member in session.exec(select(CrewMember).order_by(CrewMember.id)).all():
+        if not HEX_COLOR.match(member.color or ""):
+            member.color = next_crew_color(session, member.name)
+            session.add(member)
+            session.flush()
+            changed = True
+    if changed:
+        session.commit()
+
+
 def create_crew_member(session: Session, member: CrewMember) -> CrewMember:
     """Create a crew member."""
+    if not HEX_COLOR.match(member.color or ""):
+        member.color = next_crew_color(session, member.name)
     member.updated_at = datetime.now(timezone.utc)
     session.add(member)
     session.commit()
