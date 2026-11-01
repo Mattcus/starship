@@ -1,0 +1,301 @@
+"""Minute-level meeting and reminder scheduler for a single-user Starship."""
+import json
+import logging
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from sqlmodel import Session, select
+
+from .db import engine
+from .backups import backup_database
+from .meetings import _as_utc, run_meeting
+from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
+from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
+from . import proactive, opportunity_intelligence, daily_briefings
+
+log = logging.getLogger(__name__)
+scheduler = AsyncIOScheduler(timezone="UTC")
+
+
+def in_quiet_hours(now: datetime, settings: NotificationSettings) -> bool:
+    try:
+        local = now.astimezone(ZoneInfo(settings.timezone))
+        start_text, end_text = settings.quiet_hours.split("-", 1)
+        start, end = time.fromisoformat(start_text.strip()), time.fromisoformat(end_text.strip())
+    except (ValueError, KeyError):
+        return False
+    current = local.timetz().replace(tzinfo=None)
+    if start == end:
+        return False
+    return start <= current < end if start < end else current >= start or current < end
+
+
+def _daily_count(session: Session, settings: NotificationSettings, now: datetime) -> int:
+    try:
+        local_now = now.astimezone(ZoneInfo(settings.timezone))
+    except Exception:
+        local_now = now
+    start = local_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    return len(session.exec(select(Nudge).where(Nudge.created_at >= start, Nudge.kind != "crew_chat")).all())
+
+
+def check_in_slot(local_now: datetime) -> str | None:
+    """Return the active scheduled crew check-in window in local time."""
+    if 8 <= local_now.hour < 12:
+        return "morning"
+    if 19 <= local_now.hour < 22:
+        return "evening"
+    return None
+
+
+async def scheduler_tick() -> None:
+    """Create deadline/stale-project reminders, run due meetings, and deliver push."""
+    now = utcnow()
+    new_nudge_ids: list[int] = []
+    with Session(engine) as session:
+        settings = settings_for(session)
+        try:
+            local_now = now.astimezone(ZoneInfo(settings.timezone))
+        except Exception:
+            local_now = now
+        local_today = local_now.date()
+        count = _daily_count(session, settings, now)
+        try:
+            # End the scheduler's read transaction before a source scan awaits
+            # network/model work; otherwise it can prevent SQLite writers from
+            # committing while the collector is running.
+            session.commit()
+            scan_report = await opportunity_intelligence.collect_due(session, max_sources=2)
+            new_opportunities = [session.get(Opportunity, item_id) for item_id in scan_report.get("new_ids", [])]
+            new_opportunities = [item for item in new_opportunities if item]
+            urgent = [item for item in new_opportunities if opportunity_intelligence.immediate_alert_priority(item.action_priority_score)]
+            day_key = local_today.strftime("%Y%m%d")
+            for item in urgent:
+                if count >= settings.max_per_day:
+                    break
+                key = f"opportunity-urgent-{item.id}"
+                if session.exec(select(Nudge).where(Nudge.source_key == key)).first():
+                    continue
+                nudge = Nudge(title=f"High-fit opportunity: {item.title}",
+                              message=f"Fit {item.opportunity_fit_score}/100; priority {item.action_priority_score}/100; confidence {item.confidence}%.\n{item.recommended_next_action}\nSource: {item.source_url}",
+                              kind="opportunity_urgent", source_key=key)
+                session.add(nudge)
+                session.flush()
+                if nudge.id is not None:
+                    new_nudge_ids.append(nudge.id)
+                count += 1
+            regular = [item for item in new_opportunities if item not in urgent]
+            if regular:
+                batch_key = "-".join(str(item.id) for item in sorted(regular, key=lambda item: item.id or 0))
+                key = f"opportunity-discovery-{day_key}-{batch_key}"
+                existing_nudge = session.exec(select(Nudge).where(Nudge.source_key == key)).first()
+                titles = "\n".join(f"• {item.title} — fit {item.opportunity_fit_score if item.opportunity_fit_score is not None else 'not rated'}/100; priority {item.action_priority_score}/100; next: {item.recommended_next_action or 'review the source'}\n  {item.source_url}" for item in regular[:5])
+                if existing_nudge is None and count < settings.max_per_day:
+                    nudge = Nudge(title="New opportunity to review" if len(regular) == 1 else "New opportunities to review",
+                                  message=f"Starship found {len(regular)} relevant item(s) in monitored sources. Scores are preliminary; confirm details and eligibility at the source.\n\n{titles}",
+                                  kind="opportunity", source_key=key)
+                    session.add(nudge)
+                    session.flush()
+                    if nudge.id is not None:
+                        new_nudge_ids.append(nudge.id)
+                    count += 1
+        except Exception:
+            log.exception("Scheduled opportunity source scan failed")
+        snoozed = list(session.exec(select(Nudge).where(
+            Nudge.status == "snoozed", Nudge.snoozed_until <= now
+        )).all())
+        for item in snoozed:
+            item.status = "unread"
+            item.snoozed_until = None
+            session.add(item)
+            if item.id is not None:
+                new_nudge_ids.append(item.id)
+        count = _daily_count(session, settings, now)
+        projects = list(session.exec(select(Project).where(Project.status.in_(["active", "blocked"]))).all())
+        for project in projects:
+            if count >= settings.max_per_day:
+                break
+            if project.deadline:
+                days_left = (project.deadline - local_today).days
+                if 0 <= days_left <= 3:
+                    key = f"deadline-{project.id}-{project.deadline.isoformat()}"
+                    if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
+                        title = "Deadline approaching" if days_left else "Deadline today"
+                        nudge = Nudge(title=f"{title}: {project.title}",
+                                      message=f"{project.title} is due in {days_left} day(s). It is currently {project.status} at {project.progress}%.",
+                                      kind="deadline", source_key=key)
+                        session.add(nudge)
+                        session.flush()
+                        new_nudge_ids.append(nudge.id)
+                        count += 1
+            if count < settings.max_per_day and project.status == "active":
+                updated = project.updated_at.replace(tzinfo=timezone.utc) if project.updated_at.tzinfo is None else project.updated_at
+                if now - updated.astimezone(timezone.utc) >= timedelta(days=7):
+                    week_key = now.strftime("%G-W%V")
+                    key = f"stale-{project.id}-{week_key}"
+                    if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
+                        nudge = Nudge(title=f"A mission has gone quiet: {project.title}",
+                                      message=f"{project.title} has not been updated in at least a week. Would you like to review its next step?",
+                                      kind="stale", source_key=key)
+                        session.add(nudge)
+                        session.flush()
+                        new_nudge_ids.append(nudge.id)
+                        count += 1
+
+        all_projects = session.exec(select(Project)).all()
+        project_names = {project.id: project.title for project in all_projects
+                         if project.status.strip().lower() not in {"done", "complete", "completed", "archived"}}
+        open_tasks = [task for task in session.exec(select(ProjectTask).where(
+            ProjectTask.status.notin_(["done", "complete", "completed"])
+        )).all() if task.project_id in project_names]
+        for task in open_tasks:
+            if count >= settings.max_per_day:
+                break
+            if not task.due_date:
+                continue
+            days_left = (task.due_date - local_today).days
+            if days_left > 2:
+                continue
+            key = f"task-deadline-{task.project_id}-{task.id}-{task.due_date.isoformat()}"
+            if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is not None:
+                continue
+            project_name = project_names.get(task.project_id, "a Starship project")
+            if days_left < 0:
+                title = f"Overdue task: {task.title}"
+                timing = f"It was due {abs(days_left)} day(s) ago."
+            elif days_left == 0:
+                title = f"Task due today: {task.title}"
+                timing = "It is due today."
+            else:
+                title = f"Task deadline approaching: {task.title}"
+                timing = f"It is due in {days_left} day(s)."
+            nudge = Nudge(title=title,
+                          message=f"{task.title} · {project_name}. {timing} Check the project page for the current task list and next step.",
+                          kind="task_deadline", source_key=key)
+            session.add(nudge)
+            session.flush()
+            if nudge.id is not None:
+                new_nudge_ids.append(nudge.id)
+            count += 1
+
+        event_rows = list(session.exec(select(CalendarEvent).where(
+            CalendarEvent.start_at >= now, CalendarEvent.start_at <= now + timedelta(hours=24)
+        ).order_by(CalendarEvent.start_at)).all())
+        for event in event_rows:
+            if count >= settings.max_per_day:
+                break
+            key = f"calendar-event-{event.id}-{event.start_at.isoformat()}"
+            if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is not None:
+                continue
+            start_at = event.start_at.replace(tzinfo=timezone.utc) if event.start_at.tzinfo is None else event.start_at
+            minutes = max(0, int((start_at.astimezone(timezone.utc) - now).total_seconds() // 60))
+            timing = "starts within the hour" if minutes <= 60 else "is coming up in the next 24 hours"
+            calendar_label = f" on {event.calendar_name}" if event.calendar_name else ""
+            try:
+                event_time = "all day" if event.all_day else start_at.astimezone(ZoneInfo(settings.timezone)).strftime("%a %d %b at %I:%M %p").lstrip("0")
+            except Exception:
+                event_time = start_at.astimezone(timezone.utc).strftime("%a %d %b at %I:%M %p").lstrip("0")
+            nudge = Nudge(title=f"Coming up: {event.title}",
+                          message=f"{event.title}{calendar_label} {timing} ({event_time}). Check the synced Starship calendar for details.",
+                          kind="calendar_event", source_key=key)
+            session.add(nudge)
+            session.flush()
+            if nudge.id is not None:
+                new_nudge_ids.append(nudge.id)
+            count += 1
+
+        members = list(session.exec(select(CrewMember).where(CrewMember.active.is_(True)).order_by(CrewMember.id)).all())
+        if members:
+            offset = local_today.toordinal() % len(members)
+            members = members[offset:] + members[:offset]
+        # Two deliberate check-in windows make the cadence predictable while
+        # keeping quiet hours in control. A separate source key prevents the
+        # evening review from being deduplicated against the morning one.
+        # Save reminders before any model call below. An open SQLite write
+        # transaction during a slow model request blocks every app write.
+        session.commit()
+        slot = check_in_slot(local_now)
+        if slot and not in_quiet_hours(now, settings):
+            for member in members:
+                if count >= settings.max_per_day:
+                    break
+                frequency = member.check_in_frequency.strip().lower()
+                if frequency not in {"daily", "weekly"}:
+                    continue
+                period = local_now.strftime("%Y%m%d") if frequency == "daily" else local_now.strftime("%G-W%V")
+                if frequency == "weekly" and slot == "evening":
+                    continue
+                key = f"crew-review-{member.id}-{period}-{slot}"
+                if session.exec(select(ProactiveReview).where(ProactiveReview.source_key == key)).first() is not None:
+                    continue
+                nudge = await proactive.review_member(session, member, key)
+                if nudge and nudge.id is not None:
+                    new_nudge_ids.append(nudge.id)
+                    count += 1
+
+        session.commit()
+        due = list(session.exec(select(Meeting).where(Meeting.status == "scheduled")).all())
+        due = [meeting for meeting in due if _as_utc(meeting.scheduled_at) <= now]
+        for meeting in due:
+            try:
+                await run_meeting(session, meeting, scheduled=True)
+                new_nudge_ids.extend(item.id for item in session.exec(select(Nudge).where(
+                    Nudge.kind == "meeting", Nudge.created_at >= now - timedelta(minutes=2)
+                )).all() if item.id is not None)
+            except Exception:
+                session.rollback()
+                log.exception("Scheduled meeting %s failed", meeting.id)
+        if local_now.hour >= 8:
+            session.commit()
+            try:
+                briefing = await daily_briefings.create_daily_briefing(session, day=local_today)
+                key = f"daily-briefing-{local_today.isoformat()}"
+                if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None and count < settings.max_per_day:
+                    content = json.loads(briefing.content)
+                    nudge = Nudge(
+                        title="Today's Starship briefing is ready",
+                        message=f"{content.get('summary', 'Your daily briefing is ready.')} Open Starship to read today's crew notes and priorities.",
+                        kind="daily_briefing", source_key=key,
+                    )
+                    session.add(nudge)
+                    session.flush()
+                    if nudge.id is not None:
+                        new_nudge_ids.append(nudge.id)
+            except Exception:
+                log.exception("Daily briefing generation failed")
+        session.commit()
+
+    with Session(engine) as session:
+        settings = settings_for(session)
+        quiet = in_quiet_hours(now, settings)
+    if not quiet:
+        # New nudges can be pushed immediately; also retry pending reminders after quiet time.
+        for nudge_id in set(new_nudge_ids):
+            await deliver_nudge(nudge_id)
+        await deliver_pending()
+
+
+def start_scheduler() -> None:
+    if not scheduler.running:
+        scheduler.add_job(scheduler_tick, "interval", minutes=1, id="starship-tick",
+                          replace_existing=True, max_instances=1, coalesce=True)
+        with Session(engine) as session:
+            settings = settings_for(session)
+        reschedule_backup(settings.timezone)
+        scheduler.start()
+
+
+def stop_scheduler() -> None:
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
+
+
+def reschedule_backup(timezone_name: str) -> None:
+    try:
+        backup_timezone = ZoneInfo(timezone_name)
+    except Exception:
+        backup_timezone = ZoneInfo("Australia/Melbourne")
+    scheduler.add_job(backup_database, CronTrigger(hour=3, minute=0, timezone=backup_timezone),
+                      id="daily-database-backup", replace_existing=True)

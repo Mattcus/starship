@@ -1,0 +1,97 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowUpRight, Anchor, Check } from 'lucide-react';
+
+export type ChatProject = {id:number; title:string; status:string; progress:number};
+export type ChatTask = {id:number; project_id:number; title:string; status:string; due_date:string|null};
+type Request = <T>(path:string, init?:RequestInit)=>Promise<T>;
+
+export function useChatTasks(projects:ChatProject[], request:Request) {
+  const [tasks,setTasks]=useState<ChatTask[]>([]);
+  useEffect(()=>{let live=true;Promise.all(projects.map(project=>request<ChatTask[]>(`/projects/${project.id}/tasks`).catch(()=>[]))).then(rows=>{if(live)setTasks(rows.flat())});return()=>{live=false}},[projects,request]);
+  return tasks;
+}
+
+function renderInline(text:string,keyPrefix:string) {
+  const parts:React.ReactNode[]=[];
+  const pattern=/((?:\[[^\]]+\])\(https?:\/\/[^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!_)_[^_\n]+_(?!_))/g;
+  let cursor=0;let match:RegExpExecArray|null;
+  while((match=pattern.exec(text))){
+    if(match.index>cursor)parts.push(text.slice(cursor,match.index));
+    const token=match[0];const inner=token.slice(token.startsWith('**')||token.startsWith('__')?2:1,-(token.startsWith('**')||token.startsWith('__')?2:1));
+    const link=token.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+    if(link)parts.push(<a key={`${keyPrefix}-${match.index}`} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>);
+    else if(token.startsWith('**')||token.startsWith('__'))parts.push(<strong key={`${keyPrefix}-${match.index}`}>{inner}</strong>);
+    else if(token.startsWith('~~'))parts.push(<del key={`${keyPrefix}-${match.index}`}>{inner}</del>);
+    else if(token.startsWith('`'))parts.push(<code key={`${keyPrefix}-${match.index}`}>{inner}</code>);
+    else parts.push(<em key={`${keyPrefix}-${match.index}`}>{inner}</em>);
+    cursor=match.index+token.length;
+  }
+  if(cursor<text.length)parts.push(text.slice(cursor));
+  return parts;
+}
+
+function renderMarkdown(text:string) {
+  const lines=text.replace(/\r/g,'').split('\n');
+  const blocks:React.ReactNode[]=[];let i=0;
+  const isBlockStart=(line:string)=>/^\s{0,3}(?:#{1,4}\s|[-*+]\s+|\d+[.)]\s+|>\s?|(?:---+|___+|\*\*\*+)\s*$)/.test(line);
+  while(i<lines.length){
+    const line=lines[i];
+    if(!line.trim()){i++;continue;}
+    const heading=line.match(/^\s{0,3}(#{1,4})\s+(.+?)\s*#*\s*$/);
+    if(heading){const Tag=`h${heading[1].length}` as 'h1'|'h2'|'h3'|'h4';blocks.push(<Tag key={`h-${i}`}>{renderInline(heading[2],`h-${i}`)}</Tag>);i++;continue;}
+    if(/^\s{0,3}(?:---+|___+|\*\*\*+)\s*$/.test(line)){blocks.push(<hr key={`hr-${i}`}/>);i++;continue;}
+    const listStart=line.match(/^\s{0,3}([-*+]\s+|\d+[.)]\s+)/);
+    if(listStart){const ordered=/^\s{0,3}\d/.test(line);const items:React.ReactNode[]=[];while(i<lines.length){const item=lines[i].match(/^\s{0,3}(?:([-*+]\s+)|(\d+[.)]\s+))(.+)$/);if(!item||Boolean(item[2])!==ordered)break;items.push(<li key={`li-${i}`}>{renderInline(item[3],`li-${i}`)}</li>);i++;}blocks.push(ordered?<ol key={`ol-${i}`}>{items}</ol>:<ul key={`ul-${i}`}>{items}</ul>);continue;}
+    if(/^\s{0,3}>/.test(line)){const quote:string[]=[];while(i<lines.length&&/^\s{0,3}>/.test(lines[i]))quote.push(lines[i++].replace(/^\s{0,3}>\s?/,''));blocks.push(<blockquote key={`q-${i}`}>{quote.map((part,index)=><p key={`qp-${i}-${index}`}>{renderInline(part,`q-${i}-${index}`)}</p>)}</blockquote>);continue;}
+    const paragraph=[line.trim()];i++;while(i<lines.length&&lines[i].trim()&&!isBlockStart(lines[i]))paragraph.push(lines[i++].trim());blocks.push(<p key={`p-${i}`}>{paragraph.map((part,index)=><React.Fragment key={index}>{index>0&&' '}{renderInline(part,`p-${i}-${index}`)}</React.Fragment>)}</p>);
+  }
+  return blocks;
+}
+
+export function ChatContent({text,projects,tasks,onOpenProject}:{text?:string|null;projects?:ChatProject[];tasks?:ChatTask[];onOpenProject:(id:number)=>void}) {
+  text=typeof text==='string'?text:'';
+  projects=Array.isArray(projects)?projects.filter(project=>project&&typeof project.title==='string'):[];
+  tasks=Array.isArray(tasks)?tasks.filter(task=>task&&typeof task.title==='string'):[];
+  const lowered=text.toLocaleLowerCase();
+  const mentionedProjects=projects.filter(project=>project.title.trim().length>1&&lowered.includes(project.title.toLocaleLowerCase()));
+  const mentionedTasks=tasks.filter(task=>task.title.trim().length>=6&&lowered.includes(task.title.toLocaleLowerCase()));
+  const parents=new Set(mentionedTasks.map(task=>task.project_id));
+  const projectCards=mentionedProjects.filter(project=>!parents.has(project.id));
+  const hasReferences=projectCards.length||mentionedTasks.length;
+  return <>
+    <div className="chat-rich-text">{renderMarkdown(text)}</div>
+    {!!hasReferences&&<div className="chat-reference-list" aria-label="Starship records mentioned">
+      {projectCards.map(project=><button className="chat-reference-card" key={`project-${project.id}`} onClick={()=>onOpenProject(project.id)}>
+        <span className="reference-icon"><Anchor size={15}/></span><span className="reference-copy"><small>PROJECT · {project.status.toUpperCase()}</small><b>{project.title}</b><span>{project.progress}% complete</span></span><ArrowUpRight size={14}/>
+      </button>)}
+      {mentionedTasks.map(task=>{const project=projects.find(item=>item.id===task.project_id);return <button className="chat-reference-card task-reference" key={`task-${task.id}`} onClick={()=>project&&onOpenProject(project.id)} disabled={!project}>
+        <span className={'reference-icon task-check '+(task.status==='done'?'completed':'')}>{task.status==='done'?<Check size={14}/>:<span/>}</span><span className="reference-copy"><small>TASK{project?` · ${project.title}`:''}</small><b>{task.title}</b><span>{task.status.replaceAll('_',' ')}{task.due_date?` · due ${task.due_date}`:''}</span></span><ArrowUpRight size={14}/>
+      </button>})}
+    </div>}
+  </>;
+}
+
+export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpenProject}:{action:any;status:string;busy:boolean;projects:ChatProject[];tasks:ChatTask[];onResolve:(approved:boolean)=>void;onOpenProject:(id:number)=>void}) {
+  const args=action?.arguments||{};
+  const tool=String(action?.tool||'');
+  const task=tool==='update_project_task'?tasks.find(item=>item.id===Number(args.task_id)):undefined;
+  const batchUpdates=tool==='update_projects'&&Array.isArray(args.updates)?args.updates:[];
+  const projectId=tool==='update_project'||tool==='create_project_task'||tool==='approve_calendar_block'||tool==='record_received_income'?Number(args.project_id):task?.project_id;
+  const project=projects.find(item=>item.id===projectId);
+  const label=tool==='record_received_income'?'RECEIVED PAYMENT':tool==='approve_calendar_block'?'CALENDAR EVENT':tool.includes('crew_member')?'CREW PROFILE':tool.includes('project_task')?'PROJECT TASK':tool==='create_project'?'NEW PROJECT':tool==='update_projects'?'PROJECT UPDATES':'PROJECT UPDATE';
+  const title=tool==='record_received_income'?`${new Intl.NumberFormat(undefined,{style:'currency',currency:'AUD'}).format(Number(args.amount)||0)} · ${project?.title||`Project #${args.project_id}`}`:tool==='approve_calendar_block'?args.title:tool==='create_project'?args.title:tool==='update_projects'?`${batchUpdates.length} project records`:tool==='update_project'?project?.title||`Project #${args.project_id}`:tool==='create_project_task'?args.title:tool==='update_project_task'?task?.title||`Task #${args.task_id}`:tool==='create_crew_member'?args.name:tool==='update_crew_member'?`Crew member #${args.member_id}`:'Calendar block';
+  const changes=tool==='update_project'||tool==='update_project_task'||tool==='update_crew_member'?args.changes||{}:{};
+  const pretty=(key:string)=>key.replaceAll('_',' ').replace(/\b\w/g,char=>char.toUpperCase());
+  const workTypeLabels:Record<string,string>={commission:'Paid commission',personal:'Personal project',other:'Other creative work',unspecified:'Not set'};
+  return <div className="approval-card">
+    <div className="approval-card-heading"><span className="approval-card-icon"><Check size={14}/></span><span><small>{label} PROPOSED</small><b>{title}</b></span></div>
+    {(args.description||args.reason)&&<p className="approval-description">{args.description||args.reason}</p>}
+    {tool==='record_received_income'&&<dl className="approval-change-list"><div><dt>Project</dt><dd>{project?.title||`Project #${args.project_id}`}</dd></div><div><dt>Received</dt><dd>{args.received_on}</dd></div><div><dt>Type</dt><dd>{String(args.receipt_type||'payment').replaceAll('_',' ')}</dd></div>{args.note&&<div><dt>Note</dt><dd>{args.note}</dd></div>}</dl>}
+    {tool==='create_project'&&<><div className="approval-change-list"><div><dt>Work type</dt><dd>{workTypeLabels[args.work_type]||'Not set'}</dd></div><div><dt>Scope</dt><dd>{args.scope_status==='open_ended'?'Open-ended':args.scope_status==='defined'?'Finite':'Needs clarification'}</dd></div><div><dt>Priority</dt><dd>{args.priority||'Medium (assumed)'}</dd></div><div><dt>Deadline</dt><dd>{args.deadline||'None assumed'}</dd></div></div>{args.notes&&<p className="approval-description">{args.notes}</p>}</>}
+    {tool==='create_project'&&Array.isArray(args.initial_tasks)&&args.initial_tasks.length>0&&<div className="approval-initial-tasks"><b>Tasks to add ({args.initial_tasks.length})</b><ul>{args.initial_tasks.filter((item:any)=>item&&typeof item.title==='string').map((item:any,index:number)=><li key={`${index}-${item.title}`}>{item.title}{item.section?` · ${item.section}`:''}{item.due_date?` · due ${item.due_date}`:''}</li>)}</ul></div>}
+    {batchUpdates.map((update:any,index:number)=>{const linkedProject=projects.find(item=>item.id===Number(update.project_id));return <div className="approval-batch-item" key={`${update.project_id}-${index}`}><b>{linkedProject?.title||`Project #${update.project_id}`}</b><dl className="approval-change-list">{Object.entries(update.changes||{}).map(([key,value])=><div key={key}><dt>{pretty(key)}</dt><dd>{String(value??'—')}</dd></div>)}</dl>{linkedProject&&<button className="approval-project-link" onClick={()=>onOpenProject(linkedProject.id)}><Anchor size={13}/> Open {linkedProject.title}<ArrowUpRight size={12}/></button>}</div>})}
+    {Object.keys(changes).length>0&&<dl className="approval-change-list">{Object.entries(changes).map(([key,value])=><div key={key}><dt>{pretty(key)}</dt><dd>{String(value??'—')}</dd></div>)}</dl>}
+    {project&&<button className="approval-project-link" onClick={()=>onOpenProject(project.id)}><Anchor size={13}/> {project.title}<ArrowUpRight size={12}/></button>}
+    {status==='pending'?<div className="approval-actions"><button disabled={busy} className="primary" onClick={()=>onResolve(true)}><Check size={14}/> Approve</button><button disabled={busy} className="secondary" onClick={()=>onResolve(false)}>Dismiss</button></div>:<span className={'approval-state '+status}>{status==='approved'?'Approved and saved':'Dismissed'}</span>}
+  </div>;
+}

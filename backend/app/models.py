@@ -1,0 +1,366 @@
+"""Database models for the first Flammington Ship release."""
+from datetime import datetime, date, timezone
+from typing import Optional
+
+from sqlmodel import Field, SQLModel
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Project(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(index=True, min_length=1, max_length=160)
+    description: str = ""
+    type: str = "finite"
+    work_type: str = "unspecified"
+    category: str = "General"
+    status: str = Field(default="idea", index=True)
+    progress: int = 0
+    deadline: Optional[date] = None
+    cadence: str = ""
+    priority: str = "medium"
+    tags: str = ""
+    notes: str = ""
+    deadline_status: str = "unknown"
+    scope_status: str = "unknown"
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class ProjectTask(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="project.id", index=True)
+    title: str = Field(min_length=1, max_length=240)
+    section: str = ""
+    description: str = ""
+    status: str = Field(default="todo", index=True)
+    estimate_minutes: Optional[int] = None
+    due_date: Optional[date] = None
+    source: str = "user"
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Contact(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, min_length=1, max_length=160)
+    organisation: str = ""
+    field: str = ""
+    role: str = ""
+    contact_type: str = "other"
+    email: str = ""
+    links: str = "[]"
+    notes: str = ""
+    last_contacted: Optional[datetime] = None
+    relationship_status: str = "new"
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Opportunity(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    opportunity_type: str = "other"
+    title: str = Field(index=True, min_length=1, max_length=240)
+    source_url: str = ""
+    description: str = ""
+    deadline: Optional[date] = None
+    event_date: Optional[date] = None
+    event_start_at: Optional[datetime] = None
+    event_end_at: Optional[datetime] = None
+    fit_score: Optional[int] = None
+    opportunity_fit_score: Optional[int] = None
+    fit_rationale: str = ""
+    pipeline_stage: str = Field(default="new", index=True)
+    contact_id: Optional[int] = Field(default=None, foreign_key="contact.id", index=True)
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id", index=True)
+    pitch_draft: str = ""
+    cover_letter_draft: str = ""
+    notes: str = ""
+    category: str = ""
+    geographic_scope: str = ""
+    remote_eligibility: str = "unknown"
+    organisation: str = ""
+    compensation: str = ""
+    eligibility_status: str = "unknown"
+    estimated_effort_hours: Optional[float] = None
+    estimated_expenses: str = ""
+    confidence: int = 0
+    action_priority_score: int = 0
+    recommended_next_action: str = ""
+    supporting_evidence: str = ""
+    score_dimensions: str = "{}"
+    first_seen_at: datetime = Field(default_factory=now_utc)
+    last_verified_at: Optional[datetime] = None
+    source_id: Optional[int] = Field(default=None, foreign_key="opportunitysource.id", index=True)
+    canonical_url: str = Field(default="", index=True)
+    source_content_hash: str = ""
+    matched_projects: str = "[]"
+    recommendation_feedback: str = ""
+    recommended_by: str = ""
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class UserProfile(SQLModel, table=True):
+    id: Optional[int] = Field(default=1, primary_key=True)
+    name: str = ""
+    bio: str = ""
+    skills: str = ""
+    portfolio_links: str = ""
+    tone_preferences: str = "Warm, concise, confident, and specific."
+    location: str = ""
+    geographic_preferences: str = ""
+    professional_priorities: str = "Financial freedom, flexible hours, a healthy work-life balance, and a sustainable creative career."
+    flexibility_preferences: str = "Protect health and control over time. Prestige alone is not a reason to recommend an opportunity."
+    scoring_weights: str = '{"financial":25,"flexibility":20,"skills":20,"strategic":15,"feasibility":10,"efficiency":10}'
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class ProactiveReview(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    source_key: str = Field(unique=True, index=True)
+    crew_member_id: int = Field(foreign_key="crewmember.id", index=True)
+    result: str = "no_message"
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class OpportunitySource(SQLModel, table=True):
+    """A configurable public source monitored for relevant opportunities."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, min_length=1, max_length=200)
+    canonical_url: str = Field(unique=True, index=True)
+    category: str = "general"
+    subcategory: str = ""
+    geographic_scope: str = "Australia"
+    opportunity_types: str = "[]"
+    priority: int = 3
+    collection_method: str = "page"
+    feed_url: str = ""
+    api_url: str = ""
+    search_query: str = ""
+    auth_requirement: str = "none"
+    polling_interval_hours: int = 24
+    keywords: str = "[]"
+    project_tags: str = "[]"
+    matching_rules: str = ""
+    enabled: bool = True
+    verification_state: str = "unverified"
+    reliability: int = 3
+    confidence: int = 0
+    last_checked_at: Optional[datetime] = None
+    last_success_at: Optional[datetime] = None
+    last_verified_url: str = ""
+    last_verified_at: Optional[datetime] = None
+    last_content_hash: str = ""
+    last_changed_at: Optional[datetime] = None
+    last_error: str = ""
+    consecutive_errors: int = 0
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class OpportunityCandidate(SQLModel, table=True):
+    """A source link already reviewed without creating a pipeline item."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    canonical_url: str = Field(unique=True, index=True)
+    source_id: Optional[int] = Field(default=None, foreign_key="opportunitysource.id", index=True)
+    content_hash: str = ""
+    outcome: str = "not_opportunity"
+    checked_at: datetime = Field(default_factory=now_utc)
+
+
+class CrewMember(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, min_length=1, max_length=100)
+    role: str = "Crew member"
+    personality: str = ""
+    description: str = ""
+    avatar: str = ""
+    backend: str = "ollama"
+    model_name: str = ""
+    active: bool = True
+    check_in_style: str = "balanced"
+    check_in_frequency: str = "daily"
+    quiet_hours: str = "22:00-08:00"
+    permissions: str = "projects.read,projects.write,calendar.read,calendar.write"
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Memory(SQLModel, table=True):
+    """Durable context imported from the legacy assistant or saved in Starship."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    category: str = Field(default="context", index=True)
+    content: str
+    importance: int = 2
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id", index=True)
+    source_key: Optional[str] = Field(default=None, unique=True, index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class ChatThread(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    member_id: int = Field(foreign_key="crewmember.id", index=True)
+    title: str = "Crew conversation"
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class ChatMessage(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    thread_id: int = Field(foreign_key="chatthread.id", index=True)
+    role: str = Field(index=True)
+    content: str
+    provider: str = ""
+    model_name: str = ""
+    approval_action: str = ""
+    approval_status: str = ""
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class TeamChatMessage(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    role: str = Field(index=True)
+    speaker: str = "The Crew"
+    content: str
+    provider: str = ""
+    model_name: str = ""
+    approval_action: str = ""
+    approval_status: str = ""
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class ClaudeUsage(SQLModel, table=True):
+    """Metered record and conservative reservation for an optional deep review."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    member_name: str = ""
+    reason: str = ""
+    model_name: str = "claude-sonnet-5-5"
+    status: str = Field(default="reserved", index=True)
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    reserved_usd: float = 0.0
+    created_at: datetime = Field(default_factory=now_utc, index=True)
+
+
+class Meeting(SQLModel, table=True):
+    """A one-off or recurring AI crew meeting definition and latest transcript."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=160)
+    scheduled_at: datetime = Field(index=True)
+    recurrence: str = "none"
+    attendee_ids: str = "[]"
+    status: str = Field(default="scheduled", index=True)
+    transcript: str = "[]"
+    summary: str = ""
+    action_items: str = "[]"
+    last_run_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class CalendarEvent(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    external_key: str = Field(unique=True, index=True)
+    uid: str = Field(index=True)
+    calendar_url: str = ""
+    calendar_name: str = ""
+    calendar_color: str = ""
+    title: str
+    description: str = ""
+    start_at: datetime = Field(index=True)
+    end_at: datetime
+    all_day: bool = False
+    synced_at: datetime = Field(default_factory=now_utc)
+
+
+class CalendarSyncStatus(SQLModel, table=True):
+    """Last successful sync, including the important empty-calendar case."""
+    id: Optional[int] = Field(default=1, primary_key=True)
+    synced_at: datetime = Field(default_factory=now_utc)
+    calendar_name: str = ""
+    event_count: int = 0
+
+
+class ProposedBlock(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(max_length=240)
+    start_at: datetime = Field(index=True)
+    end_at: datetime
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id", index=True)
+    task_id: Optional[int] = None
+    reason: str = ""
+    status: str = Field(default="proposed", index=True)
+    created_by: str = "user"
+    external_uid: str = ""
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Nudge(SQLModel, table=True):
+    """An in-app reminder or meeting result, optionally delivered by Web Push."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str
+    message: str
+    kind: str = Field(default="reminder", index=True)
+    crew_member_id: Optional[int] = Field(default=None, foreign_key="crewmember.id", index=True)
+    status: str = Field(default="unread", index=True)
+    source_key: Optional[str] = Field(default=None, unique=True, index=True)
+    snoozed_until: Optional[datetime] = None
+    push_sent_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=now_utc, index=True)
+
+
+class DailyBriefing(SQLModel, table=True):
+    """Saved daily command summary, retained as a browsable archive."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    date_key: str = Field(unique=True, index=True)
+    timezone: str = "Australia/Melbourne"
+    content: str = "{}"
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class PushSubscription(SQLModel, table=True):
+    """Browser push endpoint and encryption keys for one installed device."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    endpoint: str = Field(unique=True, index=True)
+    subscription_json: str
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class NotificationSettings(SQLModel, table=True):
+    """Single-user notification limits and server-side Web Push key material."""
+    id: Optional[int] = Field(default=1, primary_key=True)
+    enabled: bool = True
+    quiet_hours: str = "22:00-08:00"
+    timezone: str = "Australia/Melbourne"
+    max_per_day: int = 8
+    vapid_private_key: str = ""
+    vapid_public_key: str = ""
+
+
+class FinancialProfile(SQLModel, table=True):
+    """User-entered transition targets; never inferred from private records."""
+    id: Optional[int] = Field(default=1, primary_key=True)
+    current_monthly_income: Optional[float] = None
+    creative_monthly_income: Optional[float] = None
+    monthly_expenses: Optional[float] = None
+    replacement_income_target: Optional[float] = None
+    desired_employment_fraction: Optional[float] = None
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class ReceivedIncome(SQLModel, table=True):
+    """A dated payment actually received and linked to one creative project."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="project.id", index=True)
+    amount_cents: int = Field(gt=0)
+    currency: str = "AUD"
+    received_on: date = Field(index=True)
+    receipt_type: str = "payment"
+    note: str = ""
+    created_at: datetime = Field(default_factory=now_utc)

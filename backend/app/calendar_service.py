@@ -1,0 +1,224 @@
+"""iCloud-compatible CalDAV access for calendar sync and approved work blocks."""
+import os
+import re
+import time as time_module
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+
+def configuration() -> dict:
+    legacy_calendar = os.getenv("CALDAV_CALENDAR_NAME", "")
+    return {
+        "url": os.getenv("CALDAV_URL", "https://caldav.icloud.com"),
+        "username": os.getenv("CALDAV_USERNAME", ""),
+        "password": os.getenv("CALDAV_PASSWORD", ""),
+        # Read calendars are comma separated, or "*" to use every calendar.
+        # Keep the old single-calendar setting as a backwards-compatible default.
+        "read_calendar_names": os.getenv("CALDAV_READ_CALENDAR_NAMES", legacy_calendar or "*"),
+        "write_calendar_name": os.getenv("CALDAV_WRITE_CALENDAR_NAME", legacy_calendar or ""),
+    }
+
+
+def configured() -> bool:
+    values = configuration()
+    return bool(values["username"] and values["password"])
+
+
+def working_hours() -> dict:
+    return {
+        "timezone": os.getenv("APP_TIMEZONE", "Australia/Melbourne"),
+        "start": os.getenv("WORKDAY_START", "09:00"),
+        "end": os.getenv("WORKDAY_END", "17:00"),
+        "days": [int(day) for day in os.getenv("WORKDAYS", "1,2,3,4,5").split(",") if day.strip().isdigit()],
+    }
+
+
+def all_day_events_block() -> bool:
+    """All-day entries (holidays, birthdays, reminders) are not busy time unless configured."""
+    return os.getenv("ALL_DAY_EVENTS_BLOCK", "false").strip().lower() == "true"
+
+
+def busy_event_clause():
+    """SQL condition selecting cached events that occupy working time."""
+    from sqlalchemy import true
+    from .models import CalendarEvent
+    return true() if all_day_events_block() else CalendarEvent.all_day.is_(False)
+
+
+def _calendars():
+    if not configured():
+        raise RuntimeError("Add your Apple ID and an app-specific password to backend/.env to connect iCloud Calendar.")
+    from caldav import DAVClient
+    values = configuration()
+    client = DAVClient(url=values["url"], username=values["username"], password=values["password"], timeout=25)
+    available = client.principal().get_calendars()
+    if not available:
+        raise RuntimeError("No calendars were returned by the CalDAV account.")
+
+    def name(item):
+        return str(item.get_display_name() or item.name).strip()
+
+    by_name = {name(item).casefold(): item for item in available}
+    read_setting = values["read_calendar_names"].strip()
+    read_calendars = list(available) if read_setting == "*" else []
+    if read_setting != "*":
+        requested = [part.strip() for part in read_setting.split(",") if part.strip()]
+        missing = [item for item in requested if item.casefold() not in by_name]
+        if missing:
+            names = ", ".join(name(item) for item in available)
+            raise RuntimeError(f"Read calendar(s) not found: {', '.join(missing)}. Available calendars: {names}.")
+        read_calendars = [by_name[item.casefold()] for item in requested]
+
+    write_setting = values["write_calendar_name"].strip()
+    if not write_setting:
+        raise RuntimeError("Set CALDAV_WRITE_CALENDAR_NAME in backend/.env to the calendar Starship may add approved work blocks to.")
+    write_calendar = by_name.get(write_setting.casefold())
+    if write_calendar is None:
+        names = ", ".join(name(item) for item in available)
+        raise RuntimeError(f"Write calendar '{write_setting}' was not found. Available calendars: {names}.")
+    if not read_calendars:
+        raise RuntimeError("Set CALDAV_READ_CALENDAR_NAMES to '*' or one or more calendar names in backend/.env.")
+    return client, read_calendars, write_calendar
+
+
+def _utc(value: datetime | date, timezone_name: str) -> datetime:
+    tz = ZoneInfo(timezone_name)
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return datetime.combine(value, time.min, tzinfo=tz).astimezone(timezone.utc)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=tz)
+    return value.astimezone(timezone.utc)
+
+
+def event_time_fields(start_at: datetime, end_at: datetime, *, all_day: bool = False) -> dict:
+    """Return explicit local-time fields for AI context while retaining UTC audit values."""
+    timezone_name = working_hours()["timezone"]
+    zone = ZoneInfo(timezone_name)
+    start_utc = start_at.replace(tzinfo=timezone.utc) if start_at.tzinfo is None else start_at.astimezone(timezone.utc)
+    end_utc = end_at.replace(tzinfo=timezone.utc) if end_at.tzinfo is None else end_at.astimezone(timezone.utc)
+    start_local, end_local = start_utc.astimezone(zone), end_utc.astimezone(zone)
+    return {
+        "start_at": start_local.isoformat(),
+        "end_at": end_local.isoformat(),
+        "local_date": start_local.date().isoformat(),
+        "weekday": start_local.strftime("%A"),
+        "timezone": timezone_name,
+        "all_day": all_day,
+        "utc_start_at": start_utc.isoformat(),
+        "utc_end_at": end_utc.isoformat(),
+    }
+
+
+def _calendar_color(calendar) -> str:
+    """Read iCloud's calendar colour property when the server exposes it."""
+    try:
+        from caldav.elements.ical import CalendarColor
+        properties = calendar.get_properties([CalendarColor()])
+        value = str(properties.get("{http://apple.com/ns/ical/}calendar-color") or "").strip()
+        return value if re.fullmatch(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?", value) else ""
+    except Exception:
+        return ""
+
+
+def _fetch_events_once(start: datetime, end: datetime) -> tuple[str, list[dict]]:
+    """Fetch and normalize events in the requested date range."""
+    client, calendars, _ = _calendars()
+    timezone_name = working_hours()["timezone"]
+    result = []
+    for calendar in calendars:
+        calendar_name = str(calendar.get_display_name() or calendar.name).strip()
+        calendar_color = _calendar_color(calendar)
+        resources = calendar.search(start=start, end=end, event=True, expand=True)
+        for resource in resources:
+            try:
+                component = next((part for part in resource.get_icalendar_instance().subcomponents if part.name == "VEVENT"), None)
+                if component is None:
+                    continue
+                start_value = component.decoded("DTSTART")
+                end_value = component.decoded("DTEND") if component.get("DTEND") else (
+                    start_value + timedelta(days=1) if isinstance(start_value, date) and not isinstance(start_value, datetime)
+                    else start_value + timedelta(hours=1)
+                )
+                uid = str(component.get("UID") or resource.url)
+                start_at, end_at = _utc(start_value, timezone_name), _utc(end_value, timezone_name)
+                result.append({
+                    "external_key": f"{calendar.url}/{uid}/{start_at.isoformat()}", "uid": uid,
+                    "calendar_url": str(calendar.url), "calendar_name": calendar_name, "calendar_color": calendar_color,
+                    "title": str(component.get("SUMMARY") or "Untitled event"),
+                    "description": str(component.get("DESCRIPTION") or ""),
+                    "start_at": start_at, "end_at": end_at,
+                    "all_day": isinstance(start_value, date) and not isinstance(start_value, datetime),
+                })
+            except Exception:
+                continue
+    return ", ".join(str(item.get_display_name() or item.name).strip() for item in calendars), result
+
+
+def fetch_events(start: datetime, end: datetime) -> tuple[str, list[dict]]:
+    """Retry transient read failures; never retry writes because they could duplicate events."""
+    for attempt in range(3):
+        try:
+            return _fetch_events_once(start, end)
+        except RuntimeError:
+            raise
+        except Exception:
+            if attempt == 2:
+                raise
+            time_module.sleep(1 + attempt * 2)
+    raise RuntimeError("Calendar sync did not complete.")
+
+
+def create_event(title: str, start_at: datetime, end_at: datetime, description: str) -> str:
+    """Write an event after its proposed work block is approved."""
+    client, _, calendar = _calendars()
+    timezone_name = working_hours()["timezone"]
+    local_start = start_at.astimezone(ZoneInfo(timezone_name))
+    local_end = end_at.astimezone(ZoneInfo(timezone_name))
+    event = calendar.add_event(dtstart=local_start, dtend=local_end, summary=title, description=description)
+    component = next((part for part in event.get_icalendar_instance().subcomponents if part.name == "VEVENT"), None)
+    return str(component.get("UID") if component else "")
+
+
+def availability(start: datetime, end: datetime) -> dict:
+    """Describe work windows for the requested period; event conflicts are checked separately."""
+    hours = working_hours()
+    zone = ZoneInfo(hours["timezone"])
+    start_time, end_time = time.fromisoformat(hours["start"]), time.fromisoformat(hours["end"])
+    days = []
+    current = start.astimezone(zone).date()
+    final = end.astimezone(zone).date()
+    while current <= final:
+        days.append({"date": current.isoformat(), "working": current.isoweekday() in hours["days"], "start": start_time.isoformat(), "end": end_time.isoformat()})
+        current += timedelta(days=1)
+    return {"timezone": hours["timezone"], "days": days}
+
+
+def context(session) -> str:
+    """Return a compact cached agenda snapshot for the crew prompt."""
+    from sqlmodel import select
+    from .models import CalendarEvent, ProposedBlock
+
+    now = datetime.now(timezone.utc)
+    events = session.exec(select(CalendarEvent).where(CalendarEvent.end_at >= now, CalendarEvent.start_at < now + timedelta(days=21)).order_by(CalendarEvent.start_at)).all()
+    blocks = session.exec(select(ProposedBlock).where(ProposedBlock.status == "proposed", ProposedBlock.end_at >= now).order_by(ProposedBlock.start_at)).all()
+    hours = working_hours()
+    lines = [f"Working window: {hours['start']}-{hours['end']} on ISO weekdays {hours['days']} ({hours['timezone']}). Calendar connected: {configured()}.",
+             f"Calendar event times below are already converted to {hours['timezone']}; use the supplied local weekday and date, and do not reinterpret them as UTC or guess weekdays. All-day events occupy their local date only; their midnight timestamp is not a timed appointment." + (" Treat all-day events as busy for the whole day." if all_day_events_block() else " All-day events are reminders such as holidays or birthdays, not busy time; do not treat them as blocking work blocks.")]
+    if not events:
+        lines.append("No cached calendar events. Do not assume the calendar is clear unless it has been synced.")
+    else:
+        for event in events[:40]:
+            fields = event_time_fields(event.start_at, event.end_at, all_day=event.all_day)
+            if event.all_day:
+                when = f"{fields['weekday']} {fields['local_date']} (all day, {fields['timezone']})"
+            else:
+                start_local = datetime.fromisoformat(fields["start_at"])
+                end_local = datetime.fromisoformat(fields["end_at"])
+                when = f"{fields['weekday']} {fields['local_date']}, {start_local.strftime('%I:%M %p')}–{end_local.strftime('%I:%M %p')} {fields['timezone']}"
+            lines.append(f"Busy: {when} — {event.title}")
+    for block in blocks[:20]:
+        fields = event_time_fields(block.start_at, block.end_at)
+        start_local = datetime.fromisoformat(fields["start_at"])
+        end_local = datetime.fromisoformat(fields["end_at"])
+        lines.append(f"Already proposed: {fields['weekday']} {fields['local_date']}, {start_local.strftime('%I:%M %p')}–{end_local.strftime('%I:%M %p')} {fields['timezone']} — {block.title}")
+    return "\n".join(lines)
