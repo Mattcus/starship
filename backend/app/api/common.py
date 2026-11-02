@@ -230,6 +230,7 @@ async def _resolve_chat_calendar_action(session: Session, message, approved: boo
             log.warning("Calendar event creation from chat failed (%s)", type(exc).__name__)
             raise HTTPException(502, "Could not add this event to the Starship calendar. Check the calendar connection and try again.") from exc
         block.status, block.external_uid = "approved", uid
+        calendar_service.remember_created_event(session, block, uid)
         message.approval_status = "approved"
         message.content += " — approved and added to your Starship calendar."
     else:

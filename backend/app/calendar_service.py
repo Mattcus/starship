@@ -78,6 +78,9 @@ def _calendars():
         raise RuntimeError(f"Write calendar '{write_setting}' was not found. Available calendars: {names}.")
     if not read_calendars:
         raise RuntimeError("Set CALDAV_READ_CALENDAR_NAMES to '*' or one or more calendar names in backend/.env.")
+    # Whatever Starship writes must also show up in Starship.
+    if not any(str(item.url) == str(write_calendar.url) for item in read_calendars):
+        read_calendars.append(write_calendar)
     return client, read_calendars, write_calendar
 
 
@@ -219,6 +222,20 @@ def create_event(title: str, start_at: datetime, end_at: datetime, description: 
     event = calendar.add_event(dtstart=local_start, dtend=local_end, summary=title, description=description)
     component = next((part for part in event.get_icalendar_instance().subcomponents if part.name == "VEVENT"), None)
     return str(component.get("UID") if component else "")
+
+
+def remember_created_event(session, block, uid: str) -> None:
+    """Show a just-approved block in the calendar now; the next sync replaces this copy with the real event."""
+    from sqlmodel import select
+    from .models import CalendarEvent
+
+    calendar_name = configuration()["write_calendar_name"].strip()
+    known = session.exec(select(CalendarEvent).where(CalendarEvent.calendar_name == calendar_name)).first()
+    start_at, end_at = (value if value.tzinfo else value.replace(tzinfo=timezone.utc) for value in (block.start_at, block.end_at))
+    session.add(CalendarEvent(external_key=f"new/{uid}/{start_at.isoformat()}", uid=uid, calendar_url=known.calendar_url if known else "",
+                              calendar_name=calendar_name, calendar_color=known.calendar_color if known else "", title=block.title,
+                              description=block.reason, start_at=start_at, end_at=end_at, all_day=False,
+                              synced_at=datetime.now(timezone.utc)))
 
 
 def availability(start: datetime, end: datetime) -> dict:

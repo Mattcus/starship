@@ -235,3 +235,52 @@ def test_contact_last_contacted_saves_and_edits(monkeypatch):
         edited = client.patch(f"/api/contacts/{record['id']}", json={**record, "last_contacted": "2026-11-01"})
         assert edited.status_code == 200, edited.text
         assert edited.json()["last_contacted"].startswith("2026-11-01")
+
+
+def test_the_write_calendar_is_always_read_and_new_events_show_at_once(monkeypatch):
+    import sys
+    import types
+    from app import calendar_service
+    from app.models import CalendarEvent, ProposedBlock
+
+    class FakeCalendar:
+        def __init__(self, name):
+            self.name, self.url = name, f"https://cal/{name}"
+
+        def get_display_name(self):
+            return self.name
+
+    available = [FakeCalendar("Personal"), FakeCalendar("BRX"), FakeCalendar("STARSHIP")]
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def principal(self):
+            return types.SimpleNamespace(get_calendars=lambda: available)
+
+    monkeypatch.setitem(sys.modules, "caldav", types.SimpleNamespace(DAVClient=FakeClient))
+    monkeypatch.setenv("CALDAV_USERNAME", "someone")
+    monkeypatch.setenv("CALDAV_PASSWORD", "app-password")
+    monkeypatch.setenv("CALDAV_WRITE_CALENDAR_NAME", "STARSHIP")
+    monkeypatch.setenv("CALDAV_READ_CALENDAR_NAMES", "Personal, BRX")
+    assert [item.name for item in calendar_service._calendars()[1]] == ["Personal", "BRX", "STARSHIP"]
+    monkeypatch.setenv("CALDAV_READ_CALENDAR_NAMES", "Personal, starship")
+    assert [item.name for item in calendar_service._calendars()[1]] == ["Personal", "STARSHIP"]
+
+    start = datetime(2026, 11, 7, 23, 0, tzinfo=timezone.utc)
+    end = start + timedelta(hours=2)
+    with make_session() as db:
+        calendar_service.remember_created_event(db, ProposedBlock(title="JETS draft", start_at=start, end_at=end, reason="Application"), "uid-1")
+        db.commit()
+        shown = db.exec(select(CalendarEvent)).one()
+        assert (shown.title, shown.calendar_name, shown.uid) == ("JETS draft", "STARSHIP", "uid-1")
+
+        # The next sync swaps the instant copy for the real event rather than doubling it.
+        real = {"external_key": f"https://cal/STARSHIP/uid-1/{start.isoformat()}", "uid": "uid-1", "calendar_url": "https://cal/STARSHIP",
+                "calendar_name": "STARSHIP", "calendar_color": "#ff0000", "title": "JETS draft", "description": "", "start_at": start,
+                "end_at": end, "all_day": False}
+        monkeypatch.setattr(calendar_service, "fetch_events", lambda a, b: ("STARSHIP", [real]))
+        asyncio.run(calendar_service.sync_cached_calendar(db, start - timedelta(days=1), end + timedelta(days=1)))
+        synced = db.exec(select(CalendarEvent)).one()
+        assert (synced.external_key, synced.calendar_color) == (real["external_key"], "#ff0000")

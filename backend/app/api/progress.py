@@ -333,6 +333,7 @@ async def approve_plan(batch: str, body: PlanApprovalRequest, session: Session =
             failed.append({"id": block.id, "title": block.title, "error": str(detail)[:240]})
             continue
         block.status, block.external_uid = "approved", uid
+        calendar_service.remember_created_event(session, block, uid)
         block.updated_at = datetime.now(timezone.utc)
         session.add(block)
         session.commit()

@@ -116,6 +116,7 @@ async def resolve_calendar_block(block_id: int, body: ApprovalRequest, session: 
             log.warning("Calendar event creation failed (%s)", type(exc).__name__)
             raise HTTPException(502, "Could not add this work block to iCloud Calendar. Check the connection and try again.") from exc
         block.status, block.external_uid = "approved", uid
+        calendar_service.remember_created_event(session, block, uid)
     else:
         block.status = "rejected"
     block.updated_at = datetime.now(timezone.utc)
