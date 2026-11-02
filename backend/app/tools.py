@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta, timezone
 import json
 import os
 import re
-from typing import Optional
+from typing import Optional, get_args
 from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, select
@@ -327,8 +327,30 @@ def list_contacts(session: Session, query: str = "") -> list[Contact]:
     return list(session.exec(statement).all())
 
 
+def _real_date(model, key: str, value):
+    """JSON carries dates as strings, but the SQLite binders only accept date objects."""
+    if not isinstance(value, str):
+        return value
+    annotation = model.model_fields[key].annotation
+    types = get_args(annotation) or (annotation,)
+    if datetime in types:
+        if not value:
+            return None
+        parsed = datetime.fromisoformat(value)
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    if date in types:
+        return date.fromisoformat(value) if value else None
+    return value
+
+
+def _real_dates(record) -> None:
+    for key in type(record).model_fields:
+        setattr(record, key, _real_date(type(record), key, getattr(record, key)))
+
+
 def create_contact(session: Session, contact: Contact) -> Contact:
     """Save a contact record."""
+    _real_dates(contact)
     contact.id = None
     contact.name = contact.name.strip()
     contact.updated_at = datetime.now(timezone.utc)
@@ -345,7 +367,7 @@ def update_contact(session: Session, contact_id: int, changes: dict) -> Optional
         return None
     for key, value in changes.items():
         if key in Contact.model_fields and key not in {"id", "created_at", "updated_at"}:
-            setattr(contact, key, value)
+            setattr(contact, key, _real_date(Contact, key, value))
     contact.updated_at = datetime.now(timezone.utc)
     session.add(contact)
     session.commit()
@@ -403,6 +425,7 @@ def opportunity_brief(item: Opportunity) -> dict:
 
 def create_opportunity(session: Session, opportunity: Opportunity) -> Opportunity:
     """Save an opportunity."""
+    _real_dates(opportunity)
     opportunity.id = None
     opportunity.title = opportunity.title.strip()
     opportunity.updated_at = datetime.now(timezone.utc)
@@ -419,9 +442,7 @@ def update_opportunity(session: Session, opportunity_id: int, changes: dict) -> 
         return None
     for key, value in changes.items():
         if key in Opportunity.model_fields and key not in {"id", "created_at", "updated_at"}:
-            if key in {"deadline", "event_date"} and isinstance(value, str):
-                value = date.fromisoformat(value) if value else None
-            setattr(opportunity, key, value)
+            setattr(opportunity, key, _real_date(Opportunity, key, value))
     opportunity.updated_at = datetime.now(timezone.utc)
     session.add(opportunity)
     session.commit()

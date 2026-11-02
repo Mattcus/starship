@@ -42,12 +42,18 @@ def contacts(q: str = "", session: Session = Depends(session_dep)):
 def add_contact(body: Contact, session: Session = Depends(session_dep)):
     if not body.name.strip():
         raise HTTPException(422, "Contact name is required")
-    return tools.create_contact(session, body)
+    try:
+        return tools.create_contact(session, body)
+    except ValueError as exc:
+        raise HTTPException(422, "Contact dates must use YYYY-MM-DD format") from exc
 
 
 @router.patch("/api/contacts/{contact_id}", response_model=Contact, dependencies=[Depends(require_auth)])
 def edit_contact(contact_id: int, changes: dict, session: Session = Depends(session_dep)):
-    contact = tools.update_contact(session, contact_id, changes)
+    try:
+        contact = tools.update_contact(session, contact_id, changes)
+    except ValueError as exc:
+        raise HTTPException(422, "Contact dates must use YYYY-MM-DD format") from exc
     if contact is None:
         raise HTTPException(404, "Contact not found")
     return contact
@@ -157,7 +163,10 @@ def add_opportunity(body: Opportunity, session: Session = Depends(session_dep)):
         raise HTTPException(422, "Linked contact was not found")
     if body.project_id and not session.get(Project, body.project_id):
         raise HTTPException(422, "Linked project was not found")
-    return tools.create_opportunity(session, body)
+    try:
+        return tools.create_opportunity(session, body)
+    except ValueError as exc:
+        raise HTTPException(422, "Opportunity dates must use YYYY-MM-DD format") from exc
 
 
 @router.post("/api/opportunities/extract", dependencies=[Depends(require_auth)])

@@ -186,3 +186,52 @@ def test_a_day_plan_mentioning_an_overview_still_reaches_the_model(monkeypatch):
         monkeypatch.setattr(ai, "claude_chat", fake_claude)
         messages = asyncio.run(team_chat.send_message(db, plan))
         assert (messages[-1].content, messages[-1].provider) == ("Big day. Bravado first while you're fresh.", "claude")
+
+
+def _api_client(db, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.api import common
+    from app.main import app
+    monkeypatch.setitem(app.dependency_overrides, common.session_dep, lambda: db)
+    monkeypatch.setitem(app.dependency_overrides, common.require_auth, lambda: None)
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_extracted_opportunity_with_dates_saves_and_can_be_edited(monkeypatch):
+    from app import opportunity_service
+
+    async def fake_complete(member, messages, tool_schemas=None, force_tool=None):
+        return ai.Completion('{"opportunity_type": "Grant", "title": "JETS 2027", "description": null, "deadline": "2026-11-13", '
+                             '"event_date": "TBC", "fit_score": 9, "notes": null}', [], "ollama", "qwen3.5:9b")
+
+    monkeypatch.setattr(ai, "complete", fake_complete)
+    with make_session() as db:
+        crew(db)
+        client = _api_client(db, monkeypatch)
+        draft = client.post("/api/opportunities/extract", json={"source_url": "", "source_text": "JETS call-out"}).json()
+        assert (draft["deadline"], draft["event_date"], draft["fit_score"]) == ("2026-11-13", None, None)
+        assert (draft["description"], draft["opportunity_type"]) == ("", "other")
+
+        # The form posts the draft on top of its empty fields, then sends the whole record back when edited.
+        saved = client.post("/api/opportunities", json={"pipeline_stage": "new", "contact_id": None, "project_id": None, **draft})
+        assert saved.status_code == 201, saved.text
+        record = saved.json()
+        assert record["deadline"] == "2026-11-13"
+        edited = client.patch(f"/api/opportunities/{record['id']}", json={**record, "event_date": "2027-02-01", "notes": "Pitching"})
+        assert edited.status_code == 200, edited.text
+        assert (edited.json()["event_date"], edited.json()["notes"]) == ("2027-02-01", "Pitching")
+
+        bad = client.post("/api/opportunities", json={"title": "Bad date", "deadline": "soon"})
+        assert (bad.status_code, bad.json()["detail"]) == (422, "Opportunity dates must use YYYY-MM-DD format")
+        assert client.post("/api/opportunities", json={"title": "Still fine", "deadline": ""}).status_code == 201
+
+
+def test_contact_last_contacted_saves_and_edits(monkeypatch):
+    with make_session() as db:
+        client = _api_client(db, monkeypatch)
+        saved = client.post("/api/contacts", json={"name": "Ana", "last_contacted": "2026-10-01"})
+        assert saved.status_code == 201, saved.text
+        record = saved.json()
+        edited = client.patch(f"/api/contacts/{record['id']}", json={**record, "last_contacted": "2026-11-01"})
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["last_contacted"].startswith("2026-11-01")
