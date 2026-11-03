@@ -25,7 +25,8 @@ Do these in order. Each one makes something else smarter.
 ## 2. The daily loop (5 minutes, twice a day)
 
 **Morning, from Today:**
-- Read the **Next action**. If it's right, tap **Commit to this today**; if not, type your own commitment. Pick one to three. Commitments are what the evening check-in asks about.
+- **Tell the crew your day**, in the box on Today or in any chat: "Bravado first, then a Georgy Girl run-through at home, then dress rehearsal tonight." Eleanor turns it into one plan card of commitments, calendar blocks and project notes. Untick what you don't want and approve once. Anything that clashes with your calendar starts unticked and says why. Give times if you want calendar blocks.
+- Or read the **Next action**. If it's right, tap **Commit to this today**; if not, type your own commitment. Pick one to three. Commitments are what the evening check-in asks about.
 - Glance at **What matters now** and the crew notes.
 - Reply to the morning check-in in that crew member's chat tab, even with one line ("Doing the Bravado cue edits, 2 hours"). Replies give the crew context for tomorrow.
 
@@ -40,6 +41,7 @@ Do these in order. Each one makes something else smarter.
 | Monday morning | **Plan my week**, then approve the blocks you'll actually do | Work → Plan week |
 | Monday | Triage new opportunities: move to Interested or Declined, thumbs up/down | Opportunities |
 | Midweek | Clear the Inbox: mark all read, snooze what can wait | Inbox |
+| Friday afternoon | **Your week, honestly**: where the scheduled time went against your goals, commitments kept and dropped, income, and one decision for next week | Inbox → Your week |
 | Friday | A scheduled weekly crew meeting, then turn its action items into tasks | Inbox → Meetings |
 | Monthly | Log received payments, mark invoices paid, check progress against target | Work → Money |
 
@@ -64,13 +66,17 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 
 **Bringing people in:** if a private chat needs another view ("Clara should weigh in on this"), the crew member will propose moving it to Main Chat. Approve it, and the invited members reply there with the summary in hand. Use Main Chat directly for anything cross-cutting, such as the week's priorities or a big decision.
 
-**Which model is answering:** crew chats run on Claude (about 3–4 US cents a message, capped at US$15 a month) and everything in the background stays on the free local model. The label under each crew name says which model wrote the message. Switch chats to local any time in Settings → System & AI, which also shows this month's spend. If the cap is reached, chats carry on locally until the month resets.
+**Answering in one tap:** tapping a notification opens a short screen with the right buttons, such as Done, Move to tomorrow, Interested or It's been paid. On Android and desktop Chrome the buttons also sit on the notification itself; iPhones don't allow that. In the Inbox, use **Respond** on any reminder.
+
+**Which model is answering:** crew chats run on Claude (about 3–4 US cents a message, capped at US$15 a month), and so do the weekly review and application plans. Check-ins, scans, briefings and meetings stay on the free local model. The label under each crew name says which model wrote the message. The one-message day plan needs Claude; the local model usually just replies in words. Switch chats to local any time in Settings → System & AI, which also shows this month's spend. If the cap is reached, chats carry on locally until the month resets.
 
 ## 5. Opportunities: making the pipeline work for you
 
 - **Feedback trains it.** Thumbs up or down on recommendations; recent feedback is fed into every new assessment.
 - **Move cards along.** New → Interested → Drafting → Applied. Applications sitting still for two weeks trigger a follow-up from the recommending crew member.
+- **Plan back from the deadline.** Move an opportunity with a closing date to Interested and the crew proposes calendar blocks working back from that date, fitted around your calendar, and starts a pitch draft. Tick the blocks you want. You can also run it from **Plan back from the deadline** on the opportunity. Steps with no free slot in your working hours are listed so you can clear time.
 - **Draft from the card.** Use the pitch or cover-letter draft and edit it. Nothing is ever sent for you.
+- **Share from anywhere.** Settings → Notifications → **Share to Starship** creates a key and walks you through a five-step Siri Shortcut. Then, from any app's Share Sheet, choose **Send to Starship**: the crew reads the link or text, files it under New, and sends you a notification. On Android and desktop Chrome, an installed Starship can also receive shares directly, and you check the details before saving.
 - **Sites that block monitoring** (Creative Victoria, City of Melbourne arts grants, GrantConnect, Epic MegaGrants): subscribe to their newsletters. When something interesting arrives, paste the link or text into **Extract from a link or text** and it lands in the pipeline with a fit score.
 - **Add your own sources** under Opportunities → Sources: any public page or RSS feed, with keywords and a polling interval. Job boards (category "work") only analyse listings that match their keywords, so keep those specific.
 - **Log contacts.** People in Contacts with a "last contacted" date get a gentle reconnect nudge from Clara after two months.
@@ -86,6 +92,7 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 
 ## 7. Best use cases
 
+- **Morning plan:** one message to the crew becomes the day's commitments and blocks, and the evening check-in asks about exactly those.
 - **Monday reset:** Plan my week, approve blocks, commit to Monday's first task. Ten minutes and the week has a shape.
 - **"Should I take this?":** paste a gig, grant or job into Main Chat and ask Maya and Eleanor to weigh it against your goals, calendar and income.
 - **Finishing a project:** ask Eleanor to define the finish line and the last 5–10 tasks, link the project to a goal, then let the planner schedule them.

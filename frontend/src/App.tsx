@@ -3,6 +3,7 @@ import { Briefcase, CircleHelp, Compass, Flame, Inbox as InboxIcon, MessagesSqua
 import { api, Counts, Crew, post, Project, SignInRequired } from './lib/api';
 import { Modal, Skeleton } from './components/ui';
 import Today from './pages/Today';
+import QuickSheet from './QuickSheet';
 import type { WorkTab } from './pages/Work';
 import type { InboxTab } from './pages/Inbox';
 import type { SettingsTab } from './pages/Settings';
@@ -27,16 +28,25 @@ function routeFromUrl(): Route {
   const member = Number(params.get('member'));
   const project = Number(params.get('project'));
   const route = { ...DEFAULT_ROUTE };
+  if (params.get('share_url') || params.get('share_text')) return { ...route, section: 'Opportunities' };
   if (Number.isInteger(project) && project > 0) return { ...route, section: 'Work', projectId: project };
   if (member > 0 && ['Chat', 'Crew', ''].includes(section)) return { ...route, section: 'Chat', chatKey: `member-${member}` };
   const legacy: Record<string, Partial<Route>> = {
     'Team Chat': { section: 'Chat' }, Chat: { section: 'Chat' }, Crew: { section: 'Settings', settingsTab: 'crew' },
     Projects: { section: 'Work' }, Work: { section: 'Work' }, Calendar: { section: 'Work', workTab: 'calendar' },
-    'Life Progress': { section: 'Work', workTab: 'money' }, Opportunities: { section: 'Opportunities' },
+    'Life Progress': { section: 'Work', workTab: 'money' }, Opportunities: { section: 'Opportunities' }, Week: { section: 'Inbox', inboxTab: 'week' },
     Meetings: { section: 'Inbox' }, Inbox: { section: 'Inbox' }, Briefings: { section: 'Inbox', inboxTab: 'briefings' },
     Memories: { section: 'Settings', settingsTab: 'memory' }, Settings: { section: 'Settings' },
   };
   return { ...route, ...(legacy[section] || {}) };
+}
+
+/** What another app shared to Starship, read once when it opens. */
+function sharedFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const url = params.get('share_url') || '';
+  const text = [params.get('share_title'), params.get('share_text')].filter(Boolean).join('\n');
+  return url || text ? { url, text } : null;
 }
 
 function urlFor(route: Route) {
@@ -116,6 +126,8 @@ const NAV: { section: Section; label: string; Icon: typeof Compass }[] = [
 export default function App() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [route, setRoute] = useState<Route>(routeFromUrl);
+  const [shared] = useState(sharedFromUrl);
+  const [quickId, setQuickId] = useState(() => Number(new URLSearchParams(location.search).get('quick')) || 0);
   const [projects, setProjects] = useState<Project[]>([]);
   const [crew, setCrew] = useState<Crew[]>([]);
   const [counts, setCounts] = useState<Counts>({ inbox_unread: 0, chat_unread: 0, approvals_pending: 0 });
@@ -221,7 +233,7 @@ export default function App() {
   }, []);
 
   const selectChat = useCallback((key: string) => setRoute(current => current.chatKey === key ? current : { ...current, chatKey: key }), []);
-  const nav = useMemo(() => ({ openProject, openChat, go }), [openProject, openChat, go]);
+  const nav = useMemo(() => ({ openProject, openChat, go, quick: setQuickId }), [openProject, openChat, go]);
 
   function pick(result: SearchResult) {
     setSearching(false);
@@ -265,7 +277,7 @@ export default function App() {
         {route.section === 'Chat' && <Chat crew={crew} projects={projects} initialKey={route.chatKey} onSelect={selectChat} onOpenProject={openProject} onChanged={onChanged} />}
         {route.section === 'Work' && <Work tab={route.workTab} setTab={tab => setRoute(current => ({ ...current, workTab: tab, projectId: null }))}
           projects={projects} projectId={route.projectId} setProjectId={id => setRoute(current => ({ ...current, projectId: id }))} onChanged={onChanged} />}
-        {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} />}
+        {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} shared={shared} />}
         {route.section === 'Inbox' && <Inbox tab={route.inboxTab} setTab={tab => setRoute(current => ({ ...current, inboxTab: tab }))} crew={crew} projects={projects} nav={nav} onChanged={refreshCounts} />}
         {route.section === 'Settings' && <Settings tab={route.settingsTab} setTab={tab => setRoute(current => ({ ...current, settingsTab: tab }))} crew={crew} onChanged={onChanged}
           onSignOut={signOut} onOpenChat={id => openChat(id)} goInbox={() => go('Inbox')} goOpportunities={() => go('Opportunities')} goCalendar={() => go('Work', 'calendar')} />}
@@ -277,5 +289,6 @@ export default function App() {
     </nav>
     {searching && <SearchOverlay onClose={() => setSearching(false)} onPick={pick} />}
     {helping && <Help onClose={() => setHelping(false)} />}
+    {quickId && <QuickSheet nudgeId={quickId} onClose={() => setQuickId(0)} onChanged={refreshCounts} onReply={id => openChat(id)} />}
   </div>;
 }

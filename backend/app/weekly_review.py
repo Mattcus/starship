@@ -76,12 +76,12 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
 
     active = [project for project in projects if project.status in {"active", "blocked"}]
     rows = [{"id": project.id, "title": project.title, "priority": project.priority, "goal_id": project.goal_id,
-             "hours": round(hours.get(project.id, 0), 1)} for project in active]
+             "deadline": project.deadline.isoformat() if project.deadline else None, "hours": round(hours.get(project.id, 0), 1)} for project in active]
     rows.sort(key=lambda row: -row["hours"])
     for project in projects:
         if project.status not in {"active", "blocked"} and hours.get(project.id):
             rows.append({"id": project.id, "title": project.title, "priority": project.priority, "goal_id": project.goal_id,
-                         "hours": round(hours[project.id], 1)})
+                         "deadline": project.deadline.isoformat() if project.deadline else None, "hours": round(hours[project.id], 1)})
 
     goals = []
     for goal in session.exec(select(Goal).where(Goal.status == "active")).all():
@@ -112,6 +112,15 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
         Opportunity.deadline >= end_day, Opportunity.deadline <= end_day + timedelta(days=14),
         Opportunity.pipeline_stage.in_(["interested", "drafting"]))).all()), key=lambda item: item.deadline)
 
+    next_week = session.exec(select(CalendarEvent).where(CalendarEvent.start_at >= end, CalendarEvent.start_at < end + timedelta(days=7),
+                                                         CalendarEvent.all_day.is_(False)).order_by(CalendarEvent.start_at)).all()
+    booked: dict[str, int] = {}
+    for event in next_week:
+        project_id = block_projects.get(event.uid) or _match_project(event.title, keys)
+        title = next((project.title for project in projects if project.id == project_id), None)
+        if title:
+            booked[title] = booked.get(title, 0) + 1
+
     neglected = [row["title"] for row in rows if row["priority"] == "high" and row["hours"] < 1
                  and row["id"] not in {task.project_id for task in done_tasks}]
     return {
@@ -123,6 +132,7 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
         "money": {"received_cents": received, "month_cents": month,
                   "target_cents": round(profile.replacement_income_target * 100) if profile and profile.replacement_income_target else None,
                   "overdue_cents": sum(item.amount_cents for item in overdue), "overdue_count": len(overdue)},
+        "booked_next_week": booked,
         "closing": [{"title": item.title, "deadline": item.deadline.isoformat()} for item in closing][:5],
     }
 
@@ -161,7 +171,8 @@ async def generate(session: Session, *, end_day: date | None = None) -> WeeklyRe
         system = (f"You are {author.name} on Marcus's crew, writing his weekly reality check. Using ONLY the facts below, write an honest, warm note "
                   "of two to four sentences comparing what he said matters (goals, priorities) with where the time went. Calendar hours are scheduled "
                   "time, not proof of work, so say 'scheduled' rather than 'worked'. Don't list every number; pick what matters. Then give one decision "
-                  "for next week, framed as a question. Return only JSON with keys note and decision.\n\nFACTS:\n" + json.dumps(data, ensure_ascii=False))
+                  "for next week, framed as a question. Never suggest pausing or cutting a project with a deadline in the next two weeks or with sessions in booked_next_week: "
+                  "those are fixed, so the decision should be about protecting time around them or about what gets moved after them. Return only JSON with keys note and decision.\n\nFACTS:\n" + json.dumps(data, ensure_ascii=False))
         try:
             completion = await chat_model.complete(session, author, [{"role": "system", "content": system},
                                                                      {"role": "user", "content": "Write this week's reality check."}], tool_schemas=[])

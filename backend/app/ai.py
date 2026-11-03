@@ -447,8 +447,9 @@ async def claude_chat(model: str, messages: list[dict], tool_schemas: list[dict]
         payload["tools"] = [{"name": tool["function"]["name"], "description": tool["function"].get("description", ""),
                              "input_schema": tool["function"].get("parameters") or {"type": "object", "properties": {}}}
                             for tool in tool_schemas]
+        # Current Claude models reject a forced tool_choice with a 400, so name the tool in the instructions instead.
         if force_tool and any(tool["name"] == force_tool for tool in payload["tools"]):
-            payload["tool_choice"] = {"type": "tool", "name": force_tool}
+            payload["system"] = f"{system}\n\nMarcus's latest message calls for a change: respond by calling the {force_tool} tool."
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(
             "https://api.anthropic.com/v1/messages",

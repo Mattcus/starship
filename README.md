@@ -188,3 +188,7 @@ The importer creates a timestamped database backup first and skips matching proj
 ## Data
 
 SQLite defaults to `backend/starship.db`, wherever the server is started from. Set `DATABASE_URL` to change it. On startup Starship creates new tables and adds any new columns to an existing database without touching existing data; the Alembic history is in `backend/migrations`. Daily snapshots are written to `backend/backups/` (latest 14 kept).
+
+## Tests
+
+`cd backend && .venv/bin/python -m pytest` runs everything, including `tests/test_daily_flows.py`, which walks the real daily flows through the API. `tests/conftest.py` points tests at a scratch database and blocks real push, iCloud and Claude access, so they can't reach live data.

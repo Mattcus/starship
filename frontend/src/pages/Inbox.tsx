@@ -3,8 +3,9 @@ import { CalendarClock, Check, Clock3, Play, Plus, X } from 'lucide-react';
 import { api, asDate, Crew, del, Nudge, patch, post, Project, timeAgo } from '../lib/api';
 import { Avatar, Card, Empty, Notice, PageHead, Skeleton, Tabs, useLoad } from '../components/ui';
 import DailyBriefings from '../DailyBriefings';
+import WeeklyReview from '../WeeklyReview';
 
-export type InboxTab = 'all' | 'crew' | 'deadlines' | 'opportunities' | 'meetings' | 'briefings';
+export type InboxTab = 'all' | 'crew' | 'deadlines' | 'opportunities' | 'week' | 'meetings' | 'briefings';
 type Pending = { id: number; conversation: string; speaker: string; summary: string; created_at: string };
 type Meeting = { id: number; title: string; scheduled_at: string; recurrence: string; attendee_ids: string; status: string; transcript: string; summary: string; action_items: string; last_run_at: string | null };
 type Turn = { speaker: string; content: string };
@@ -16,12 +17,12 @@ const GROUPS: Record<string, InboxTab> = {
 };
 const KIND_LABEL: Record<string, string> = {
   crew_review: 'check-in', follow_up: 'follow-up', crew_chat: 'reply', meeting: 'meeting', deadline: 'deadline', task_deadline: 'task due',
-  stale: 'gone quiet', calendar_event: 'calendar', opportunity: 'opportunity', opportunity_urgent: 'high fit', daily_briefing: 'briefing', test: 'test',
+  stale: 'gone quiet', calendar_event: 'calendar', opportunity: 'opportunity', opportunity_urgent: 'high fit', daily_briefing: 'briefing', weekly_review: 'your week', test: 'test',
 };
 const parse = <T,>(value: string, fallback: T): T => { try { return JSON.parse(value) as T; } catch { return fallback; } };
 const toLocalInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-export type InboxNav = { openProject: (id: number) => void; openChat: (memberId?: number | null, key?: string) => void; go: (section: 'Opportunities' | 'Work' | 'Today', tab?: string) => void };
+export type InboxNav = { openProject: (id: number) => void; openChat: (memberId?: number | null, key?: string) => void; go: (section: 'Opportunities' | 'Work' | 'Today' | 'Inbox', tab?: string) => void; quick: (id: number) => void };
 
 function destination(item: Nudge, nav: InboxNav): (() => void) | null {
   const project = item.source_key?.match(/^(?:deadline|task-deadline)-(\d+)-/);
@@ -30,6 +31,7 @@ function destination(item: Nudge, nav: InboxNav): (() => void) | null {
   if (item.kind.startsWith('opportunity')) return () => nav.go('Opportunities');
   if (item.kind === 'calendar_event') return () => nav.go('Work', 'calendar');
   if (item.kind === 'daily_briefing') return () => nav.go('Today');
+  if (item.kind === 'weekly_review') return () => nav.go('Inbox', 'week');
   return null;
 }
 
@@ -116,13 +118,14 @@ export default function Inbox({ tab, setTab, crew, projects, nav, onChanged }: {
 
   return <>
     <PageHead kicker="Inbox" title="Inbox" intro="Check-ins, follow-ups, deadlines and discoveries in one place.">
-      {unread > 0 && tab !== 'meetings' && tab !== 'briefings' && <button className="btn" onClick={readAll}><Check size={15} /> Mark all read</button>}
+      {unread > 0 && !['meetings', 'briefings', 'week'].includes(tab) && <button className="btn" onClick={readAll}><Check size={15} /> Mark all read</button>}
     </PageHead>
     <Tabs value={tab} onChange={setTab} options={[
       { value: 'all', label: <>All {unread > 0 && <span className="badge">{unread}</span>}</> }, { value: 'crew', label: 'Crew' }, { value: 'deadlines', label: 'Deadlines' },
-      { value: 'opportunities', label: 'Opportunities' }, { value: 'meetings', label: 'Meetings' }, { value: 'briefings', label: 'Briefings' }]} />
+      { value: 'opportunities', label: 'Opportunities' }, { value: 'week', label: 'Your week' }, { value: 'meetings', label: 'Meetings' }, { value: 'briefings', label: 'Briefings' }]} />
     {error && <Notice error>{error}</Notice>}
-    {tab === 'meetings' ? <MeetingsPanel crew={crew} projects={projects} onChanged={onChanged} />
+    {tab === 'week' ? <WeeklyReview crew={crew} onOpenChat={name => nav.openChat(crew.find(member => member.name === name)?.id ?? null)} />
+      : tab === 'meetings' ? <MeetingsPanel crew={crew} projects={projects} onChanged={onChanged} />
       : tab === 'briefings' ? <DailyBriefings mode="archive" request={api} onProject={nav.openProject} onCalendar={() => nav.go('Work', 'calendar')} onOpportunities={() => nav.go('Opportunities')} />
       : <div className="stack">
         {tab === 'all' && (pending.data || []).length > 0 && <Card kicker="Waiting for you" title={`${pending.data!.length} proposal${pending.data!.length === 1 ? '' : 's'} to approve`}>
@@ -146,6 +149,7 @@ export default function Inbox({ tab, setTab, crew, projects, nav, onChanged }: {
                   {['crew_review', 'follow_up', 'crew_chat'].includes(item.kind) ? 'Reply in chat' : 'Open'} →</button>}
               </div>
               <div className="actions">
+                <button className="btn btn-sm" onClick={() => nav.quick(item.id)}>Respond</button>
                 {item.status === 'unread' && <button className="btn btn-quiet btn-sm" onClick={() => update(item, 'read')}>Read</button>}
                 {item.status !== 'snoozed' && <button className="btn btn-quiet btn-sm" onClick={() => update(item, 'snoozed')}>Snooze</button>}
                 <button className="btn btn-quiet btn-sm" onClick={() => update(item, 'dismissed')}>Dismiss</button>

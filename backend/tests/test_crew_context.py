@@ -284,3 +284,37 @@ def test_the_write_calendar_is_always_read_and_new_events_show_at_once(monkeypat
         asyncio.run(calendar_service.sync_cached_calendar(db, start - timedelta(days=1), end + timedelta(days=1)))
         synced = db.exec(select(CalendarEvent)).one()
         assert (synced.external_key, synced.calendar_color) == (real["external_key"], "#ff0000")
+
+
+def test_claude_requests_never_force_a_tool(monkeypatch):
+    """Current Claude models answer a forced tool_choice with a 400, which silently sent those turns to the local model."""
+    import httpx
+    sent = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"content": [{"type": "tool_use", "id": "t1", "name": "plan_day", "input": {"reply": "ok"}}], "usage": {"input_tokens": 1, "output_tokens": 1}}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def post(self, url, headers=None, json=None):
+            sent.update(json)
+            return FakeResponse()
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    completion = asyncio.run(ai.claude_chat("claude-sonnet-5-5", [{"role": "system", "content": "rules"}, {"role": "user", "content": "hi"}],
+                                            ai.TOOLS, httpx.Timeout(5), 100, "plan_day"))
+    assert "tool_choice" not in sent and sent["system"].startswith("rules") and "plan_day" in sent["system"]
+    assert completion.tool_calls[0]["name"] == "plan_day"

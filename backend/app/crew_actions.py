@@ -74,7 +74,7 @@ TOOLS = [
                 "title": {"type": "string"}, "start_at": {"type": "string", "description": "ISO 8601 with UTC offset"}, "end_at": {"type": "string"},
                 "project_id": {"type": ["integer", "null"]}, "reason": {"type": "string"}}, "required": ["title", "start_at", "end_at"], "additionalProperties": False}},
             "project_notes": {"type": "array", "description": "News worth keeping on a project record, such as a change of direction.", "items": {"type": "object", "properties": {
-                "project_id": {"type": "integer"}, "note": {"type": "string"}}, "required": ["project_id", "note"], "additionalProperties": False}},
+                "project_id": {"type": "integer"}, "note": {"type": "string", "description": "The news itself; the date is added for you."}}, "required": ["project_id", "note"], "additionalProperties": False}},
             "warnings": {"type": "array", "items": {"type": "string"}, "description": "Anything that won't fit or needs a decision."},
         }, "required": ["reply", "date"], "additionalProperties": False},
     }},

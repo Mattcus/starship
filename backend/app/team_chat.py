@@ -451,7 +451,9 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
     thread = get_messages(session)
     # Who answers: the member Marcus named, else the one whose remit clearly
     # fits, else whoever he was just talking to (so "do that" stays with them).
-    model_member = (addressed_member or _role_match(content, crew) or _last_speaker(thread, crew)
+    # Planning the day is Eleanor's lane, whoever spoke last.
+    planner = next((item for item in crew if item.active and item.name == "Eleanor"), None) if requested_tool == "plan_day" else None
+    model_member = (addressed_member or planner or _role_match(content, crew) or _last_speaker(thread, crew)
                     or (active[0] if active else CrewMember(name="The Crew", backend="ollama")))
     projects = tools.list_projects(session)
     conversation = [{"role": "system", "content": _system_prompt(crew, memories, projects, mode, session, addressed_member, content)}]

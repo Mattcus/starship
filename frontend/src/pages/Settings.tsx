@@ -1,3 +1,4 @@
+import ShareSetup from '../ShareSetup';
 import React, { useEffect, useState } from 'react';
 import { Bell, Check, LogOut, Moon, Plus } from 'lucide-react';
 import { api, colorFor, Crew, CREW_COLORS, del, patch, post } from '../lib/api';
@@ -97,6 +98,7 @@ function Notifications() {
       <div className="row" style={{ marginTop: 14 }}>{subscribed ? <><button className="btn btn-primary" disabled={busy} onClick={test}><Bell size={15} /> Send test</button>
         <button className="btn" disabled={busy} onClick={disconnect}>Disconnect</button></> : <button className="btn btn-primary" disabled={busy} onClick={enable}><Bell size={15} /> Enable on this device</button>}</div>
     </Card>
+    <ShareSetup />
     <Card kicker="Keep it calm" title="Limits">
       <form onSubmit={save} className="stack" style={{ gap: 12 }}>
         <label>Quiet hours<input value={form.quiet_hours} onChange={e => setForm({ ...form, quiet_hours: e.target.value })} placeholder="22:00-08:00" /></label>

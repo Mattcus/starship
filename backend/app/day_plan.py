@@ -113,7 +113,8 @@ def build(session: Session, args: dict) -> dict:
         items.append(item)
 
     for raw in args.get("project_notes") or []:
-        note = str(raw.get("note", "")).strip()[:500]
+        # The saved note gets its own date, so drop one the model already wrote.
+        note = re.sub(r"^\d{4}-\d{2}-\d{2}[:\s-]*", "", str(raw.get("note", "")).strip())[:500]
         if not note:
             continue
         project_id = _project_id(session, raw.get("project_id"))
