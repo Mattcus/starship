@@ -72,9 +72,33 @@ export function ChatContent({text,projects,tasks,onOpenProject}:{text?:string|nu
   </>;
 }
 
-export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpenProject}:{action:any;status:string;busy:boolean;projects:ChatProject[];tasks:ChatTask[];onResolve:(approved:boolean)=>void;onOpenProject:(id:number)=>void}) {
+type PlanItem={id:string;kind:'commitment'|'block'|'note';title:string;checked?:boolean;when?:string;warning?:string;project?:string;result?:'done'|'skipped'|'failed';error?:string};
+const PLAN_KINDS:Record<PlanItem['kind'],string>={commitment:'Commit',block:'Calendar',note:'Project note'};
+
+function PlanCard({args,status,busy,onResolve}:{args:any;status:string;busy:boolean;onResolve:(approved:boolean,selected?:string[])=>void}) {
+  const items:PlanItem[]=Array.isArray(args.items)?args.items:[];
+  const [picked,setPicked]=useState<string[]>(()=>items.filter(item=>item.checked).map(item=>item.id));
+  const pending=status==='pending';
+  const failed=items.filter(item=>item.result==='failed');
+  const toggle=(id:string)=>setPicked(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
+  return <div className="approval-card plan-card">
+    <div className="approval-card-heading"><span className="approval-card-icon"><Check size={14}/></span><span><small>PLAN PROPOSED</small><b>Your plan for {args.label||args.date}</b></span></div>
+    {Array.isArray(args.fixed)&&args.fixed.length>0&&<div className="plan-fixed"><small>Already on your calendar</small>{args.fixed.map((item:any,index:number)=><span key={index}>{item.when} · {item.title}</span>)}</div>}
+    <div className="plan-items">{items.map(item=>{const shown=pending?picked.includes(item.id):item.result==='done';return <label key={item.id} className={'plan-item '+(item.result||'')}>
+      <input type="checkbox" checked={shown} disabled={!pending||busy} onChange={()=>toggle(item.id)}/>
+      <span><small>{PLAN_KINDS[item.kind]}{item.when?` · ${item.when}`:''}{item.project?` · ${item.project}`:''}</small><b>{item.title}</b>
+        {item.warning&&pending&&<em>{item.warning}</em>}{item.result==='failed'&&<em>Not added: {item.error}</em>}</span>
+    </label>})}</div>
+    {Array.isArray(args.warnings)&&args.warnings.length>0&&<ul className="plan-warnings">{args.warnings.map((item:string,index:number)=><li key={index}>{item}</li>)}</ul>}
+    {pending?<div className="approval-actions"><button disabled={busy||!picked.length} className="btn btn-primary btn-sm" onClick={()=>onResolve(true,picked)}><Check size={14}/> Approve {picked.length} {picked.length===1?'item':'items'}</button><button disabled={busy} className="btn btn-sm" onClick={()=>onResolve(false)}>Dismiss</button></div>
+      :<span className={'approval-state '+status}>{status==='approved'?(failed.length?`Saved, except ${failed.length} ${failed.length===1?'item':'items'} above`:'Approved and saved'):'Dismissed'}</span>}
+  </div>;
+}
+
+export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpenProject}:{action:any;status:string;busy:boolean;projects:ChatProject[];tasks:ChatTask[];onResolve:(approved:boolean,selected?:string[])=>void;onOpenProject:(id:number)=>void}) {
   const args=action?.arguments||{};
   const tool=String(action?.tool||'');
+  if(tool==='plan_day')return <PlanCard args={args} status={status} busy={busy} onResolve={onResolve}/>;
   const task=tool==='update_project_task'?tasks.find(item=>item.id===Number(args.task_id)):undefined;
   const batchUpdates=tool==='update_projects'&&Array.isArray(args.updates)?args.updates:[];
   const projectId=tool==='update_project'||tool==='create_project_task'||tool==='approve_calendar_block'||tool==='record_received_income'?Number(args.project_id):task?.project_id;

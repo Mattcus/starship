@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, deep_reasoning, tools
+from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, day_plan, deep_reasoning, tools
 from .models import CrewMember, Memory, Project, ProjectTask, ProposedBlock, TeamChatMessage
 
 log = logging.getLogger(__name__)
@@ -405,7 +405,10 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
             TeamChatMessage.approval_action != "",
         ).order_by(TeamChatMessage.created_at.desc(), TeamChatMessage.id.desc())).all())
         if len(pending) == 1:
-            resolve_approval(session, pending[0], approval)
+            problem = await day_plan.resolve_typed_reply(session, pending[0], approval, resolve_approval)
+            if problem:
+                session.add(TeamChatMessage(role="assistant", speaker="Eleanor", content=f"That didn't go through, so nothing has changed: {problem}"))
+                session.commit()
             return get_messages(session)
         if len(pending) > 1:
             session.add(TeamChatMessage(role="assistant", speaker="Eleanor", content="There are multiple pending changes. Please approve or dismiss the specific proposal card so I apply the right one."))
@@ -596,8 +599,10 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                 elif name in {"record_received_income", "create_project", "update_project", "update_projects", "create_crew_member", "update_crew_member", "create_project_task", "update_project_task"} | (crew_actions.WRITE_TOOLS - {"bring_in_crew"}):
                     if name == "record_received_income" or name in crew_actions.WRITE_TOOLS:
                         args = dict(args)
-                        if name == "set_commitment":
+                        if name in {"set_commitment", "plan_day"}:
                             args["crew_member_id"] = model_member.id
+                        if name == "plan_day":
+                            args["created_by"] = model_member.name
                         if name == "add_opportunity":
                             args["recommended_by"] = model_member.name
                         result = _queue_proposal(session, name, args, speaker=model_member.name,

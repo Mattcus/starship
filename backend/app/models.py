@@ -369,6 +369,14 @@ class Nudge(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc, index=True)
 
 
+class WeeklyReview(SQLModel, table=True):
+    """The Friday reality check: goals and priorities set against the week's records."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    week_key: str = Field(unique=True, index=True)
+    content: str = "{}"
+    created_at: datetime = Field(default_factory=now_utc)
+
+
 class DailyBriefing(SQLModel, table=True):
     """Saved daily command summary, retained as a browsable archive."""
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -396,6 +404,7 @@ class NotificationSettings(SQLModel, table=True):
     max_per_day: int = 8
     team_chat_last_read_at: Optional[datetime] = None
     chat_model: str = "claude"
+    capture_token_hash: str = ""
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 

@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import proactive, opportunity_intelligence, daily_briefings
+from . import proactive, opportunity_intelligence, daily_briefings, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -241,6 +241,22 @@ async def scheduler_tick() -> None:
                     count += 1
 
         session.commit()
+        if weekly_review.is_due(local_now):
+            key = f"weekly-review-{weekly_review.week_key(local_today)}"
+            if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
+                try:
+                    review = await weekly_review.generate(session, end_day=local_today)
+                    content = json.loads(review.content)
+                    nudge = Nudge(title="Your week, honestly", message=f"{content['note']}\n\n{content['decision']}", kind="weekly_review",
+                                  crew_member_id=content.get("author_id"), source_key=key)
+                    session.add(nudge)
+                    session.flush()
+                    if nudge.id is not None:
+                        new_nudge_ids.append(nudge.id)
+                except Exception:
+                    session.rollback()
+                    log.exception("Weekly review generation failed")
+                session.commit()
         due = list(session.exec(select(Meeting).where(Meeting.status == "scheduled")).all())
         due = [meeting for meeting in due if _as_utc(meeting.scheduled_at) <= now]
         for meeting in due:

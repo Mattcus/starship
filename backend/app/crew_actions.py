@@ -61,6 +61,24 @@ TOOLS = [
         }, "required": ["title"], "additionalProperties": False},
     }},
     {"type": "function", "function": {
+        "name": "plan_day",
+        "description": ("Use when Marcus lays out what he's doing today or on a named day, usually several things across projects and events. "
+                        "Turns it into one plan he approves at once, so don't also call other write tools. Use the project ids and calendar you were given. "
+                        "Don't add a block for anything already on his calendar. Only add a block when he gave a time or there's an obvious free slot; otherwise make it a commitment."),
+        "parameters": {"type": "object", "properties": {
+            "reply": {"type": "string", "description": "One to three sentences to Marcus in your own voice: react to the day and flag anything tight, such as little time before leaving for a booked event."},
+            "date": {"type": "string", "description": "The day being planned, YYYY-MM-DD"},
+            "commitments": {"type": "array", "items": {"type": "object", "properties": {
+                "title": {"type": "string"}, "project_id": {"type": ["integer", "null"]}}, "required": ["title"], "additionalProperties": False}},
+            "blocks": {"type": "array", "items": {"type": "object", "properties": {
+                "title": {"type": "string"}, "start_at": {"type": "string", "description": "ISO 8601 with UTC offset"}, "end_at": {"type": "string"},
+                "project_id": {"type": ["integer", "null"]}, "reason": {"type": "string"}}, "required": ["title", "start_at", "end_at"], "additionalProperties": False}},
+            "project_notes": {"type": "array", "description": "News worth keeping on a project record, such as a change of direction.", "items": {"type": "object", "properties": {
+                "project_id": {"type": "integer"}, "note": {"type": "string"}}, "required": ["project_id", "note"], "additionalProperties": False}},
+            "warnings": {"type": "array", "items": {"type": "string"}, "description": "Anything that won't fit or needs a decision."},
+        }, "required": ["reply", "date"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
         "name": "record_invoice",
         "description": "Propose tracking money Marcus has invoiced or is owed (not yet received) for a project.",
         "parameters": {"type": "object", "properties": {
@@ -251,6 +269,11 @@ def _apply_add_opportunity(session: Session, args: dict) -> None:
     tools.create_opportunity(session, Opportunity(**data))
 
 
+def _build_plan_day(session: Session, args: dict) -> dict:
+    from . import day_plan
+    return day_plan.build(session, args)
+
+
 def _build_bring_in_crew(session: Session, args: dict) -> dict:
     names = [str(name).strip() for name in args.get("member_names") or [] if str(name).strip()]
     crew = list(session.exec(select(CrewMember).where(CrewMember.active.is_(True))).all())
@@ -278,3 +301,5 @@ def register(builders: dict, appliers: dict) -> None:
     for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]
+    # Plans write to iCloud, so day_plan.resolve applies them rather than an applier here.
+    builders["plan_day"] = _build_plan_day

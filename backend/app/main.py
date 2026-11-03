@@ -17,7 +17,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .db import engine, init_db
 from . import calendar_service, opportunity_intelligence, runtime, scheduler, tools
-from .api import auth, calendar, chat, crew, execution, inbox, opportunities, progress, projects, today
+from .api import auth, calendar, chat, crew, execution, inbox, opportunities, progress, projects, today, rhythm
 # Re-exported for callers and tests that use these helpers through app.main.
 from .api.common import _reply_text_after_user, _resolve_chat_calendar_action  # noqa: F401
 
@@ -63,7 +63,7 @@ def _session_secret() -> str:
 
 
 app.add_middleware(SessionMiddleware, secret_key=_session_secret(), https_only=os.getenv("COOKIE_HTTPS_ONLY", "false").lower() == "true", same_site="lax")
-for module in (auth, projects, execution, opportunities, calendar, crew, chat, inbox, progress, today):
+for module in (auth, projects, execution, opportunities, calendar, crew, chat, inbox, progress, today, rhythm):
     app.include_router(module.router)
 _login_failures = auth._login_failures
 

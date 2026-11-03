@@ -249,6 +249,7 @@ def create_project_task(session: Session, project_id: int, task: ProjectTask, *,
     _recalculate_progress(session, project)
     _sync_project_memory(session, project)
     session.commit()
+    session.refresh(task)
     return task
 
 

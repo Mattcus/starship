@@ -76,6 +76,7 @@ class ProposedBlockRequest(BaseModel):
 
 class ApprovalRequest(BaseModel):
     approved: bool
+    selected: list[str] | None = None
 
 
 class MeetingCreateRequest(BaseModel):
@@ -206,12 +207,15 @@ def _ensure_block_available(session: Session, start_at: datetime, end_at: dateti
         raise HTTPException(409, f"That time overlaps with the work block '{block.title}'.")
 
 
-async def _resolve_chat_calendar_action(session: Session, message, approved: bool):
+async def _resolve_chat_calendar_action(session: Session, message, approved: bool, selected: list[str] | None = None):
     """Resolve an approval card created by a team or private crew chat."""
     try:
         action = json.loads(message.approval_action or "{}")
     except json.JSONDecodeError:
         return None
+    if action.get("tool") == "plan_day":
+        from .. import day_plan
+        return await day_plan.resolve(session, message, approved, selected)
     if action.get("tool") != "approve_calendar_block":
         return None
     if message.approval_status != "pending":

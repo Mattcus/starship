@@ -183,7 +183,7 @@ def _send_one(subscription: PushSubscription, payload: dict, private_key: str) -
 
 _SECTION_BY_KIND = {
     "opportunity": "Opportunities", "opportunity_urgent": "Opportunities",
-    "calendar_event": "Calendar", "daily_briefing": "Briefings",
+    "calendar_event": "Calendar", "daily_briefing": "Briefings", "weekly_review": "Week",
 }
 # Reminders that are no longer useful once this old are never pushed late.
 _PUSH_MAX_AGE = {"calendar_event": timedelta(hours=2)}
@@ -282,7 +282,13 @@ async def deliver_nudge_report(nudge_id: int, *, force: bool = False) -> dict:
                 return {"delivered": 0, "devices": 0, "error": "The daily push notification limit has been reached."}
         subscriptions = list(session.exec(select(PushSubscription)).all())
         private_key = settings.vapid_private_key
-        payload = {"title": nudge.title, "body": nudge.message, "url": nudge_url(nudge), "nudgeId": nudge.id}
+        from . import quick_actions
+        url = nudge_url(nudge)
+        # Tapping opens the one-tap screen when there's something to answer; iPhones have no notification buttons.
+        if quick_actions.has_specific_response(session, nudge):
+            url += f"{'&' if '?' in url else '?'}quick={nudge.id}"
+        payload = {"title": nudge.title, "body": nudge.message, "url": url, "nudgeId": nudge.id,
+                   "actions": quick_actions.push_buttons(session, nudge)}
     if not private_key or not subscriptions:
         return {"delivered": 0, "devices": len(subscriptions), "error": "No push subscription or VAPID key is configured. Reconnect this device."}
     outcomes = await asyncio.gather(*[

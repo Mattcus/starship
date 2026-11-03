@@ -165,7 +165,7 @@ async def approve_chat_action(message_id: int, body: ApprovalRequest, background
     if not message.approval_action:
         raise HTTPException(400, "This message has no proposed action")
     try:
-        calendar_result = await _resolve_chat_calendar_action(session, message, body.approved)
+        calendar_result = await _resolve_chat_calendar_action(session, message, body.approved, body.selected)
         if calendar_result is not None:
             return calendar_result
         resolved = crew_chat.resolve_approval(session, message, body.approved)
@@ -226,7 +226,7 @@ async def approve_team_chat_action(message_id: int, body: ApprovalRequest, sessi
     if message is None or not message.approval_action:
         raise HTTPException(404, "Proposal not found")
     try:
-        calendar_result = await _resolve_chat_calendar_action(session, message, body.approved)
+        calendar_result = await _resolve_chat_calendar_action(session, message, body.approved, body.selected)
         if calendar_result is not None:
             return calendar_result
         return team_chat.resolve_approval(session, message, body.approved)

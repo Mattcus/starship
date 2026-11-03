@@ -152,6 +152,9 @@ PRIVATE_TOOLS = TOOLS + [HANDOFF_TOOL]
 
 def requested_action_tool(content: str, *, project_names: list[str] | None = None, task_names: list[str] | None = None) -> str | None:
     """Narrowly identify explicit write requests so smaller local models call the right tool."""
+    from .day_plan import looks_like_day_plan
+    if looks_like_day_plan(content):
+        return "plan_day"
     text = content.casefold()
     if re.search(r"\b(received|got paid|payment came|money came|royalt(?:y|ies)|product sales|sales payout)\b", text) and re.search(r"\$\s?\d|\b\d+(?:\.\d{1,2})?\s?(?:aud|dollars?)\b", text):
         return "record_received_income"

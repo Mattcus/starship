@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, deep_reasoning, tools, team_chat
+from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, day_plan, deep_reasoning, tools, team_chat
 from .models import ChatMessage, ChatThread, CrewMember, Memory, Project
 
 log = logging.getLogger(__name__)
@@ -120,7 +120,10 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
             ChatMessage.approval_action != "",
         ).order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())).all())
         if len(pending) == 1:
-            resolve_approval(session, pending[0], approval)
+            problem = await day_plan.resolve_typed_reply(session, pending[0], approval, resolve_approval)
+            if problem:
+                session.add(ChatMessage(thread_id=thread.id or 0, role="assistant", content=f"That didn't go through, so nothing has changed: {problem}"))
+                session.commit()
             return get_messages(session, thread.id or 0)
         if len(pending) > 1:
             session.add(ChatMessage(thread_id=thread.id or 0, role="assistant", content="There are multiple pending changes. Please approve or dismiss the specific proposal card so I apply the right one."))
@@ -270,8 +273,10 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     result = json.loads(result_text)
                 elif name in crew_actions.WRITE_TOOLS:
                     args = dict(args)
-                    if name == "set_commitment":
+                    if name in {"set_commitment", "plan_day"}:
                         args["crew_member_id"] = member.id
+                    if name == "plan_day":
+                        args["created_by"] = member.name
                     if name == "add_opportunity":
                         args["recommended_by"] = member.name
                     if name == "bring_in_crew":
@@ -279,6 +284,9 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     result_text, _ = _proposal(session, thread.id or 0, member, name, args,
                                                provider=used_provider, model=used_model)
                     result = json.loads(result_text)
+                    if name == "plan_day" and result.get("approval_required"):
+                        # The plan card already carries the reply, so another model turn would only repeat it.
+                        return get_messages(session, thread.id or 0)
                 else:
                     result = {"error": "Unknown tool."}
                 conversation.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": json.dumps(result, ensure_ascii=False)})

@@ -103,11 +103,11 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
     finally { setSending(false); }
   }
 
-  async function resolve(message: ChatMessage, approved: boolean) {
+  async function resolve(message: ChatMessage, approved: boolean, selected?: string[]) {
     setBusy(true); setError('');
     try {
       const url = active === 'main' ? `/team-chat/approvals/${message.id}` : `/chat/approvals/${message.id}`;
-      await post(url, { approved });
+      await post(url, { approved, selected });
       let action: { tool?: string } = {};
       try { action = JSON.parse(message.approval_action || '{}'); } catch { /* not JSON */ }
       onChanged();
@@ -175,7 +175,7 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
             <div className="bubble">
               <ChatContent text={message.content} projects={projects} tasks={tasks} onOpenProject={onOpenProject} />
               {action ? <ApprovalCard action={action} status={message.approval_status} busy={busy} projects={projects} tasks={tasks}
-                onResolve={approved => void resolve(message, approved)} onOpenProject={onOpenProject} /> : null}
+                onResolve={(approved, selected) => void resolve(message, approved, selected)} onOpenProject={onOpenProject} /> : null}
             </div>
           </div>;
         })}

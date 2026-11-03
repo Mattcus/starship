@@ -22,6 +22,8 @@ function greeting(date = new Date()) {
 export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav; onChanged: () => void }) {
   const { data, error, loading, reload, setData } = useLoad(() => api<TodayData>('/today'));
   const [draft, setDraft] = useState('');
+  const [plan, setPlan] = useState('');
+  const [planning, setPlanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -37,6 +39,13 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
     setBusy(true); setActionError('');
     try { await post<Commitment>('/commitments', { title: title.trim(), project_id: projectId ?? null }); setDraft(''); await reload(); onChanged(); }
     catch (e) { setActionError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function sharePlan(event: React.FormEvent) {
+    event.preventDefault();
+    if (!plan.trim()) return;
+    setPlanning(true); setActionError('');
+    try { await post('/team-chat', { content: plan.trim(), mode: 'crew' }); setPlan(''); onChanged(); nav.openChat(null); }
+    catch (e) { setActionError((e as Error).message); } finally { setPlanning(false); }
   }
   async function setStatus(item: Commitment, status: string) {
     if (!data) return;
@@ -128,6 +137,10 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
               {item.status === 'missed' && <span className="chip ember">missed</span>}
             </div>)}
           </div> : <Empty title="No commitments yet">Choose one or two things you'll finish today. Your crew will check in on them tonight.</Empty>}
+          {!todays.length && <form className="plan-compose" onSubmit={sharePlan}>
+            <textarea rows={3} value={plan} onChange={event => setPlan(event.target.value)} placeholder="Tell the crew your day: what you're working on, what's booked, what's on your mind." aria-label="Tell the crew your day" />
+            <button className="btn btn-primary btn-sm" disabled={planning || !plan.trim()}>{planning ? 'The crew is reading…' : 'Turn this into a plan'}</button>
+          </form>}
           <form className="commit-add" onSubmit={event => { event.preventDefault(); void commit(draft); }}>
             <input value={draft} onChange={event => setDraft(event.target.value)} placeholder="I will…" aria-label="New commitment" />
             <button className="btn" disabled={busy || !draft.trim()} aria-label="Add commitment"><Plus size={16} /></button>
