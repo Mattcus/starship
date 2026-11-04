@@ -7,34 +7,18 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, select
 
-from . import chat_model, crew_life
+from . import chat_model, crew_life, schedule
 from .models import (CalendarEvent, Commitment, CrewMember, FinancialProfile, Goal, Invoice, Opportunity, Project, ProjectTask,
-                     ProposedBlock, ReceivedIncome, WeeklyReview)
+                     ReceivedIncome, WeeklyReview)
 from .opportunity_service import _json_object
 
 log = logging.getLogger(__name__)
 
-# Words that describe the medium rather than name the project, so "Bravado rehearsal" still counts towards "Bravado Score".
-GENERIC_WORDS = {"score", "project", "film", "game", "album", "musical", "show", "the", "a", "an", "short", "feature"}
 LONGEST_EVENT_HOURS = 16
 
 
 def _aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-
-
-def _title_keys(title: str) -> list[str]:
-    title = title.casefold().strip()
-    keys = {title, title.split(":")[0].strip()}
-    words = [word for word in re.findall(r"[\w'’-]+", title.split(":")[0]) if word not in GENERIC_WORDS]
-    if words:
-        keys.add(" ".join(words))
-    return sorted((key for key in keys if len(key) >= 4), key=len, reverse=True)
-
-
-def _match_project(title: str, keys: list[tuple[str, int]]) -> int | None:
-    text = title.casefold()
-    return next((project_id for key, project_id in keys if re.search(rf"(?<!\w){re.escape(key)}(?!\w)", text)), None)
 
 
 def _normal(title: str) -> str:
@@ -56,9 +40,7 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
     end = min(now, datetime.combine(end_day + timedelta(days=1), time.min, zone).astimezone(timezone.utc))
 
     projects = list(session.exec(select(Project)).all())
-    keys = sorted(((key, project.id) for project in projects for key in _title_keys(project.title)), key=lambda pair: len(pair[0]), reverse=True)
-    block_projects = {block.external_uid: block.project_id for block in session.exec(select(ProposedBlock).where(
-        ProposedBlock.status == "approved", ProposedBlock.external_uid != "")).all() if block.project_id}
+    classifier = schedule.Classifier(session)
 
     hours: dict[int, float] = {}
     other_hours = 0.0
@@ -68,7 +50,9 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
         length = (min(_aware(event.end_at), end) - max(_aware(event.start_at), start)).total_seconds() / 3600
         if length <= 0 or length > LONGEST_EVENT_HOURS:
             continue
-        project_id = block_projects.get(event.uid) or _match_project(event.title, keys)
+        if classifier.role(event) in {"day_job", "reminder"}:
+            continue
+        project_id = classifier.project_id(event)
         if project_id:
             hours[project_id] = hours.get(project_id, 0) + length
         else:
@@ -116,7 +100,7 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
                                                          CalendarEvent.all_day.is_(False)).order_by(CalendarEvent.start_at)).all()
     booked: dict[str, int] = {}
     for event in next_week:
-        project_id = block_projects.get(event.uid) or _match_project(event.title, keys)
+        project_id = classifier.project_id(event)
         title = next((project.title for project in projects if project.id == project_id), None)
         if title:
             booked[title] = booked.get(title, 0) + 1

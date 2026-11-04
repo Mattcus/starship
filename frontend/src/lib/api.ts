@@ -28,6 +28,7 @@ export type Project = {
   id: number; title: string; description: string; type: string; work_type: string; category: string; status: string;
   progress: number; deadline: string | null; deadline_status: string; scope_status: string; cadence: string;
   priority: string; tags: string; notes: string; goal_id: number | null; updated_at?: string;
+  focus_from?: string | null; focus_until?: string | null; focus_all_in?: boolean; expected_income_cents?: number | null; expected_income_on?: string | null; income_repeats_monthly?: boolean;
 };
 export type Task = { id: number; project_id: number; title: string; section: string; description: string; status: string; estimate_minutes: number | null; due_date: string | null };
 export type Crew = {
@@ -98,6 +99,7 @@ export const timeAgo = (value: string) => {
   return asDate(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 export const clockTime = (value: string) => asDate(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+export const priorityLabel = (priority: string) => priority === 'main' ? 'main focus' : priority;
 export const pretty = (value: string) => value.replaceAll('_', ' ');
 
 // Crew members get a stable identity colour; members can override it in Settings.

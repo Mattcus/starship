@@ -111,6 +111,12 @@ def member_recent_work(session: Session, member: CrewMember) -> str:
     return "\n".join(lines) or "- Nothing logged in the last two weeks."
 
 
+def _path_line(session: Session) -> str:
+    from . import path
+    line = path.brief(session)
+    return f"\n{line}" if line else ""
+
+
 def goals_context(session: Session) -> str:
     """Goals, today's commitments and money position: why the work matters."""
     today = local_today(session)
@@ -136,7 +142,7 @@ def goals_context(session: Session) -> str:
              f"(${sum(inv.amount_cents for inv in outstanding) / 100:,.2f}), overdue {len(overdue)}.")
     return ("GOALS (what the work is for):\n" + ("\n".join(goal_lines) or "- No goals recorded yet. If it fits the conversation, help Marcus name one.")
             + "\nRECENT COMMITMENTS:\n" + ("\n".join(commitment_lines) or "- None recorded.")
-            + "\nMONEY: " + money)
+            + "\nMONEY: " + money + _path_line(session))
 
 
 GROUND_RULES = (

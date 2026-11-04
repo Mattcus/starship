@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from sqlmodel import SQLModel, Session, create_engine
 
 from app.execution import finish_line, next_steps
-from app.models import CalendarEvent, CrewMember, Opportunity, OpportunitySource, Project, ProjectTask
+from app.models import CalendarEvent, EventRule, CrewMember, Opportunity, OpportunitySource, Project, ProjectTask
 from app.opportunity_intelligence import _opportunity_analyst
 from app import notifications
 from zoneinfo import ZoneInfo
@@ -53,6 +53,7 @@ def test_next_steps_prioritize_urgent_calendar_and_task_records():
         db.add(CalendarEvent(external_key="event-1", uid="event-1", title="Commission review",
                              start_at=now + timedelta(hours=2), end_at=now + timedelta(hours=3),
                              synced_at=now))
+        db.add(EventRule(title_key="commission review", title="Commission review", important=True))
         db.add(Opportunity(title="Grant close", deadline=(now + timedelta(days=2)).date(),
                            recommended_next_action="Finish the grant application"))
         db.commit()

@@ -41,7 +41,7 @@ def _specific(session: Session, nudge: Nudge) -> list[dict]:
         invoice = session.get(Invoice, invoice_id)
         return [{"id": "invoice_paid", "label": "It's been paid"}] if invoice and invoice.status == "sent" else []
     if _source_id(nudge, r"^follow-up-opportunity-(\d+)-"):
-        return [{"id": "opportunity_close", "label": "Close it off"}]
+        return [{"id": "outcome_won", "label": "We got it"}, {"id": "outcome_rejected", "label": "Not successful"}, {"id": "outcome_no_reply", "label": "No reply"}]
     if _source_id(nudge, r"^follow-up-contact-(\d+)-"):
         return [{"id": "contact_reached", "label": "Just reached out"}]
     if nudge.kind == "crew_review":
@@ -137,6 +137,15 @@ def _record_response(session: Session, nudge: Nudge, action: str) -> str:
         stage = {"opportunity_interested": "interested", "opportunity_decline": "declined", "opportunity_close": "closed"}[action]
         tools.update_opportunity(session, opportunity.id, {"pipeline_stage": stage})
         return {"interested": f"Moved to Interested: {opportunity.title}", "declined": f"Declined: {opportunity.title}", "closed": f"Closed: {opportunity.title}"}[stage]
+    if action in {"outcome_won", "outcome_rejected", "outcome_no_reply"}:
+        from . import applications
+        opportunity_id = _source_id(nudge, r"^follow-up-opportunity-(\d+)")
+        opportunity = session.get(Opportunity, opportunity_id) if opportunity_id else None
+        if opportunity is None:
+            raise ValueError("That opportunity no longer exists.")
+        outcome = action.removeprefix("outcome_")
+        applications.record_outcome(session, opportunity, outcome, crew_life.local_today(session))
+        return f"Saved: {applications.OUTCOMES[outcome]} for {opportunity.title}" + (". Add what it's worth on the opportunity." if outcome == "won" else "")
     if action == "invoice_paid":
         from .api.progress import InvoicePaidRequest, mark_invoice_paid
         invoice_id = _source_id(nudge, r"^follow-up-invoice-(\d+)-")

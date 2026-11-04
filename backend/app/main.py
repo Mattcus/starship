@@ -15,9 +15,12 @@ from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
+from sqlmodel import Session
+
+from . import schedule
 from .db import engine, init_db
 from . import calendar_service, opportunity_intelligence, runtime, scheduler, tools
-from .api import auth, calendar, chat, crew, execution, inbox, opportunities, progress, projects, today, rhythm
+from .api import auth, calendar, career, chat, crew, execution, inbox, opportunities, progress, projects, today, rhythm
 # Re-exported for callers and tests that use these helpers through app.main.
 from .api.common import _reply_text_after_user, _resolve_chat_calendar_action  # noqa: F401
 
@@ -27,6 +30,8 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    with Session(engine) as session:
+        schedule.adopt_written_dates(session)
     with Session(engine) as session:
         tools.sync_all_project_memories(session)
         tools.ensure_crew_colors(session)
@@ -63,7 +68,7 @@ def _session_secret() -> str:
 
 
 app.add_middleware(SessionMiddleware, secret_key=_session_secret(), https_only=os.getenv("COOKIE_HTTPS_ONLY", "false").lower() == "true", same_site="lax")
-for module in (auth, projects, execution, opportunities, calendar, crew, chat, inbox, progress, today, rhythm):
+for module in (auth, projects, execution, career, opportunities, calendar, crew, chat, inbox, progress, today, rhythm):
     app.include_router(module.router)
 _login_failures = auth._login_failures
 

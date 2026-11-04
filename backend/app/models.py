@@ -26,6 +26,13 @@ class Project(SQLModel, table=True):
     deadline_status: str = "unknown"
     scope_status: str = "unknown"
     goal_id: Optional[int] = Field(default=None, foreign_key="goal.id", index=True)
+    # priority "main" means this project takes most of Marcus's time between these dates.
+    focus_from: Optional[date] = None
+    focus_until: Optional[date] = None
+    focus_all_in: bool = False  # True for a holiday or shoot: nothing else gets suggested during it.
+    expected_income_cents: Optional[int] = None
+    expected_income_on: Optional[date] = None
+    income_repeats_monthly: bool = False
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
@@ -86,6 +93,10 @@ class ProjectTask(SQLModel, table=True):
     status: str = Field(default="todo", index=True)
     estimate_minutes: Optional[int] = None
     due_date: Optional[date] = None
+    # "fixed" is a show, shoot or other booked date: it happens at a time and is never planned as work.
+    # Left empty, schedule.is_fixed infers it from the title.
+    kind: str = ""
+    start_time: str = ""
     source: str = "user"
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
@@ -147,8 +158,42 @@ class Opportunity(SQLModel, table=True):
     matched_projects: str = "[]"
     recommendation_feedback: str = ""
     recommended_by: str = ""
+    # Why it was closed: deadline_passed, not_available, won, rejected, no_reply, withdrawn.
+    closed_reason: str = ""
+    stage_before_close: str = ""
+    auto_close_off: bool = False
+    revisit_on: Optional[date] = None
+    outcome_on: Optional[date] = None
+    outcome_note: str = ""
+    outcome_value_cents: Optional[int] = None
+    expected_value_cents: Optional[int] = None
+    application_pack: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Credit(SQLModel, table=True):
+    """A past job or credit, whether or not it was ever a Starship project."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=240)
+    role: str = ""
+    kind: str = "other"
+    organisation: str = ""
+    year: Optional[int] = Field(default=None, index=True)
+    link: str = ""
+    notes: str = ""
+    paid_cents: Optional[int] = None
+    use_in_pitches: bool = True
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class PastIncome(SQLModel, table=True):
+    """Creative income from before Starship tracked it, entered as a monthly total."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    month: str = Field(unique=True, index=True)  # YYYY-MM
+    amount_cents: int = 0
 
 
 class UserProfile(SQLModel, table=True):
@@ -331,6 +376,34 @@ class CalendarEvent(SQLModel, table=True):
     synced_at: datetime = Field(default_factory=now_utc)
 
 
+class CalendarRole(SQLModel, table=True):
+    """What a calendar is for. Missing rows are guessed by schedule.guess_role."""
+    calendar_name: str = Field(primary_key=True)
+    role: str = "personal"  # project, day_job, personal or reminder
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+
+
+class EventRule(SQLModel, table=True):
+    """Marcus's choice for every event with this title: worth preparing for, and which project it serves."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title_key: str = Field(unique=True, index=True)
+    title: str = ""
+    important: bool = False
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+
+
+class ScheduleSettings(SQLModel, table=True):
+    """When Marcus is willing to do creative work. The calendar decides what's actually free inside these hours."""
+    id: Optional[int] = Field(default=1, primary_key=True)
+    weekday_start: str = "09:00"
+    weekday_end: str = "21:00"
+    weekends: bool = True
+    weekend_start: str = "09:00"
+    weekend_end: str = "18:00"
+    daily_focus_minutes: int = 240
+    focus_period_minutes: int = 120  # The daily limit on other work while a project is the main focus.
+
+
 class CalendarSyncStatus(SQLModel, table=True):
     """Last successful sync, including the important empty-calendar case."""
     id: Optional[int] = Field(default=1, primary_key=True)
@@ -417,6 +490,9 @@ class FinancialProfile(SQLModel, table=True):
     monthly_expenses: Optional[float] = None
     replacement_income_target: Optional[float] = None
     desired_employment_fraction: Optional[float] = None
+    leave_by: Optional[date] = None
+    pace_start_cents: Optional[int] = None
+    pace_start_on: Optional[date] = None
     updated_at: datetime = Field(default_factory=now_utc)
 
 

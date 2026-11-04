@@ -275,7 +275,7 @@ export default function App() {
       <main className="page" key={`${route.section}`}><Suspense fallback={<div className="card"><Skeleton lines={4} /></div>}>
         {route.section === 'Today' && <Today key={refreshKey} crew={crew} nav={nav} onChanged={refreshCounts} />}
         {route.section === 'Chat' && <Chat crew={crew} projects={projects} initialKey={route.chatKey} onSelect={selectChat} onOpenProject={openProject} onChanged={onChanged} />}
-        {route.section === 'Work' && <Work tab={route.workTab} setTab={tab => setRoute(current => ({ ...current, workTab: tab, projectId: null }))}
+        {route.section === 'Work' && <Work onOpenOpportunities={() => setRoute(current => ({ ...current, section: 'Opportunities', projectId: null }))} tab={route.workTab} setTab={tab => setRoute(current => ({ ...current, workTab: tab, projectId: null }))}
           projects={projects} projectId={route.projectId} setProjectId={id => setRoute(current => ({ ...current, projectId: id }))} onChanged={onChanged} />}
         {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} shared={shared} />}
         {route.section === 'Inbox' && <Inbox tab={route.inboxTab} setTab={tab => setRoute(current => ({ ...current, inboxTab: tab }))} crew={crew} projects={projects} nav={nav} onChanged={refreshCounts} />}

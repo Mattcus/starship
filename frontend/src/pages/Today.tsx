@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, CalendarDays, Check, CircleAlert, ListChecks, MessagesSquare, Plus, Sparkles, Target, Wand2 } from 'lucide-react';
-import { api, Commitment, Crew, dayLabel, money, post, patch, shortDate, StepItem, TodayData, timeAgo } from '../lib/api';
+import { api, Commitment, Crew, dayLabel, money, post, patch, priorityLabel, shortDate, StepItem, TodayData, timeAgo } from '../lib/api';
 import { Avatar, Card, Empty, Notice, PageHead, Progress, Skeleton, useLoad } from '../components/ui';
+import { PathLine } from '../PathPage';
 
 type Nav = {
   openProject: (id: number) => void;
@@ -10,7 +11,7 @@ type Nav = {
 };
 
 const KIND_ICON: Record<string, React.ReactNode> = {
-  task: <ListChecks size={15} />, calendar: <CalendarDays size={15} />, opportunity: <Sparkles size={15} />,
+  task: <ListChecks size={15} />, calendar: <CalendarDays size={15} />, booked: <CalendarDays size={15} />, opportunity: <Sparkles size={15} />,
   deadline: <CircleAlert size={15} />, opportunity_deadline: <Sparkles size={15} />,
 };
 
@@ -102,7 +103,7 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
               <span className="grow"><b>{item.title}</b><span className="sub">{item.detail}</span></span>
               {item.date && <span className="meta">{dayLabel(item.date)}</span>}
             </button>)}</div>
-            : <Empty title="No urgent priorities">Add tasks with due dates to your active projects and they'll be ranked here.</Empty>}
+            : <Empty title="Nothing urgent">Closing dates, project tasks and events you've marked important appear here.</Empty>}
         </Card>
 
         <Card kicker="In motion" title="Active projects" action={<button className="btn btn-quiet btn-sm" onClick={() => nav.go('Work', 'projects')}>All projects</button>}>
@@ -112,7 +113,7 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
                 <span className="sub">{project.next_task ? `Next: ${project.next_task.title}` : 'No open tasks — decide the next step'}{project.goal ? ` · ${project.goal}` : ''}</span>
                 <span style={{ display: 'block', marginTop: 8 }}><Progress value={project.progress} /></span></span>
               <span className="stack" style={{ gap: 4, justifyItems: 'end' }}>
-                {project.status === 'blocked' ? <span className="chip ember">Blocked</span> : <span className={'chip' + (project.priority === 'high' ? ' flame' : '')}>{project.priority}</span>}
+                {project.status === 'blocked' ? <span className="chip ember">Blocked</span> : <span className={'chip' + (['high', 'main'].includes(project.priority) ? ' flame' : '')}>{priorityLabel(project.priority)}</span>}
                 {project.deadline && <span className="meta">due {shortDate(project.deadline)}</span>}
               </span>
             </button>)}</div>
@@ -184,6 +185,7 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
           {data.money.outstanding_count > 0 && <p className="meta" style={{ marginTop: 10 }}>
             {money(data.money.outstanding_cents)} owed across {data.money.outstanding_count} invoice{data.money.outstanding_count === 1 ? '' : 's'}
             {data.money.overdue_cents > 0 && <span style={{ color: 'var(--ember-text)' }}> · {money(data.money.overdue_cents)} overdue</span>}</p>}
+          <div className="list" style={{ marginTop: 10 }}><PathLine onOpen={() => nav.go('Work', 'path')} /></div>
         </Card>
       </div>
     </div>

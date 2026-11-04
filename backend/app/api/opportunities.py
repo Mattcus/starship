@@ -29,6 +29,7 @@ from .. import calendar_service, deep_reasoning, meetings, notifications, opport
 from fastapi import APIRouter
 
 from .common import *  # noqa: F401,F403
+from .. import applications, crew_life
 
 router = APIRouter()
 
@@ -67,6 +68,7 @@ def remove_contact(contact_id: int, session: Session = Depends(session_dep)):
 
 @router.get("/api/opportunities", response_model=list[Opportunity], dependencies=[Depends(require_auth)])
 def opportunities(q: str = "", session: Session = Depends(session_dep)):
+    applications.close_expired(session, crew_life.local_today(session))
     return tools.list_opportunities(session, q)
 
 
@@ -188,6 +190,11 @@ def edit_opportunity(opportunity_id: int, changes: dict, session: Session = Depe
         raise HTTPException(422, "Linked contact was not found")
     if changes.get("project_id") and not session.get(Project, changes["project_id"]):
         raise HTTPException(422, "Linked project was not found")
+    # Moving a closed record back into the pipeline by hand clears why it closed, and keeps it open.
+    if changes.get("pipeline_stage") and changes["pipeline_stage"] not in {"closed", "declined", "archived"}:
+        current = session.get(Opportunity, opportunity_id)
+        if current and current.pipeline_stage in {"closed", "declined", "archived"}:
+            changes = {**changes, "closed_reason": "", "revisit_on": None, "auto_close_off": True}
     try:
         opportunity = tools.update_opportunity(session, opportunity_id, changes)
     except ValueError as exc:

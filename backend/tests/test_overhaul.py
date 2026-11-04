@@ -32,7 +32,7 @@ def test_week_plan_fits_tasks_into_free_working_time(monkeypatch):
     session.add(project)
     session.commit()
     for title in ("Mix track 1", "Mix track 2", "Master"):
-        session.add(ProjectTask(project_id=project.id, title=title, estimate_minutes=60))
+        session.add(ProjectTask(project_id=project.id, title=title, estimate_minutes=60, due_date=date(2026, 11, 6)))
     monday = datetime(2026, 11, 2, 8, 0, tzinfo=ZONE)
     session.add(CalendarEvent(external_key="busy", uid="b", title="Client call",
                               start_at=datetime(2026, 11, 2, 9, 0, tzinfo=ZONE).astimezone(timezone.utc),

@@ -2,15 +2,13 @@
 import logging
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, select
 
-from . import calendar_service, chat_model, crew_life
+from . import chat_model, crew_life, schedule
 from .db import engine
-from .models import CalendarEvent, CrewMember, Opportunity, ProposedBlock
+from .models import CrewMember, Opportunity, ProposedBlock
 from .opportunity_service import _json_object, generate_draft
-from .planning import _aware, _free_windows
 
 log = logging.getLogger(__name__)
 
@@ -59,19 +57,11 @@ async def plan(session: Session, opportunity: Opportunity, now: datetime | None 
         session.add(old)
     session.flush()
 
-    hours = calendar_service.working_hours()
-    zone = ZoneInfo(hours["timezone"])
     # Aim to finish the day before closing, unless that's already gone.
     last_day = max(today, opportunity.deadline - timedelta(days=1))
-    end_of_range = datetime.combine(last_day + timedelta(days=1), datetime.min.time(), zone)
-    events = session.exec(select(CalendarEvent).where(CalendarEvent.end_at >= now, CalendarEvent.start_at < end_of_range,
-                                                      calendar_service.busy_event_clause())).all()
-    existing = session.exec(select(ProposedBlock).where(ProposedBlock.status.in_(["proposed", "approved"]),
-                                                        ProposedBlock.end_at >= now, ProposedBlock.start_at < end_of_range)).all()
-    busy = [(_aware(row.start_at), _aware(row.end_at)) for row in [*events, *existing]]
-
+    available = schedule.Availability(session, now, last_day)
     span = (last_day - today).days
-    days = [today + timedelta(days=offset) for offset in range(span + 1) if (today + timedelta(days=offset)).isoweekday() in hours["days"]] or [last_day]
+    days = [today + timedelta(days=offset) for offset in range(span + 1) if available.hours_on(today + timedelta(days=offset))] or [last_day]
     batch = f"{prefix}{uuid4().hex[:8]}"
     created: list[ProposedBlock] = []
     unplaced: list[str] = []
@@ -84,7 +74,7 @@ async def plan(session: Session, opportunity: Opportunity, now: datetime | None 
         placed = False
         for position in order:
             day: date = days[position]
-            window = next(((start, end) for start, end in _free_windows(day, zone, busy, now) if end - start >= duration), None)
+            window = next(((start, end) for start, end in available.free_windows(day) if end - start >= duration), None)
             if window is None:
                 continue
             start = window[0].astimezone(timezone.utc)
@@ -94,7 +84,7 @@ async def plan(session: Session, opportunity: Opportunity, now: datetime | None 
                                   reason=f"Closes {opportunity.deadline:%a %d %b}. Step {index + 1} of {len(steps)}.")
             session.add(block)
             created.append(block)
-            busy.append((start, end))
+            available.busy.append((start, end))
             earliest = position
             placed = True
             break

@@ -51,7 +51,7 @@ export default function ModelUsage({ request }: { request: Request }) {
               ? `Claude isn't available (no API key, or this is a preview), so chats are answered by ${local}.`
               : `${local} answers chats for free on your PC. Complex questions may still get a short Claude review within the limits below.`}
         </p>
-        <p className="meta">Background work (check-ins, opportunity scans, briefings and meetings) runs on {local}. The weekly review and application plans use whichever model you choose here.</p>
+        <p className="meta">Background work (check-ins, opportunity scans, briefings and meetings) runs on {local}. The weekly review, application plans and applications use whichever model you choose here.</p>
       </div>
       {error && <Notice error>{error}</Notice>}
       <div className="stack" style={{ gap: 8 }}>

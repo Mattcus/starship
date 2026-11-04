@@ -33,6 +33,12 @@ from .common import *  # noqa: F401,F403
 router = APIRouter()
 
 
+def _creative_hours(session: Session) -> dict:
+    from .. import schedule
+    settings = schedule.settings_for(session)
+    return {"start": settings.weekday_start, "end": settings.weekday_end, "days": [1, 2, 3, 4, 5, 6, 7] if settings.weekends else [1, 2, 3, 4, 5]}
+
+
 @router.get("/api/calendar/status", dependencies=[Depends(require_auth)])
 def calendar_status(session: Session = Depends(session_dep)):
     last_sync = session.exec(select(CalendarEvent).order_by(CalendarEvent.synced_at.desc())).first()
@@ -40,7 +46,7 @@ def calendar_status(session: Session = Depends(session_dep)):
     return {"configured": calendar_service.configured(), "calendar_name": calendar_config["write_calendar_name"],
             "read_calendar_names": calendar_config["read_calendar_names"],
             "write_calendar_name": calendar_config["write_calendar_name"],
-            "timezone": calendar_service.working_hours()["timezone"], "working_hours": calendar_service.working_hours(),
+            "timezone": calendar_service.working_hours()["timezone"], "working_hours": _creative_hours(session),
             "last_synced_at": last_sync.synced_at if last_sync else None}
 
 

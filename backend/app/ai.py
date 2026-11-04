@@ -38,7 +38,7 @@ TOOLS = [
             "progress": {"type": "integer", "minimum": 0, "maximum": 100}, "deadline": {"type": ["string", "null"], "description": "YYYY-MM-DD or null"},
             "deadline_status": {"type": "string", "enum": ["unknown", "has_deadline", "no_deadline"], "description": "Use no_deadline only when Marcus explicitly confirms there is no deadline."},
             "scope_status": {"type": "string", "enum": ["unknown", "defined", "open_ended"], "description": "Use open_ended only when Marcus explicitly confirms the work has no finite finish line."},
-            "cadence": {"type": "string"}, "priority": {"type": "string", "enum": ["low", "medium", "high"]}, "tags": {"type": "string"}, "notes": {"type": "string"},
+            "cadence": {"type": "string"}, "priority": {"type": "string", "enum": ["low", "medium", "high", "main"]}, "tags": {"type": "string"}, "notes": {"type": "string"},
             "initial_tasks": {"type": "array", "description": "Tasks explicitly provided for this newly created project. Do not invent tasks. Preserve each source heading as section.", "items": {"type": "object", "properties": {"title": {"type": "string"}, "section": {"type": "string"}, "description": {"type": "string"}, "estimate_minutes": {"type": ["integer", "null"]}, "due_date": {"type": ["string", "null"], "description": "YYYY-MM-DD or null"}}, "required": ["title"], "additionalProperties": False}}
         }, "required": ["title"], "additionalProperties": False},
     }},
@@ -54,7 +54,7 @@ TOOLS = [
                 "deadline": {"type": ["string", "null"], "description": "YYYY-MM-DD or null"},
                 "deadline_status": {"type": "string", "enum": ["unknown", "has_deadline", "no_deadline"]},
                 "scope_status": {"type": "string", "enum": ["unknown", "defined", "open_ended"]},
-                "cadence": {"type": "string"}, "priority": {"type": "string", "enum": ["low", "medium", "high"]},
+                "cadence": {"type": "string"}, "priority": {"type": "string", "enum": ["low", "medium", "high", "main"]},
                 "tags": {"type": "string"}, "notes": {"type": "string"}
             }, "additionalProperties": False}
         }, "required": ["project_id", "changes"], "additionalProperties": False},

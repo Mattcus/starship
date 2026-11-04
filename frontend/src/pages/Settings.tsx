@@ -2,6 +2,7 @@ import ShareSetup from '../ShareSetup';
 import React, { useEffect, useState } from 'react';
 import { Bell, Check, LogOut, Moon, Plus } from 'lucide-react';
 import { api, colorFor, Crew, CREW_COLORS, del, patch, post } from '../lib/api';
+import ScheduleSettings from '../ScheduleSettings';
 import { Avatar, Card, Empty, Modal, Notice, PageHead, Tabs, useLoad } from '../components/ui';
 import ActivityStatus from '../ActivityStatus';
 import ModelUsage from '../ModelUsage';
@@ -137,6 +138,7 @@ export default function Settings({ tab, setTab, crew, onChanged, onSignOut, onOp
     {tab === 'notifications' && <Notifications />}
     {tab === 'system' && <div className="stack">
       <ActivityStatus request={api} onCalendar={goCalendar} onOpportunities={goOpportunities} onInbox={goInbox} />
+      <ScheduleSettings />
       <ModelUsage request={api} />
     </div>}
     {tab === 'memory' && <Card kicker="Background context" title="Memory archive">

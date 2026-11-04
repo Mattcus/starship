@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import proactive, opportunity_intelligence, daily_briefings, weekly_review
+from . import applications, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -62,6 +62,17 @@ async def scheduler_tick() -> None:
             local_now = now
         local_today = local_now.date()
         count = _daily_count(session, settings, now)
+        try:
+            for project in schedule.housekeeping(session, local_today):
+                key = f"focus-ended-{project.id}-{local_today.isoformat()}"
+                session.add(Nudge(title=f"Main focus finished: {project.title}", kind="reminder", source_key=key,
+                                  message="It's back to high priority, and other work gets its usual time again. Worth a look at the plan for next week."))
+            session.commit()
+            applications.close_expired(session, local_today)
+            applications.bring_back_due(session, local_today)
+        except Exception:
+            session.rollback()
+            log.exception("Daily tidying failed")
         try:
             # End the scheduler's read transaction before a source scan awaits
             # network/model work; otherwise it can prevent SQLite writers from
@@ -153,7 +164,7 @@ async def scheduler_tick() -> None:
         for task in open_tasks:
             if count >= settings.max_per_day:
                 break
-            if not task.due_date:
+            if not task.due_date or schedule.is_fixed(task):
                 continue
             days_left = (task.due_date - local_today).days
             if days_left > 2:
@@ -183,9 +194,13 @@ async def scheduler_tick() -> None:
         event_rows = list(session.exec(select(CalendarEvent).where(
             CalendarEvent.start_at >= now, CalendarEvent.start_at <= now + timedelta(hours=24)
         ).order_by(CalendarEvent.start_at)).all())
+        classifier = schedule.Classifier(session)
         for event in event_rows:
             if count >= settings.max_per_day:
                 break
+            # Only events worth preparing for earn a notification; Marcus knows when he's at his day job or at dinner.
+            if not classifier.important(event) and classifier.role(event) != "project":
+                continue
             key = f"calendar-event-{event.id}-{event.start_at.isoformat()}"
             if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is not None:
                 continue

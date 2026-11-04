@@ -22,7 +22,7 @@ Five sections, the same on desktop and phone, plus Settings:
 
 - **Today** — the one next action, today's free time, ranked priorities, your commitments for the day, notes and check-ins from the crew, goal progress and creative income. It loads in a single request and never waits on an AI model.
 - **Chat** — Main Chat for the whole crew, plus a private tab for Eleanor, Clara and Maya. Crew members message you in their own tab on their own schedule: morning and evening check-ins (built around what you committed to), and follow-ups on stalled applications, overdue invoices and contacts going cold. When a conversation needs a teammate, the crew member proposes moving it to Main Chat with a short summary; once you approve, the invited members reply there. Every message is kept: chat loads the latest page, **Load earlier messages** walks back through the full history, and the search box searches all of it.
-- **Work** — Projects, Goals, **Plan week**, Calendar and Money. Goals can track a number you update, your three-month average creative income, or linked projects shipped. Plan week fits open tasks into free working time (earliest due first, at most `PLAN_DAILY_FOCUS_MINUTES` of focus a day, default 240) and writes nothing to iCloud until you approve blocks. Money shows the 12-month trend, progress against your target, invoices you're owed (marking one paid logs the income) and the received-payment ledger.
+- **Work** — Projects, Goals, **Plan week**, Calendar, Money and **Path**, which forecasts income against the target for leaving the day job and ranks what would move it most. Goals can track a number you update, your three-month average creative income, or linked projects shipped. Plan week fits open tasks into free working time (earliest due first, at most `PLAN_DAILY_FOCUS_MINUTES` of focus a day, default 240) and writes nothing to iCloud until you approve blocks. Money shows the 12-month trend, progress against your target, invoices you're owed (marking one paid logs the income) and the received-payment ledger.
 - **Opportunities** — the pipeline, sources, contacts and pitch profile. Expired listings are skipped, links already reviewed are not re-analysed unless the page changes, and your thumbs-up/down feedback steers future scoring.
 - **Inbox** — reminders, discoveries and check-ins with filters, every proposal still awaiting approval, crew meetings (action items can become tasks) and the briefing archive.
 
@@ -142,9 +142,10 @@ CALDAV_READ_CALENDAR_NAMES=*
 # Create this calendar in iCloud first. Approved Starship blocks go only here.
 CALDAV_WRITE_CALENDAR_NAME=Flammington Starship
 APP_TIMEZONE=Australia/Melbourne
+# Starting hours for creative work, until you set them in Settings → System & AI.
 WORKDAY_START=09:00
-WORKDAY_END=17:00
-WORKDAYS=1,2,3,4,5
+WORKDAY_END=21:00
+WORKDAYS=1,2,3,4,5,6,7
 ```
 
 Create a separate calendar called `Flammington Starship` in iCloud, then set `CALDAV_WRITE_CALENDAR_NAME` to that exact name. Starship reads every calendar when `CALDAV_READ_CALENDAR_NAMES=*` (or only the comma-separated names you specify) to check availability, but writes approved work blocks only to the single write calendar. It does not edit events in the calendars it reads. Set the work window, timezone, and ISO weekdays (Monday=1, Sunday=7) to match your schedule. Install the updated backend requirements and restart Starship. In **Calendar**, sync the selected date range, review the week and availability windows, and propose a block manually or ask the crew to suggest one. A proposed block is checked against events from all configured read calendars and other blocks; it is written to the write calendar only after approval. Sync again to refresh events changed in iCloud.

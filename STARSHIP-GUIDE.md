@@ -17,6 +17,8 @@ Do these in order. Each one makes something else smarter.
    Write the **why** for each. The crew reads it and uses it when advising you.
 4. **Link every active project to a goal** (open the project → Edit project → Serves goal). Projects that serve no goal are the first candidates to pause.
 5. **Add time estimates to tasks.** The week planner uses them, and tasks without one are planned as one hour.
+   - **Set your creative hours** (Settings → System & AI → When you do creative work). The calendar then decides what's free inside them, so evenings after your day job count and rehearsals don't.
+   - **Check what each calendar is for** on the same page: project work, day job, personal or reminders only. Starship makes a first guess.
 6. **Let the calendar sync.** Starship reads your iCloud calendars a minute after it starts and then every hour, so free time, "Coming up", the planner and clash checks stay current. Use Work → Calendar → Sync if you've just changed something and don't want to wait.
 7. **Turn on push** on your iPhone: open Starship from the Home Screen icon, then Settings → Notifications → Enable on this device → Send test. Set quiet hours that match your sleep.
 8. **Give the crew a look.** Settings → Crew → Edit profile lets you pick each member's colour and refine their remit and voice. The more specific the personality ("pushes back when I overcommit", "talks in practical next steps"), the more distinct each member becomes.
@@ -27,7 +29,7 @@ Do these in order. Each one makes something else smarter.
 **Morning, from Today:**
 - **Tell the crew your day**, in the box on Today or in any chat: "Bravado first, then a Georgy Girl run-through at home, then dress rehearsal tonight." Eleanor turns it into one plan card of commitments, calendar blocks and project notes. Untick what you don't want and approve once. Anything that clashes with your calendar starts unticked and says why. Give times if you want calendar blocks.
 - Or read the **Next action**. If it's right, tap **Commit to this today**; if not, type your own commitment. Pick one to three. Commitments are what the evening check-in asks about.
-- Glance at **What matters now** and the crew notes.
+- Glance at **What matters now** and the crew notes. It lists closing dates, project tasks and today's project sessions. Ordinary events, like dinner or the day job, stay off it. To have an event listed as something to prepare for, tap it in Work → Calendar and tick **Worth preparing for**.
 - Reply to the morning check-in in that crew member's chat tab, even with one line ("Doing the Bravado cue edits, 2 hours"). Replies give the crew context for tomorrow.
 
 **Evening:**
@@ -38,12 +40,12 @@ Do these in order. Each one makes something else smarter.
 
 | When | What | Where |
 |---|---|---|
-| Monday morning | **Plan my week**, then approve the blocks you'll actually do | Work → Plan week |
-| Monday | Triage new opportunities: move to Interested or Declined, thumbs up/down | Opportunities |
+| Monday morning | **Plan my week**. It shows what's already on your calendar for each project and only fills real gaps | Work → Plan week |
+| Monday | Go through **To decide**: Interested, Apply, or **Not this time** | Opportunities |
 | Midweek | Clear the Inbox: mark all read, snooze what can wait | Inbox |
 | Friday afternoon | **Your week, honestly**: where the scheduled time went against your goals, commitments kept and dropped, income, and one decision for next week | Inbox → Your week |
 | Friday | A scheduled weekly crew meeting, then turn its action items into tasks | Inbox → Meetings |
-| Monthly | Log received payments, mark invoices paid, check progress against target | Work → Money |
+| Monthly | Log received payments, mark invoices paid, then check where you stand and what to do next | Work → Money, Work → Path |
 
 Tip: schedule the weekly meeting once (Inbox → Meetings → *Weekly planning*, repeat weekly) and it runs on its own.
 
@@ -70,8 +72,24 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 
 **Which model is answering:** crew chats run on Claude (about 3–4 US cents a message, capped at US$15 a month), and so do the weekly review and application plans. Check-ins, scans, briefings and meetings stay on the free local model. The label under each crew name says which model wrote the message. The one-message day plan needs Claude; the local model usually just replies in words. Switch chats to local any time in Settings → System & AI, which also shows this month's spend. If the cap is reached, chats carry on locally until the month resets.
 
-## 5. Opportunities: making the pipeline work for you
+## 5. When one project takes over
 
+Musical runs, film shoots and holidays change everything for a while. Edit the project and set Priority to **Main focus**, with an end date.
+
+- Other work drops to small pieces in your real gaps (two hours a day by default; change it in Settings). Free mornings on show days still count.
+- For a holiday, tick **Suggest nothing else during this**.
+- On the end date, the project returns to high priority and normal planning resumes by itself.
+
+**Shows, shoots and other booked dates** are fixed dates, not work to plan. Titles like "Opening Night" or "Show 3" are recognised, and any task can be switched with the calendar-clock button beside it. Add a start time and length, so Starship knows when you're busy. Without a time it assumes 5pm to 9pm. A date typed into the details ("6th Nov") is picked up automatically, and fixed dates tick themselves off once they've passed.
+
+## 6. Opportunities: making the pipeline work for you
+
+- **Start with the list.** To decide, Drafting, Waiting to hear and Closed, with filters by type and **Only what I have time for**. The board is still one tap away. Each card compares the hours it would take with your free hours before it closes. Those hours are often estimates, so edit them on the opportunity if they look wrong.
+- **Not this time.** For things you'd like but can't do. It moves out of the way, doesn't count against similar opportunities, and comes back on a date you choose or when Starship spots a new round.
+- **Closed by itself.** Anything not yet submitted moves to Closed once its date passes. Reopen undoes it. Applied work keeps waiting for a reply.
+- **Let the crew start the application.** Open an opportunity and choose **Build my application**. It reads the listing, drafts what it can from your profile and credits, and shows what's left for you, each with a copy button. Some sites block reading. It tells you when that happens: paste the listing into the description and rebuild. Nothing is ever submitted for you.
+- **Record how it went.** Waiting to hear → **How did it go?** Real results teach future scoring, and improve your forecast after five of them.
+- **Keep your credits.** Opportunities → Credits holds past jobs and credits, whether or not they were ever projects. Paste a rough list to start. Pitches, applications and fit scores all draw on it. Amounts paid stay private.
 - **Feedback trains it.** Thumbs up or down on recommendations; recent feedback is fed into every new assessment.
 - **Move cards along.** New → Interested → Drafting → Applied. Applications sitting still for two weeks trigger a follow-up from the recommending crew member.
 - **Plan back from the deadline.** Move an opportunity with a closing date to Interested and the crew proposes calendar blocks working back from that date, fitted around your calendar, and starts a pitch draft. Tick the blocks you want. You can also run it from **Plan back from the deadline** on the opportunity. Steps with no free slot in your working hours are listed so you can clear time.
@@ -81,7 +99,13 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 - **Add your own sources** under Opportunities → Sources: any public page or RSS feed, with keywords and a polling interval. Job boards (category "work") only analyse listings that match their keywords, so keep those specific.
 - **Log contacts.** People in Contacts with a "last contacted" date get a gentle reconnect nudge from Clara after two months.
 
-## 6. Small things that help
+## 7. The path to leaving your day job
+
+Work → Path shows where you stand against your monthly target, whether you're on pace for your chosen date, the next 12 months, and what would move you closest for the hours it takes.
+
+To make it accurate: add your creative income for the last 12 months, choose a date, and add expected income to projects and opportunities. The forecast separates **secured**, **planned** and **possible** income, and only secured and planned income can count as reaching your target, and only if it stays there. A one-off grant won't. Amounts read from a listing are often maximums, so they stay out of the forecast until you add your own figure.
+
+## 8. Small things that help
 
 - **Search everything** with `/` or `⌘K`: projects, tasks, goals, opportunities, contacts, memories and every chat message ever sent.
 - **Snooze rather than ignore.** Snoozed reminders come back in three hours; dismissed ones are gone.
@@ -90,7 +114,7 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 - **Tune the notification limit** (Settings → Notifications) if pushes feel like too many or too few. Check-ins, follow-ups and deadlines all share that daily budget.
 - **If something looks off**, the status line at the bottom of the sidebar shows real health: sources failing or the calendar out of date.
 
-## 7. Best use cases
+## 9. Best use cases
 
 - **Morning plan:** one message to the crew becomes the day's commitments and blocks, and the evening check-in asks about exactly those.
 - **Monday reset:** Plan my week, approve blocks, commit to Monday's first task. Ten minutes and the week has a shape.

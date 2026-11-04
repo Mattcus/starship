@@ -260,13 +260,21 @@ def context(session) -> str:
     now = datetime.now(timezone.utc)
     events = session.exec(select(CalendarEvent).where(CalendarEvent.end_at >= now, CalendarEvent.start_at < now + timedelta(days=21)).order_by(CalendarEvent.start_at)).all()
     blocks = session.exec(select(ProposedBlock).where(ProposedBlock.status == "proposed", ProposedBlock.end_at >= now).order_by(ProposedBlock.start_at)).all()
+    from . import schedule
     hours = working_hours()
-    lines = [f"Working window: {hours['start']}-{hours['end']} on ISO weekdays {hours['days']} ({hours['timezone']}). Calendar connected: {configured()}.",
+    classifier = schedule.Classifier(session)
+    settings = schedule.settings_for(session)
+    today = datetime.now(ZoneInfo(hours["timezone"])).date()
+    focus = schedule.focus_on(schedule.focus_projects(session), today)
+    lines = [f"Marcus's creative work hours: weekdays {settings.weekday_start}-{settings.weekday_end}" + (f", weekends {settings.weekend_start}-{settings.weekend_end}" if settings.weekends else ", not weekends")
+             + f" ({hours['timezone']}), with the calendar deciding what's free inside them. Calendar connected: {configured()}."
+             + (f" Main focus right now: {', '.join(project.title for project in focus)}; he still has spare time around it, so fit small pieces of other work into genuine gaps." if focus else ""),
+             "Day-job and personal events are just busy time: don't suggest preparing for them, and don't treat them as projects.",
              f"Calendar event times below are already converted to {hours['timezone']}; use the supplied local weekday and date, and do not reinterpret them as UTC or guess weekdays. All-day events occupy their local date only; their midnight timestamp is not a timed appointment." + (" Treat all-day events as busy for the whole day." if all_day_events_block() else " All-day events are reminders such as holidays or birthdays, not busy time; do not treat them as blocking work blocks.")]
     if not events:
         lines.append("No cached calendar events. Do not assume the calendar is clear unless it has been synced.")
     else:
-        for event in events[:40]:
+        for event in [row for row in events if classifier.role(row) != "reminder"][:40]:
             fields = event_time_fields(event.start_at, event.end_at, all_day=event.all_day)
             if event.all_day:
                 when = f"{fields['weekday']} {fields['local_date']} (all day, {fields['timezone']})"
@@ -274,7 +282,9 @@ def context(session) -> str:
                 start_local = datetime.fromisoformat(fields["start_at"])
                 end_local = datetime.fromisoformat(fields["end_at"])
                 when = f"{fields['weekday']} {fields['local_date']}, {start_local.strftime('%I:%M %p')}–{end_local.strftime('%I:%M %p')} {fields['timezone']}"
-            lines.append(f"Busy: {when} — {event.title}")
+            project = classifier.projects.get(classifier.project_id(event))
+            label = f"Booked for {project.title}" if project else "Day job" if classifier.role(event) == "day_job" else "Busy"
+            lines.append(f"{label}: {when} — {event.title}")
     for block in blocks[:20]:
         fields = event_time_fields(block.start_at, block.end_at)
         start_local = datetime.fromisoformat(fields["start_at"])

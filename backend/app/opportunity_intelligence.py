@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from sqlmodel import Session, select
 
-from . import ai, calendar_service, opportunity_service, tools
+from . import applications, ai, calendar_service, opportunity_service, tools
 from .models import CalendarEvent, CrewMember, Opportunity, OpportunityCandidate, OpportunitySource, Project, UserProfile
 
 log = logging.getLogger(__name__)
@@ -310,10 +310,14 @@ def _feedback_examples(session: Session) -> str:
     """Recent thumbs-up/down on recommendations, so scoring learns Marcus's taste."""
     rows = session.exec(select(Opportunity).where(Opportunity.recommendation_feedback.in_(["useful", "not_useful"]))
                         .order_by(Opportunity.updated_at.desc()).limit(12)).all()
-    if not rows:
-        return ""
     lines = [f"- {'USEFUL' if row.recommendation_feedback == 'useful' else 'NOT USEFUL'}: {row.title} ({row.opportunity_type}; {row.organisation or 'unknown organisation'})" for row in rows]
-    return "\nMarcus's recent feedback on past recommendations (score similar items accordingly):\n" + "\n".join(lines)
+    feedback = "\nMarcus's recent feedback on past recommendations (score similar items accordingly):\n" + "\n".join(lines) if lines else ""
+    # Real results say more than opinions. "Not available" is left out on purpose: it says nothing about fit.
+    results = session.exec(select(Opportunity).where(Opportunity.closed_reason.in_(["won", "rejected", "no_reply"]))
+                           .order_by(Opportunity.updated_at.desc()).limit(12)).all()
+    outcome_lines = [f"- {row.closed_reason.replace('_', ' ').upper()}: {row.title} ({row.opportunity_type}; {row.organisation or 'unknown organisation'})" for row in results]
+    outcomes = "\nHow his past applications turned out (favour what has worked):\n" + "\n".join(outcome_lines) if outcome_lines else ""
+    return feedback + outcomes
 
 
 def _profile_context(session: Session) -> str:
@@ -325,6 +329,7 @@ def _profile_context(session: Session) -> str:
             f"Projects and ventures: {profile.portfolio_links}\n"
             f"Strategic priorities: {profile.professional_priorities}\nFlexibility preferences: {profile.flexibility_preferences}\n"
             "Active Starship projects: " + ("; ".join(f"{p.title} — {p.description[:300]} (tags: {p.tags})" for p in active[:20]) or "none recorded")
+            + "\nPast credits:\n" + applications.credits_context(session, limit=25)
             + _feedback_examples(session))
 
 
@@ -524,6 +529,13 @@ async def _process_candidate(session: Session, source: OpportunitySource, candid
     opportunity = prior or Opportunity(title=title, source_url=canonical, canonical_url=canonical,
                                        opportunity_type="other", source_id=source.id,
                                        pipeline_stage="new", first_seen_at=now)
+    if (prior is not None and prior.pipeline_stage == "closed" and prior.closed_reason in {"deadline_passed", "not_available"}
+            and deadline and deadline >= now.date() and (prior.deadline is None or deadline > prior.deadline)):
+        # A new round of something he couldn't make last time.
+        prior.pipeline_stage, prior.closed_reason, prior.revisit_on = "new", "", None
+        prior.auto_close_off = False
+        prior.application_pack = ""
+        prior.notes = ((prior.notes or "").rstrip() + f"\nNew round found on {now.date().isoformat()}.").strip()
     user_is_working_it = prior is not None and prior.pipeline_stage != "new"
     for key, value in details.items():
         # Once the user has moved an item along the pipeline, keep their

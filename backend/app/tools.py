@@ -90,8 +90,12 @@ def project_context(projects: list[Project], session: Session | None = None) -> 
     for project in projects:
         status = project.status.strip().lower()
         tasks = grouped.get(project.id, [])
+        focus = ""
+        if project.priority == "main":
+            focus = (f" MAIN FOCUS{' from ' + project.focus_from.isoformat() if project.focus_from else ''}{' until ' + project.focus_until.isoformat() if project.focus_until else ''}: "
+                     + ("nothing else should be suggested during it." if project.focus_all_in else "it takes most of his time, so keep other work small and fit it around it."))
         lines = [
-            f"- {project.title} (id {project.id}): status={project.status}; priority={project.priority}; progress={project.progress}%; deadline={_deadline_label(project.deadline, today)}; updated={project.updated_at:%Y-%m-%d}"
+            f"- {project.title} (id {project.id}):{focus} status={project.status}; priority={project.priority}; progress={project.progress}%; deadline={_deadline_label(project.deadline, today)}; updated={project.updated_at:%Y-%m-%d}"
         ]
         if status in {"done", "completed", "complete"}:
             lines.append("  Current state: completed. Treat as having no open work; do not revive tasks from old chat, imported memories, descriptions, or notes unless Marcus explicitly reopens it.")
@@ -102,7 +106,14 @@ def project_context(projects: list[Project], session: Session | None = None) -> 
             if notes:
                 lines.append(f"  Current notes: {notes[:1200]}")
         if tasks and status not in {"done", "completed", "complete", "archived"}:
-            lines.append("  Tracked tasks: " + "; ".join(f"{task.title} [{task.status}] (task id {task.id})" for task in tasks[:12]))
+            from . import schedule
+            fixed = [task for task in tasks if schedule.is_fixed(task) and task.status != "done"]
+            work = [task for task in tasks if not schedule.is_fixed(task)]
+            if work:
+                lines.append("  Tracked tasks: " + "; ".join(f"{task.title} [{task.status}] (task id {task.id})" for task in work[:12]))
+            if fixed:
+                lines.append("  Fixed dates (already booked; they need no prep, script review or planning time unless Marcus asks): "
+                             + "; ".join(f"{task.title} ({task.due_date or 'date not entered'}{' ' + task.start_time if task.start_time else ''})" for task in fixed[:14]))
         entries.append("\n".join(lines))
     return "\n".join(entries)
 
@@ -118,8 +129,10 @@ def create_project(session: Session, project: Project) -> Project:
     # SQLite date binder requires an actual ``date`` instance at commit time.
     # Chat proposals carry dates as ISO strings, so normalize them here for
     # both chat approvals and any other callers of this shared action.
-    if isinstance(project.deadline, str):
-        project.deadline = date.fromisoformat(project.deadline) if project.deadline else None
+    for key in ("deadline", "focus_from", "focus_until", "expected_income_on"):
+        value = getattr(project, key)
+        if isinstance(value, str):
+            setattr(project, key, date.fromisoformat(value) if value else None)
     project.updated_at = datetime.now(timezone.utc)
     session.add(project)
     session.commit()
@@ -164,7 +177,7 @@ def update_project(session: Session, project_id: int, changes: dict) -> Optional
         return None
     for key, value in changes.items():
         if key in Project.model_fields and key not in {"id", "created_at"}:
-            if key == "deadline" and isinstance(value, str):
+            if key in {"deadline", "focus_from", "focus_until", "expected_income_on"} and isinstance(value, str):
                 value = date.fromisoformat(value) if value else None
             setattr(project, key, value)
     project.updated_at = datetime.now(timezone.utc)
@@ -258,7 +271,7 @@ def update_project_task(session: Session, task_id: int, changes: dict) -> Option
     if task is None:
         return None
     for key, value in changes.items():
-        if key in {"title", "section", "description", "status", "estimate_minutes", "due_date"}:
+        if key in {"title", "section", "description", "status", "estimate_minutes", "due_date", "kind", "start_time"}:
             if key == "due_date" and isinstance(value, str):
                 value = date.fromisoformat(value) if value else None
             setattr(task, key, value)

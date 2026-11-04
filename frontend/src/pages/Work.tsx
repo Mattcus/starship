@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Plus, Target, Wand2 } from 'lucide-react';
-import { api, Block, del, Goal, patch, post, Project, shortDate } from '../lib/api';
+import { api, asDate, Block, del, Goal, patch, post, priorityLabel, Project, shortDate } from '../lib/api';
 import { Card, Empty, Modal, Notice, PageHead, Progress, Skeleton, Tabs, useLoad } from '../components/ui';
 import ProjectDetail from '../ProjectDetail';
 import CalendarPage from '../Calendar';
 import MoneyPage from './Money';
+import PathPage from '../PathPage';
 
-export type WorkTab = 'projects' | 'goals' | 'plan' | 'calendar' | 'money';
+export type WorkTab = 'projects' | 'goals' | 'plan' | 'calendar' | 'money' | 'path';
 
 const blankProject = (): Partial<Project> => ({
   title: '', description: '', type: 'finite', work_type: 'unspecified', category: 'General', status: 'idea', progress: 0,
@@ -34,12 +35,21 @@ export function ProjectEditor({ project, goals, onClose, onSaved }: { project: P
         <label className="span-2">Title<input required autoFocus value={form.title || ''} onChange={e => set({ title: e.target.value })} placeholder="What are you making?" /></label>
         <label className="span-2">Finish line<textarea rows={3} value={form.description || ''} onChange={e => set({ description: e.target.value })} placeholder="What does done look like?" /></label>
         <label>Status<select value={form.status} onChange={e => set({ status: e.target.value })}>{['idea', 'active', 'blocked', 'paused', 'done'].map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>Priority<select value={form.priority} onChange={e => set({ priority: e.target.value })}>{['low', 'medium', 'high'].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Priority<select value={form.priority} onChange={e => set({ priority: e.target.value })}>{['low', 'medium', 'high'].map(value => <option key={value}>{value}</option>)}<option value="main">Main focus (taking most of my time)</option></select></label>
         <label>Deadline<input type="date" value={form.deadline || ''} onChange={e => set({ deadline: e.target.value || null, deadline_status: e.target.value ? 'has_deadline' : form.deadline_status })} /></label>
         <label>No deadline?<select value={form.deadline_status} onChange={e => set({ deadline_status: e.target.value })}><option value="unknown">Not decided</option><option value="has_deadline">Has a deadline</option><option value="no_deadline">Confirmed: no deadline</option></select></label>
         <label>Scope<select value={form.scope_status} onChange={e => set({ scope_status: e.target.value })}><option value="unknown">Not decided</option><option value="defined">Defined finish line</option><option value="open_ended">Open-ended</option></select></label>
         <label>Kind of work<select value={form.work_type} onChange={e => set({ work_type: e.target.value })}><option value="unspecified">Not set</option><option value="commission">Paid commission</option><option value="personal">Personal project</option><option value="other">Other creative work</option></select></label>
         <label className="span-2">Serves goal<select value={form.goal_id ?? ''} onChange={e => set({ goal_id: e.target.value ? Number(e.target.value) : null })}><option value="">No goal linked</option>{goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+        {form.priority === 'main' && <>
+          <p className="muted span-2" style={{ fontSize: 14 }}>For a musical run, a shoot or a holiday. Other work drops to small pieces in your real gaps, then everything returns to normal on the end date.</p>
+          <label>From<input type="date" value={form.focus_from || ''} onChange={e => set({ focus_from: e.target.value || null })} /></label>
+          <label>Until<input type="date" value={form.focus_until || ''} onChange={e => set({ focus_until: e.target.value || null })} /></label>
+          <label className="check-label span-2"><input type="checkbox" checked={!!form.focus_all_in} onChange={e => set({ focus_all_in: e.target.checked })} /> Suggest nothing else during this (a holiday, say)</label>
+        </>}
+        <label>Expected income (AUD)<input type="number" min="0" value={form.expected_income_cents != null ? form.expected_income_cents / 100 : ''} onChange={e => set({ expected_income_cents: e.target.value ? Math.round(Number(e.target.value) * 100) : null })} placeholder="Used in your forecast" /></label>
+        <label>Expected around<input type="date" value={form.expected_income_on || ''} onChange={e => set({ expected_income_on: e.target.value || null })} /></label>
+        <label className="check-label span-2"><input type="checkbox" checked={!!form.income_repeats_monthly} onChange={e => set({ income_repeats_monthly: e.target.checked })} /> That amount repeats every month from then</label>
         <label className="span-2">Notes<textarea rows={2} value={form.notes || ''} onChange={e => set({ notes: e.target.value })} /></label>
       </div>
       {error && <div style={{ marginTop: 12 }}><Notice error>{error}</Notice></div>}
@@ -113,7 +123,7 @@ function ProjectsTab({ projects, goals, onOpen, onNew }: { projects: Project[]; 
       <button key={project.id} className="project-row2" onClick={() => onOpen(project.id)}>
         <span><b>{project.title}</b><span className="sub">{[project.status, goalTitle(project.goal_id), project.deadline && `due ${shortDate(project.deadline)}`].filter(Boolean).join(' · ')}</span></span>
         <span className="hide-sm"><Progress value={project.progress} /></span>
-        <span style={{ justifySelf: 'end' }}>{project.status === 'blocked' ? <span className="chip ember">blocked</span> : <span className={'chip' + (project.priority === 'high' ? ' flame' : '')}>{project.priority}</span>}</span>
+        <span style={{ justifySelf: 'end' }}>{project.status === 'blocked' ? <span className="chip ember">blocked</span> : <span className={'chip' + (['high', 'main'].includes(project.priority) ? ' flame' : '')}>{priorityLabel(project.priority)}</span>}</span>
       </button>)}</div> : <Empty title="No projects here">{filter === 'active' ? 'Start one, or ask Eleanor to help scope it.' : 'Try another filter.'}</Empty>}
   </Card>;
 }
@@ -136,7 +146,8 @@ function GoalsTab({ goals, onEdit, onNew, onOpenProject }: { goals: Goal[]; onEd
   </div>;
 }
 
-type Plan = { batch: string; blocks: Block[]; unplaced: { id: number; title: string; project: string }[]; daily_focus_minutes: number; calendar_fresh: boolean; calendar_last_sync: string | null };
+type Plan = { batch: string; blocks: Block[]; unplaced: { id: number; title: string; project: string }[]; daily_focus_minutes: number; calendar_fresh: boolean; calendar_last_sync: string | null;
+  already_booked: { project_id: number; project: string; hours: number; sessions: number; next_at: string; covers: string[] }[]; held_back: number; free_hours: number; focus: { project: string; until: string | null; all_in: boolean }[] };
 
 function PlanTab({ onOpenProject }: { onOpenProject: (id: number) => void }) {
   const pendingBlocks = useLoad(() => api<Block[]>('/calendar/blocks'));
@@ -160,7 +171,7 @@ function PlanTab({ onOpenProject }: { onOpenProject: (id: number) => void }) {
 
   async function makePlan() {
     setBusy(true); setError(''); setNotice(''); setStates({});
-    try { const result = await post<Plan>('/planning/week'); setPlan(result); if (!result.blocks.length) setNotice('No open tasks fit into free time this week. Add estimates or tasks to active projects.'); }
+    try { const result = await post<Plan>('/planning/week'); setPlan(result); if (!result.blocks.length) setNotice(result.already_booked.length ? 'Your calendar already has this week covered, so nothing new is needed.' : 'Nothing new to schedule this week.'); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function approve(ids?: number[]) {
@@ -179,11 +190,17 @@ function PlanTab({ onOpenProject }: { onOpenProject: (id: number) => void }) {
   }
   return <div className="stack">
     <Card kicker="Eleanor's planner" title="Plan the week" action={<button className="btn btn-primary" disabled={busy} onClick={makePlan}><Wand2 size={15} /> {blocks.length ? 'Re-plan' : 'Plan my week'}</button>}>
-      <p className="muted">Fits open tasks from active projects into free working time over the next seven days, earliest due dates first,
-        with breathing room between blocks{plan ? ` and at most ${Math.round(plan.daily_focus_minutes / 60 * 10) / 10}h of focus a day` : ''}. Nothing goes on your calendar until you approve it.</p>
+      <p className="muted">Starts from what's already on your calendar, then fits what's next on each project into the gaps over the next seven days, earliest due dates first. Shows and other fixed dates are planned around, not planned. Nothing goes on your calendar until you approve it.</p>
+      {plan && <p className="meta" style={{ marginTop: 8 }}>About {plan.free_hours}h free this week, inside the hours set in Settings → System.</p>}
+      {plan?.focus.map(item => <p key={item.project} className="meta" style={{ marginTop: 4 }}>{item.project} is your main focus{item.until ? ` until ${shortDate(item.until)}` : ''}, so {item.all_in ? "nothing else is being suggested" : 'other work is kept to small pieces in the gaps'}.</p>)}
       {plan && !plan.calendar_fresh && <div style={{ marginTop: 12 }}><Notice error>Your calendar hasn't synced in the last 24 hours, so some blocks could clash. Sync it from the Calendar tab first.</Notice></div>}
     </Card>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
+    {plan && plan.already_booked.length > 0 && <Card kicker="Already on your calendar" title="Time you've already set aside">
+      <div className="list">{plan.already_booked.map(row => <button className="list-row" key={row.project_id} onClick={() => onOpenProject(row.project_id)}>
+        <span className="grow"><b>{row.project}</b><span className="sub">{row.covers.length ? `Covers ${row.covers.join(', ')}` : 'Meetings and other time on this project'} · next {asDate(row.next_at).toLocaleDateString(undefined, { weekday: 'short' })} {asDate(row.next_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></span>
+        <span className="mono">{row.hours}h</span></button>)}</div>
+    </Card>}
     {blocks.length > 0 && <Card kicker={`${blocks.length} proposed block${blocks.length === 1 ? '' : 's'}`} title="Proposed schedule"
       action={<div className="row"><button className="btn btn-quiet btn-sm" disabled={busy} onClick={dismiss}>Discard</button>
         <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => approve()}><Check size={14} /> Approve all</button></div>}>
@@ -197,6 +214,7 @@ function PlanTab({ onOpenProject }: { onOpenProject: (id: number) => void }) {
         </div>)}
       </div>)}
     </Card>}
+    {plan && plan.held_back > 0 && <p className="meta">{plan.held_back} later task{plan.held_back === 1 ? ' is' : 's are'} waiting for the ones ahead of {plan.held_back === 1 ? 'it' : 'them'} to finish.</p>}
     {plan && plan.unplaced.length > 0 && <Card kicker="Didn't fit" title="Not scheduled this week">
       <div className="list">{plan.unplaced.map(task => <div className="list-row" key={task.id}><span className="grow">{task.title}<span className="sub">{task.project}</span></span></div>)}</div>
       <p className="meta" style={{ marginTop: 8 }}>Maya would remind you: an over-full week isn't a plan. Consider dropping or deferring some of these.</p>
@@ -204,8 +222,8 @@ function PlanTab({ onOpenProject }: { onOpenProject: (id: number) => void }) {
   </div>;
 }
 
-export default function Work({ tab, setTab, projects, projectId, setProjectId, onChanged }: {
-  tab: WorkTab; setTab: (tab: WorkTab) => void; projects: Project[]; projectId: number | null; setProjectId: (id: number | null) => void; onChanged: () => void;
+export default function Work({ tab, setTab, projects, projectId, setProjectId, onChanged, onOpenOpportunities }: {
+  tab: WorkTab; setTab: (tab: WorkTab) => void; projects: Project[]; projectId: number | null; setProjectId: (id: number | null) => void; onChanged: () => void; onOpenOpportunities: () => void;
 }) {
   const goals = useLoad(() => api<Goal[]>('/goals'), [projects]);
   const [editingProject, setEditingProject] = useState<Project | null | 'new'>(null);
@@ -222,18 +240,19 @@ export default function Work({ tab, setTab, projects, projectId, setProjectId, o
   </>;
 
   return <>
-    <PageHead kicker="Work" title={{ projects: 'Projects', goals: 'Goals', plan: 'Plan', calendar: 'Calendar', money: 'Money' }[tab]}
+    <PageHead kicker="Work" title={{ projects: 'Projects', goals: 'Goals', plan: 'Plan', calendar: 'Calendar', money: 'Money', path: 'Path to leaving' }[tab]}
       intro={{ projects: 'Everything you are making, and what is next on each.', goals: 'What the work is for.', plan: 'Turn open tasks into time on the calendar.',
-        calendar: 'Your synced calendar and proposed work blocks.', money: 'What has come in, what is owed, and where you stand against your target.' }[tab]} />
+        calendar: 'Your synced calendar and proposed work blocks.', money: 'What has come in, what is owed, and where you stand against your target.', path: 'How close you are to leaving the day job, and what would get you there fastest.' }[tab]} />
     <Tabs value={tab} onChange={setTab} options={[
       { value: 'projects', label: 'Projects' }, { value: 'goals', label: 'Goals' }, { value: 'plan', label: 'Plan week' },
-      { value: 'calendar', label: 'Calendar' }, { value: 'money', label: 'Money' }]} />
+      { value: 'calendar', label: 'Calendar' }, { value: 'money', label: 'Money' }, { value: 'path', label: 'Path' }]} />
     {tab === 'projects' && <ProjectsTab projects={projects} goals={goalList} onOpen={setProjectId} onNew={() => setEditingProject('new')} />}
     {tab === 'goals' && (goals.loading && !goals.data ? <Card><Skeleton /></Card> :
       <GoalsTab goals={goalList} onEdit={setEditingGoal} onNew={() => setEditingGoal('new')} onOpenProject={setProjectId} />)}
     {tab === 'plan' && <PlanTab onOpenProject={setProjectId} />}
     {tab === 'calendar' && <CalendarPage projects={projects} request={api} />}
     {tab === 'money' && <MoneyPage projects={projects} />}
+    {tab === 'path' && <PathPage onOpenProject={setProjectId} onOpenOpportunities={onOpenOpportunities} onOpenMoney={() => setTab('money')} />}
     {editor}
     {editingGoal && <GoalEditor goal={editingGoal === 'new' ? null : editingGoal} onClose={() => setEditingGoal(null)} onSaved={() => { setEditingGoal(null); void goals.reload(); onChanged(); }} />}
   </>;

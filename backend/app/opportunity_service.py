@@ -134,9 +134,11 @@ async def generate_draft(session: Session, opportunity: Opportunity, kind: str) 
     profile = session.get(UserProfile, 1) or UserProfile()
     contact = session.get(Contact, opportunity.contact_id) if opportunity.contact_id else None
     project = session.get(Project, opportunity.project_id) if opportunity.project_id else None
+    from .applications import credits_context
+    credits = credits_context(session)
     completion = await ai.complete(member, [
         {"role": "system", "content": f"Write a {kind.replace('_', ' ')} draft for Marcus to review. This is a draft only; do not claim it was sent. Use only the supplied profile and opportunity facts. Never invent experience, results, or qualifications. If information is missing, use a clear bracketed placeholder. Follow the tone preferences. Return only the draft text.\n\nProfile: {profile.name}\nBio: {profile.bio}\nSkills: {profile.skills}\nPortfolio: {profile.portfolio_links}\nTone: {profile.tone_preferences}"},
-        {"role": "user", "content": f"Opportunity: {opportunity.title}\nType: {opportunity.opportunity_type}\nDescription: {opportunity.description}\nSource: {opportunity.source_url}\nContact: {(contact.name + ' / ' + contact.organisation) if contact else 'not linked'}\nRelated project: {project.title if project else 'none'}\nFit rationale: {opportunity.fit_rationale}\nNotes: {opportunity.notes}"},
+        {"role": "user", "content": f"Opportunity: {opportunity.title}\nType: {opportunity.opportunity_type}\nDescription: {opportunity.description}\nSource: {opportunity.source_url}\nContact: {(contact.name + ' / ' + contact.organisation) if contact else 'not linked'}\nRelated project: {project.title if project else 'none'}\nPast credits (cite only the most relevant):\n{credits}\nFit rationale: {opportunity.fit_rationale}\nNotes: {opportunity.notes}"},
     ], tool_schemas=[])
     draft = completion.text.strip()
     if not draft:

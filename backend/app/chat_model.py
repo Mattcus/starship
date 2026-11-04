@@ -47,14 +47,14 @@ def local_label(completion: ai.Completion, reason: str) -> ai.Completion:
 
 
 async def complete(session: Session, member, messages: list[dict], tool_schemas: list[dict] | None = None,
-                   force_tool: str | None = None) -> ai.Completion:
+                   force_tool: str | None = None, max_output: int | None = None) -> ai.Completion:
     """Answer one crew chat model call with the selected model, keeping Claude inside its budget."""
     tool_schemas = ai.TOOLS if tool_schemas is None else tool_schemas
     if not claude_selected(session):
         return await ai.complete(member, messages, tool_schemas=tool_schemas, force_tool=force_tool)
 
     model = deep_reasoning.MODEL_DEFAULT
-    max_output = deep_reasoning._setting_int("ANTHROPIC_MAX_OUTPUT_TOKENS", 2000, 256)
+    max_output = max_output or deep_reasoning._setting_int("ANTHROPIC_MAX_OUTPUT_TOKENS", 2000, 256)
     max_input = deep_reasoning._setting_int("ANTHROPIC_MAX_INPUT_TOKENS", 24000, 1000)
     estimate = _estimate_input_tokens(messages, tool_schemas)
     if estimate > max_input:
