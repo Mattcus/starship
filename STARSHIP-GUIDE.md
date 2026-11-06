@@ -30,6 +30,7 @@ Do these in order. Each one makes something else smarter.
 - **Tell the crew your day**, in the box on Today or in any chat: "Bravado first, then a Georgy Girl run-through at home, then dress rehearsal tonight." Eleanor turns it into one plan card of commitments, calendar blocks and project notes. Untick what you don't want and approve once. Anything that clashes with your calendar starts unticked and says why. Give times if you want calendar blocks.
 - Or read the **Next action**. If it's right, tap **Commit to this today**; if not, type your own commitment. Pick one to three. Commitments are what the evening check-in asks about.
 - Glance at **What matters now** and the crew notes. It lists closing dates, project tasks and today's project sessions. Ordinary events, like dinner or the day job, stay off it. To have an event listed as something to prepare for, tap it in Work → Calendar and tick **Worth preparing for**.
+- Clear one or two items from **things to fill in or check**, when it appears. It lists what Starship still needs, like a project with no tasks, a calendar it guessed or opportunities to review, most urgent first. Each links to where you fix it and disappears once you have. **Later** hides one for a week. **Not needed** stops it asking unless something new comes up, and you can bring those back from the same card.
 - Reply to the morning check-in in that crew member's chat tab, even with one line ("Doing the Bravado cue edits, 2 hours"). Replies give the crew context for tomorrow.
 
 **Evening:**

@@ -50,8 +50,9 @@ export default function ScheduleSettings() {
       <p className="muted" style={{ marginBottom: 10 }}>Project work can count towards a project. Day job and personal events only block time. Reminders, such as putting the bins out, don't block time at all. Starship guessed these from what's on each calendar, so check they look right.</p>
       {error && <Notice error>{error}</Notice>}
       <div className="list">{(calendars.data || []).map(row => <div className="list-row calendar-role-row" key={row.calendar_name}>
-        <span className="grow"><b>{row.calendar_name}</b><span className="sub">{row.examples.join(' · ') || 'No events yet'}</span></span>
+        <span className="grow"><b>{row.calendar_name}</b>{!row.saved && <span className="chip gold" style={{ marginLeft: 8 }}>Starship's guess</span>}<span className="sub">{row.examples.join(' · ') || 'No events yet'}</span></span>
         <select aria-label={`Role of ${row.calendar_name}`} value={row.role} onChange={e => void saveRole(row, { role: e.target.value })}>{ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        {!row.saved && <button className="btn btn-sm" onClick={() => void saveRole(row, {})}><Check size={14} /> Looks right</button>}
         {row.role === 'project' && <select aria-label={`Project for ${row.calendar_name}`} value={row.project_id ?? ''} onChange={e => void saveRole(row, { project_id: e.target.value ? Number(e.target.value) : null })}>
           <option value="">Match by event title</option>{(projects.data || []).filter(project => project.status !== 'done').map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select>}
       </div>)}</div>

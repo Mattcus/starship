@@ -16,10 +16,10 @@ const Settings = lazy(() => import('./pages/Settings'));
 const OpportunityPage = lazy(() => import('./Opportunities'));
 
 type Section = 'Today' | 'Chat' | 'Work' | 'Opportunities' | 'Inbox' | 'Settings';
-type Route = { section: Section; workTab: WorkTab; projectId: number | null; chatKey: string; inboxTab: InboxTab; settingsTab: SettingsTab };
+type Route = { section: Section; workTab: WorkTab; projectId: number | null; chatKey: string; inboxTab: InboxTab; settingsTab: SettingsTab; opportunityTab: string };
 type SearchResult = { type: string; id: number; title: string; detail: string; project_id?: number; conversation?: string };
 
-const DEFAULT_ROUTE: Route = { section: 'Today', workTab: 'projects', projectId: null, chatKey: 'main', inboxTab: 'all', settingsTab: 'crew' };
+const DEFAULT_ROUTE: Route = { section: 'Today', workTab: 'projects', projectId: null, chatKey: 'main', inboxTab: 'all', settingsTab: 'crew', opportunityTab: '' };
 
 /** Read deep links, including the older section names used by saved push notifications. */
 function routeFromUrl(): Route {
@@ -109,6 +109,7 @@ function Help({ onClose }: { onClose: () => void }) {
       <p><b>Today</b> shows the one next action, what matters now, your commitments, crew notes, goals and income.</p>
       <p><b>Chat</b> has Main Chat for the whole crew plus a private tab for each member. Crew members message you there on their own: morning and evening check-ins, follow-ups on applications, invoices and contacts. If a conversation needs a teammate, they'll propose moving it to Main Chat.</p>
       <p><b>Work</b> holds projects, goals, the week planner, your calendar and money. <b>Plan my week</b> fits tasks into free time and waits for your approval before anything reaches iCloud.</p>
+      <p>Today also lists anything Starship still needs from you, such as a project with no tasks or a calendar it had to guess. Each one links to where you fix it, and disappears once you have. <b>Later</b> hides one for a week; <b>Not needed</b> stops it asking unless something new comes up.</p>
       <p><b>Inbox</b> collects reminders, discoveries, meetings and briefings. Anything the crew proposes waits for your approval.</p>
       <p>Press <span className="mono">/</span> or <span className="mono">⌘K</span> anywhere to search.</p>
     </div>
@@ -222,6 +223,7 @@ export default function App() {
     setRoute(current => ({
       ...current, section,
       ...(section === 'Work' ? { workTab: (tab as WorkTab) || current.workTab, projectId: null } : {}),
+      ...(section === 'Opportunities' ? { opportunityTab: tab || '' } : {}),
       ...(section === 'Inbox' && tab ? { inboxTab: tab as InboxTab } : {}),
       ...(section === 'Settings' && tab ? { settingsTab: tab as SettingsTab } : {}),
     }));
@@ -277,7 +279,7 @@ export default function App() {
         {route.section === 'Chat' && <Chat crew={crew} projects={projects} initialKey={route.chatKey} onSelect={selectChat} onOpenProject={openProject} onChanged={onChanged} />}
         {route.section === 'Work' && <Work onOpenOpportunities={() => setRoute(current => ({ ...current, section: 'Opportunities', projectId: null }))} tab={route.workTab} setTab={tab => setRoute(current => ({ ...current, workTab: tab, projectId: null }))}
           projects={projects} projectId={route.projectId} setProjectId={id => setRoute(current => ({ ...current, projectId: id }))} onChanged={onChanged} />}
-        {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} shared={shared} />}
+        {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} shared={shared} initialTab={route.opportunityTab} />}
         {route.section === 'Inbox' && <Inbox tab={route.inboxTab} setTab={tab => setRoute(current => ({ ...current, inboxTab: tab }))} crew={crew} projects={projects} nav={nav} onChanged={refreshCounts} />}
         {route.section === 'Settings' && <Settings tab={route.settingsTab} setTab={tab => setRoute(current => ({ ...current, settingsTab: tab }))} crew={crew} onChanged={onChanged}
           onSignOut={signOut} onOpenChat={id => openChat(id)} goInbox={() => go('Inbox')} goOpportunities={() => go('Opportunities')} goCalendar={() => go('Work', 'calendar')} />}

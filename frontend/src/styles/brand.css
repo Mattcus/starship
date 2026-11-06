@@ -209,6 +209,13 @@ label { display: grid; gap: 6px; font-size: 13px; color: var(--text-2); }
   padding: 11px 0; border-top: 1px solid var(--line-soft);
 }
 .list-row:first-child { border-top: 0; }
+.check-item { padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.check-item:first-child { border-top: 0; padding-top: 0; }
+.check-item b { display: block; font-weight: 600; }
+.check-item .sub { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.check-links, .check-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.check-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+.check-foot:not(:empty) { margin-top: 8px; }
 .list-row > .grow { flex: 1; min-width: 0; }
 .list-row b { font-weight: 600; }
 .list-row .sub { display: block; font-size: 13px; color: var(--muted); }
@@ -593,3 +600,8 @@ label.check-label, .edit-modal label.check-label { display: flex; flex-direction
 .path-table th:first-child, .path-table td:first-child { text-align: left; }
 .path-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; font-size: 13px; }
 .path-line { width: 100%; background: none; border: 0; border-top: 1px solid var(--line-soft); text-align: left; color: var(--text); padding: 10px 0 0; }
+
+@media (max-width: 640px) {
+  .calendar-role-row { flex-wrap: wrap; }
+  .calendar-role-row > .grow { flex-basis: 100%; }
+}

@@ -392,6 +392,13 @@ class EventRule(SQLModel, table=True):
     project_id: Optional[int] = Field(default=None, foreign_key="project.id")
 
 
+class ChecklistHold(SQLModel, table=True):
+    """A prompt Marcus put off, or the specific things he said it needn't ask about."""
+    key: str = Field(primary_key=True)
+    later_until: Optional[date] = None
+    ignored: str = "[]"
+
+
 class ScheduleSettings(SQLModel, table=True):
     """When Marcus is willing to do creative work. The calendar decides what's actually free inside these hours."""
     id: Optional[int] = Field(default=1, primary_key=True)

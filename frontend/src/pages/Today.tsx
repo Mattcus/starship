@@ -3,11 +3,12 @@ import { ArrowUpRight, CalendarDays, Check, CircleAlert, ListChecks, MessagesSqu
 import { api, Commitment, Crew, dayLabel, money, post, patch, priorityLabel, shortDate, StepItem, TodayData, timeAgo } from '../lib/api';
 import { Avatar, Card, Empty, Notice, PageHead, Progress, Skeleton, useLoad } from '../components/ui';
 import { PathLine } from '../PathPage';
+import Checklist from '../Checklist';
 
 type Nav = {
   openProject: (id: number) => void;
   openChat: (memberId?: number | null) => void;
-  go: (section: 'Work' | 'Opportunities' | 'Inbox', tab?: string) => void;
+  go: (section: 'Work' | 'Opportunities' | 'Inbox' | 'Settings', tab?: string) => void;
 };
 
 const KIND_ICON: Record<string, React.ReactNode> = {
@@ -105,6 +106,8 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
             </button>)}</div>
             : <Empty title="Nothing urgent">Closing dates, project tasks and events you've marked important appear here.</Empty>}
         </Card>
+
+        <Checklist nav={nav} />
 
         <Card kicker="In motion" title="Active projects" action={<button className="btn btn-quiet btn-sm" onClick={() => nav.go('Work', 'projects')}>All projects</button>}>
           {data.projects.length ? <div className="list">{data.projects.map(project =>

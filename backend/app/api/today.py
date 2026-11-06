@@ -45,7 +45,7 @@ async def today(background_tasks: BackgroundTasks, session: Session = Depends(se
     goal_titles = {goal["id"]: goal["title"] for goal in goals}
     active = []
     for project in sorted((p for p in projects if p.status in {"active", "blocked"}),
-                          key=lambda p: ({"high": 0, "medium": 1, "low": 2}.get(p.priority, 1), p.deadline or datetime.max.date())):
+                          key=lambda p: ({"main": -1, "high": 0, "medium": 1, "low": 2}.get(p.priority, 1), p.deadline or datetime.max.date())):
         open_tasks = [task for task in grouped.get(project.id, []) if task.status != "done"]
         next_task = next((task for task in open_tasks if task.status == "in_progress"), None) or (open_tasks[0] if open_tasks else None)
         active.append({"id": project.id, "title": project.title, "status": project.status, "priority": project.priority,

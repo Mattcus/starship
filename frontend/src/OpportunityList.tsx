@@ -75,10 +75,10 @@ export function OutcomeDialog({ item, request, onClose, onDone }: { item: Item; 
   </Modal>;
 }
 
-export default function OpportunityList({ items, checks, request, onOpen, onStage, onChanged }: {
-  items: Item[]; checks: Record<number, TimeCheck>; request: Request; onOpen: (item: Item) => void; onStage: (item: Item, stage: string) => void; onChanged: (message?: string) => void;
+export default function OpportunityList({ initialView = '', items, checks, request, onOpen, onStage, onChanged }: {
+  initialView?: string; items: Item[]; checks: Record<number, TimeCheck>; request: Request; onOpen: (item: Item) => void; onStage: (item: Item, stage: string) => void; onChanged: (message?: string) => void;
 }) {
-  const [view, setView] = useState<View>('decide');
+  const [view, setView] = useState<View>(VIEWS.some(([id]) => id === initialView) ? initialView as View : 'decide');
   const [group, setGroup] = useState('All');
   const [canMake, setCanMake] = useState(false);
   const [query, setQuery] = useState('');

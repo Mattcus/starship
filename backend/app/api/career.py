@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from .. import applications, crew_life, path, schedule
+from .. import applications, checklist, crew_life, path, schedule
 from ..models import CalendarRole, Credit, EventRule, FinancialProfile, Opportunity, PastIncome, Project, ScheduleSettings
 from .common import require_auth, session_dep
 
@@ -245,6 +245,30 @@ def delete_credit(credit_id: int, session: Session = Depends(session_dep)):
         raise HTTPException(404, "Credit not found")
     session.delete(row)
     session.commit()
+
+
+# ---- What Starship still needs ----
+@router.get("/api/checklist")
+def checklist_summary(session: Session = Depends(session_dep)):
+    return checklist.summary(session)
+
+
+@router.post("/api/checklist/bring-back")
+def checklist_bring_back(session: Session = Depends(session_dep)):
+    return checklist.bring_back(session)
+
+
+@router.post("/api/checklist/{key}/later")
+def checklist_later(key: str, session: Session = Depends(session_dep)):
+    return checklist.later(session, key)
+
+
+@router.post("/api/checklist/{key}/not-needed")
+def checklist_not_needed(key: str, session: Session = Depends(session_dep)):
+    try:
+        return checklist.not_needed(session, key)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 # ---- The path ----
