@@ -63,6 +63,8 @@ class ProjectTaskRequest(BaseModel):
     status: str = "todo"
     estimate_minutes: int | None = None
     due_date: date | None = None
+    kind: str = ""  # "", "work" (one-off), "ongoing" or "fixed" (a booked date)
+    start_time: str = ""
 
 
 class ProposedBlockRequest(BaseModel):

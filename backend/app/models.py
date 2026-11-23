@@ -33,6 +33,13 @@ class Project(SQLModel, table=True):
     expected_income_cents: Optional[int] = None
     expected_income_on: Optional[date] = None
     income_repeats_monthly: bool = False
+    # Every project is a quest. Quests can sit inside other quests, and active ones set the objective on Today.
+    parent_id: Optional[int] = Field(default=None, foreign_key="project.id", index=True)
+    quest_type: str = "side"  # main or side
+    quest_active: bool = False
+    pinned_task_id: Optional[int] = None  # A mission Marcus chose as this quest's objective.
+    target_cents: Optional[int] = None
+    target_period: str = "total"  # total or monthly
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
@@ -50,6 +57,7 @@ class Goal(SQLModel, table=True):
     # manual, monthly_income (3-month average of received income) or projects_shipped
     tracks: str = "manual"
     status: str = Field(default="active", index=True)
+    quest_id: Optional[int] = None  # The main quest this goal became.
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
@@ -93,13 +101,26 @@ class ProjectTask(SQLModel, table=True):
     status: str = Field(default="todo", index=True)
     estimate_minutes: Optional[int] = None
     due_date: Optional[date] = None
-    # "fixed" is a show, shoot or other booked date: it happens at a time and is never planned as work.
-    # Left empty, schedule.is_fixed infers it from the title.
+    # Tasks are missions. "fixed" is a show, shoot or other booked date: it happens at a time and is never planned as work.
+    # "ongoing" is work done in sessions until Marcus calls it finished, like writing a score.
+    # Left empty, schedule.is_fixed infers a booked date from the title; otherwise it's a one-off.
     kind: str = ""
     start_time: str = ""
+    logged_minutes: int = 0
+    last_session_on: Optional[date] = None
     source: str = "user"
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class MissionStep(SQLModel, table=True):
+    """A checklist item inside a mission."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    task_id: int = Field(foreign_key="projecttask.id", index=True)
+    title: str = Field(min_length=1, max_length=240)
+    done: bool = False
+    position: int = 0
+    created_at: datetime = Field(default_factory=now_utc)
 
 
 class Contact(SQLModel, table=True):

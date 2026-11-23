@@ -74,6 +74,8 @@ def project_tasks(project_id: int, session: Session = Depends(session_dep)):
 def add_project_task(project_id: int, body: ProjectTaskRequest, session: Session = Depends(session_dep)):
     if body.status not in {"todo", "in_progress", "blocked", "done"}:
         raise HTTPException(422, "Unsupported task status")
+    if body.kind not in {"", "work", "ongoing", "fixed"}:
+        raise HTTPException(422, "A mission is one-off, ongoing or a booked date")
     try:
         return tools.create_project_task(session, project_id, ProjectTask(**body.model_dump()), source="user")
     except ValueError as exc:

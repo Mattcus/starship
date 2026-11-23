@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Briefcase, CircleHelp, Compass, Flame, Inbox as InboxIcon, MessagesSquare, Search, Settings as SettingsIcon, Sparkles } from 'lucide-react';
 import { api, Counts, Crew, post, Project, SignInRequired, Unreachable } from './lib/api';
 import { Modal, Skeleton } from './components/ui';
@@ -75,6 +76,13 @@ function SignIn({ onDone }: { onDone: () => void }) {
 
 const RETRY_SECONDS = 10;
 
+/** Moving between sections cross-fades and slides, where the browser supports it. */
+function transition(update: () => void) {
+  const start = (document as Document & { startViewTransition?: (callback: () => void) => unknown }).startViewTransition;
+  if (!start || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { update(); return; }
+  start.call(document, () => flushSync(update));
+}
+
 function Offline({ onRetry }: { onRetry: () => void }) {
   useEffect(() => {
     const timer = window.setInterval(onRetry, RETRY_SECONDS * 1000);
@@ -124,9 +132,10 @@ function SearchOverlay({ onClose, onPick }: { onClose: () => void; onPick: (resu
 function Help({ onClose }: { onClose: () => void }) {
   return <Modal title="How Starship works" kicker="Help" onClose={onClose}>
     <div className="stack" style={{ gap: 12, fontSize: 14, color: 'var(--text-2)' }}>
-      <p><b>Today</b> shows the one next action, what matters now, your commitments, crew notes, goals and income.</p>
+      <p><b>Today</b> leads with your current objective: the next mission in your active quests. Complete it, or log a session on ongoing work, and the next one lands. Below are your other active quests, what's coming up, anything Starship needs from you, and your income.</p>
+      <p><b>Quests</b> live in Work. A quest can hold sub-quests and missions; missions are what you actually do, and can be one-off, ongoing (worked on in sessions until finished) or a booked date like a show. Steps are an optional checklist inside a mission. Mark the quests you're focused on as active.</p>
       <p><b>Chat</b> has Main Chat for the whole crew plus a private tab for each member. Crew members message you there on their own: morning and evening check-ins, follow-ups on applications, invoices and contacts. If a conversation needs a teammate, they'll propose moving it to Main Chat.</p>
-      <p><b>Work</b> holds projects, goals, the week planner, your calendar and money. <b>Plan my week</b> fits tasks into free time and waits for your approval before anything reaches iCloud.</p>
+      <p><b>Work</b> holds the quest log, the week planner, your calendar and money. <b>Plan my week</b> fits missions into free time and waits for your approval before anything reaches iCloud.</p>
       <p>Today also lists anything Starship still needs from you, such as a project with no tasks or a calendar it had to guess. Each one links to where you fix it, and disappears once you have. <b>Later</b> hides one for a week; <b>Not needed</b> stops it asking unless something new comes up.</p>
       <p><b>Inbox</b> collects reminders, discoveries, meetings and briefings. Anything the crew proposes waits for your approval.</p>
       <p>Press <span className="mono">/</span> or <span className="mono">⌘K</span> anywhere to search.</p>
@@ -242,16 +251,16 @@ export default function App() {
   }, []);
 
   const go = useCallback((section: Section, tab?: string) => {
-    setRoute(current => ({
+    transition(() => setRoute(current => ({
       ...current, section,
       ...(section === 'Work' ? { workTab: (tab as WorkTab) || current.workTab, projectId: null } : {}),
       ...(section === 'Opportunities' ? { opportunityTab: tab || '' } : {}),
       ...(section === 'Inbox' && tab ? { inboxTab: tab as InboxTab } : {}),
       ...(section === 'Settings' && tab ? { settingsTab: tab as SettingsTab } : {}),
-    }));
+    })));
     window.scrollTo({ top: 0 });
   }, []);
-  const openProject = useCallback((id: number) => { setRoute(current => ({ ...current, section: 'Work', workTab: 'projects', projectId: id })); window.scrollTo({ top: 0 }); }, []);
+  const openProject = useCallback((id: number) => { transition(() => setRoute(current => ({ ...current, section: 'Work', workTab: 'projects', projectId: id }))); window.scrollTo({ top: 0 }); }, []);
   const openChat = useCallback((memberId?: number | null, key?: string) => {
     setRoute(current => ({ ...current, section: 'Chat', chatKey: key || (memberId ? `member-${memberId}` : 'main') }));
   }, []);
@@ -263,7 +272,7 @@ export default function App() {
     setSearching(false);
     if (result.type === 'project') openProject(result.id);
     else if (result.type === 'task' && result.project_id) openProject(result.project_id);
-    else if (result.type === 'goal') go('Work', 'goals');
+    else if (result.type === 'goal') go('Work', 'projects');
     else if (result.type === 'opportunity' || result.type === 'contact') go('Opportunities');
     else if (result.type === 'memory') go('Settings', 'memory');
     else if (result.type === 'chat') openChat(null, result.conversation);
@@ -276,7 +285,7 @@ export default function App() {
   if (!authenticated) return <SignIn onDone={() => { setAuthenticated(true); void refresh(); }} />;
 
   const badge = (section: Section) => section === 'Chat' ? counts.chat_unread : section === 'Inbox' ? counts.inbox_unread + counts.approvals_pending : 0;
-  const crumb = route.section === 'Work' ? `Work / ${route.projectId ? 'Project' : route.workTab}` : route.section;
+  const crumb = route.section === 'Work' ? `Work / ${route.projectId ? 'Quest' : route.workTab === 'projects' || route.workTab === 'goals' ? 'Quests' : route.workTab}` : route.section;
 
   return <div className="shell">
     <aside className="sidebar">

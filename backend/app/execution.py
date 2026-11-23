@@ -165,6 +165,13 @@ def next_steps(session: Session, now: datetime | None = None) -> dict:
                             "detail": f"{suggested_project.priority.title()} priority · no open tasks recorded",
                             "date": None, "project_id": suggested_project.id}
                            if suggested_project else None)
+    # Active quests decide what to work on next. Without any, the suggestion above stands.
+    from . import quests
+    quest_board = quests.board(session, today)
+    if quest_board["has_active"]:
+        hero = quest_board["hero"]
+        work_suggestion = ({"kind": "task", "title": hero["title"], "detail": " · ".join(part for part in (hero["quest_title"], hero["detail"]) if part),
+                            "date": hero["due_date"], "project_id": hero["quest_id"]} if hero else None)
     all_tasks = session.exec(select(ProjectTask)).all()
     projects_finish = [finish_line(p, [task for task in all_tasks if task.project_id == p.id]) for p in current_projects]
     return {"generated_at": now.isoformat(), "calendar_fresh": calendar_fresh,

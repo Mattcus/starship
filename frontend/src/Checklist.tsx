@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, ClipboardCheck } from 'lucide-react';
 import { api, post } from './lib/api';
 import { Card, Notice, useLoad } from './components/ui';
 
@@ -9,9 +9,10 @@ type Data = { items: Item[]; set_aside: number };
 
 const SHOWN = 3;
 
-export default function Checklist({ nav }: { nav: { openProject: (id: number) => void; go: (section: Target['section'], tab?: string) => void } }) {
+export default function Checklist({ nav, collapsed }: { nav: { openProject: (id: number) => void; go: (section: Target['section'], tab?: string) => void }; collapsed?: boolean }) {
   const { data, setData } = useLoad(() => api<Data>('/checklist'));
   const [open, setOpen] = useState(false);
+  const [unfolded, setUnfolded] = useState(!collapsed);
   const [error, setError] = useState('');
   if (!data || (!data.items.length && !data.set_aside)) return null;
 
@@ -21,6 +22,10 @@ export default function Checklist({ nav }: { nav: { openProject: (id: number) =>
     try { setData(await post<Data>(path)); } catch (e) { setError((e as Error).message); }
   }
   const items = open ? data.items : data.items.slice(0, SHOWN);
+  // On Today it starts folded into one line, so it never crowds out the objective.
+  if (!unfolded) return data.items.length ? <button className="needs-you" onClick={() => setUnfolded(true)}>
+    <ClipboardCheck size={16} /><span className="grow"><b>{data.items.length} thing{data.items.length === 1 ? '' : 's'} to fill in or check</b>
+    <span className="sub">{data.items[0].title}</span></span><ChevronRight size={16} /></button> : null;
 
   return <Card kicker="Keeping Starship accurate" title={data.items.length ? `${data.items.length} thing${data.items.length === 1 ? '' : 's'} to fill in or check` : 'All filled in'}>
     {error && <Notice error>{error}</Notice>}

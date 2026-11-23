@@ -38,8 +38,18 @@ export type Project = {
   progress: number; deadline: string | null; deadline_status: string; scope_status: string; cadence: string;
   priority: string; tags: string; notes: string; goal_id: number | null; updated_at?: string;
   focus_from?: string | null; focus_until?: string | null; focus_all_in?: boolean; expected_income_cents?: number | null; expected_income_on?: string | null; income_repeats_monthly?: boolean;
+  parent_id?: number | null; quest_type?: 'main' | 'side'; quest_active?: boolean; pinned_task_id?: number | null; target_cents?: number | null; target_period?: 'total' | 'monthly';
 };
-export type Task = { id: number; project_id: number; title: string; section: string; description: string; status: string; estimate_minutes: number | null; due_date: string | null };
+/** The next mission for a quest: the objective shown on Today and on the quest's page. */
+export type Objective = { mission_id: number; title: string; detail: string; quest_id: number; quest_title: string; kind: string; status: string; pinned: boolean; next_step: string | null; due_date: string | null };
+export type QuestRow = Project & {
+  active_here: boolean; path: { id: number; title: string }[]; sub_quests: number[]; missions_open: number; missions_total_inside: number; missions_done_inside: number;
+  progress_inside: number; objective: Objective | null; earned_cents: number | null;
+};
+export type Board = { has_active: boolean; hero: Objective | null; quests: { quest_id: number; title: string; quest_type: string; priority: string; objective: Objective | null }[] };
+export type Step = { id: number; task_id: number; title: string; done: boolean; position: number };
+export type Task = { id: number; project_id: number; title: string; section: string; description: string; status: string; estimate_minutes: number | null; due_date: string | null;
+  kind?: string; start_time?: string; logged_minutes?: number; source?: string };
 export type Crew = {
   id: number; name: string; role: string; personality: string; description: string; avatar: string; color: string; backend: string;
   model_name: string; active: boolean; check_in_style: string; check_in_frequency: string; quiet_hours: string; permissions: string;

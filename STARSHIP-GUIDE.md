@@ -8,15 +8,9 @@ Do these in order. Each one makes something else smarter.
 
 1. **Fill in your pitch profile** (Opportunities → Pitch profile). Your skills and portfolio links are currently empty, and they're the biggest lever for opportunity scoring. List concrete skills ("orchestral and hybrid scoring", "Unreal Engine gameplay", "After Effects motion design", "musical theatre composition"), the kinds of work you want, and links to your best work. Adjust the scoring weights if, for example, flexibility matters more to you than income.
 2. **Set your money targets** (Work → Money → Targets). Enter the monthly creative income that would replace your day job, plus your monthly expenses. This turns the income chart into "how close am I?" and lets Maya talk about real progress.
-3. **Name 2–4 goals** (Work → Goals). For example:
-   - *Earn my living from creative work*: financial, tracks monthly income, target = your replacement figure.
-   - *Ship JetLance on Steam*: creative, tracks projects shipped.
-   - *Build a screen-composing career*: career, with a number you update, such as credits.
-   - *Protect my health while doing it*: wellbeing.
-
-   Write the **why** for each. The crew reads it and uses it when advising you.
-4. **Link every active project to a goal** (open the project → Edit project → Serves goal). Projects that serve no goal are the first candidates to pause.
-5. **Add time estimates to tasks.** The week planner uses them, and tasks without one are planned as one hour.
+3. **Shape your quests** (Work → Quests). Main quests are the big things you're working towards, such as *Earn my living from creative work*. Side quests are everything else. Any quest can sit inside another: *Earn my living* → *JetLance* → *Marketing*. Your old goals became main quests holding the projects that served them, so move things around with **Edit quest → Inside quest** until it matches how you think. Give a quest a money target if it should earn something.
+4. **Add missions, and choose their type.** Missions are the only things you actually do. A **one-off** is done in one go. An **ongoing** mission, like writing the Bravado score, is worked on in sessions until you tick it off; log each session and Starship keeps count. A **booked date** is a show, shoot or meeting that just happens. Inside any mission, add **steps** as a checklist. Then mark the quests you're focused on as **active**: they decide your objective.
+5. **Add time estimates to missions.** The week planner uses them, and missions without one are planned as one hour. For ongoing missions, put your usual session length.
    - **Set your creative hours** (Settings → System & AI → When you do creative work). The calendar then decides what's free inside them, so evenings after your day job count and rehearsals don't.
    - **Check what each calendar is for** on the same page: project work, day job, personal or reminders only. Starship makes a first guess.
 6. **Let the calendar sync.** Starship reads your iCloud calendars a minute after it starts and then every hour, so free time, "Coming up", the planner and clash checks stay current. Use Work → Calendar → Sync if you've just changed something and don't want to wait.
@@ -28,13 +22,13 @@ Do these in order. Each one makes something else smarter.
 
 **Morning, from Today:**
 - **Tell the crew your day**, in the box on Today or in any chat: "Bravado first, then a Georgy Girl run-through at home, then dress rehearsal tonight." Eleanor turns it into one plan card of commitments, calendar blocks and project notes. Untick what you don't want and approve once. Anything that clashes with your calendar starts unticked and says why. Give times if you want calendar blocks.
-- Or read the **Next action**. If it's right, tap **Commit to this today**; if not, type your own commitment. Pick one to three. Commitments are what the evening check-in asks about.
-- Glance at **What matters now** and the crew notes. It lists closing dates, project tasks and today's project sessions. Ordinary events, like dinner or the day job, stay off it. To have an event listed as something to prepare for, tap it in Work → Calendar and tick **Worth preparing for**.
-- Clear one or two items from **things to fill in or check**, when it appears. It lists what Starship still needs, like a project with no tasks, a calendar it guessed or opportunities to review, most urgent first. Each links to where you fix it and disappears once you have. **Later** hides one for a week. **Not needed** stops it asking unless something new comes up, and you can bring those back from the same card.
+- Read your **current objective**, the big line at the top. It's the next mission across your active quests: pinned ones first, then anything due soon, then whatever's already under way. Tap **Mission complete** and the next one lands, or **Log an hour** on ongoing work. To choose it yourself, open the mission and tap **Make this the objective**.
+- Glance at **Coming up** and the crew line. Coming up lists closing dates, booked dates and today's sessions. Ordinary events, like dinner or the day job, stay off it. To have an event listed as something to prepare for, tap it in Work → Calendar and tick **Worth preparing for**.
+- Open **things to fill in or check**, the folded line under Coming up, when it appears. It lists what Starship still needs, like a project with no tasks, a calendar it guessed or opportunities to review, most urgent first. Each links to where you fix it and disappears once you have. **Later** hides one for a week. **Not needed** stops it asking unless something new comes up, and you can bring those back from the same card.
 - Reply to the morning check-in in that crew member's chat tab, even with one line ("Doing the Bravado cue edits, 2 hours"). Replies give the crew context for tomorrow.
 
 **Evening:**
-- Tick off commitments, or tap **Let go** on ones that didn't happen. Missed is fine; it's a signal, not a judgement.
+- Tick off the missions you finished and log sessions on ongoing ones. Unfinished is fine; it's a signal, not a judgement.
 - Answer the evening check-in honestly. Patterns, like always dropping the same task, are exactly what Eleanor and Maya can help with.
 
 ## 3. The weekly rhythm

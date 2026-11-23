@@ -608,3 +608,213 @@ label.check-label, .edit-modal label.check-label { display: flex; flex-direction
 
 .offline-card { display: grid; gap: 12px; max-width: 420px; }
 .offline-card h2 { margin: 6px 0 0; }
+
+/* ======================================================================
+   Tactile layer: things have weight. Buttons sit on a lip and press down
+   onto it, cards are raised slabs, and new things slide into place.
+   ====================================================================== */
+:root {
+  --spring: cubic-bezier(.34, 1.4, .5, 1);
+  --press: 90ms;
+  --lip: 0 2px 0 rgb(8 5 10 / 55%);
+  --lip-flame: 0 3px 0 #b4550c;
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 7%);
+  --slab: inset 0 1px 0 rgb(255 255 255 / 5%), 0 1px 0 rgb(8 5 10 / 50%), 0 14px 30px rgb(8 5 10 / 32%);
+}
+
+.btn { box-shadow: var(--highlight), var(--lip); transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--press) var(--ease), box-shadow var(--press) var(--ease); }
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--highlight), 0 3px 0 rgb(8 5 10 / 55%); }
+.btn:active:not(:disabled) { transform: translateY(2px) scale(.985); box-shadow: var(--highlight), 0 0 0 rgb(8 5 10 / 55%); }
+.btn-primary { background: linear-gradient(#ffa040, var(--flame)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), var(--lip-flame); }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(#ffad55, #ff9330); box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 4px 0 #b4550c; }
+.btn-primary:active:not(:disabled) { transform: translateY(3px) scale(.985); box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 0 0 #b4550c; }
+.btn-quiet, .btn-ghost { box-shadow: none; }
+.btn-quiet:hover:not(:disabled), .btn-ghost:hover:not(:disabled) { transform: none; box-shadow: none; }
+.btn-quiet:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
+.btn-lg { min-height: 48px; padding: 0 20px; font-size: 16px; border-radius: 8px; }
+.icon-button, .nav-btn, .tab, .seg button, .filter-chip { transition: transform var(--press) var(--ease), background var(--fast) var(--ease), color var(--fast) var(--ease); }
+.icon-button:active, .nav-btn:active, .tab:active, .seg button:active, .filter-chip:active { transform: scale(.94); }
+.bottom-nav button { transition: transform var(--press) var(--ease), color var(--fast) var(--ease); }
+.bottom-nav button:active { transform: scale(.9); }
+.bottom-nav button.is-active svg { animation: pop 320ms var(--spring); }
+
+.card { box-shadow: var(--slab); border-top-color: rgb(255 255 255 / 9%); }
+button.list-row { transition: background var(--fast) var(--ease), transform var(--press) var(--ease); }
+button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%); }
+
+/* Pages and sections slide in, one after another. */
+.page { animation: page-rise 320ms var(--ease); }
+.page .stack > *, .page .today-grid > .stack > *, .quest-page > * { animation: rise 380ms var(--ease) backwards; }
+.page .stack > *:nth-child(2), .quest-page > *:nth-child(2) { animation-delay: 40ms; }
+.page .stack > *:nth-child(3), .quest-page > *:nth-child(3) { animation-delay: 80ms; }
+.page .stack > *:nth-child(4), .quest-page > *:nth-child(4) { animation-delay: 120ms; }
+.page .stack > *:nth-child(n+5), .quest-page > *:nth-child(n+5) { animation-delay: 160ms; }
+.tab.is-active { animation: pop 300ms var(--spring); }
+@keyframes page-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(.92); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes land { 0% { opacity: 0; transform: translateY(18px) scale(.98); } 70% { opacity: 1; transform: translateY(-3px); } 100% { transform: none; } }
+::view-transition-old(root) { animation: 140ms var(--ease) both fade-out; }
+::view-transition-new(root) { animation: 260ms var(--ease) both page-rise; }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* ---------- The objective ---------- */
+.objective-hero {
+  position: relative; overflow: hidden;
+  margin-bottom: 22px; padding: 26px 26px 22px;
+  border-radius: 14px; border: 1px solid rgb(255 138 36 / 35%);
+  background: radial-gradient(120% 140% at 0% 0%, rgb(255 138 36 / 16%), transparent 55%), linear-gradient(180deg, #3d343f, #2f2831);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 4px 0 rgb(8 5 10 / 60%), 0 24px 50px rgb(8 5 10 / 40%);
+}
+.objective-hero .kicker { display: inline-flex; align-items: center; gap: 6px; color: var(--flame-text); }
+.objective-title {
+  margin: 10px 0 8px; max-width: 22ch;
+  font: 700 clamp(30px, 5.4vw, 48px)/1.05 var(--font-head); letter-spacing: -.02em; color: var(--ivory);
+  animation: land 520ms var(--spring) backwards;
+}
+.objective-title.is-empty { font-size: clamp(22px, 3.6vw, 30px); max-width: 30ch; }
+.objective-detail { color: var(--text-2); font-size: 15px; max-width: 60ch; }
+.objective-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.objective-hint { margin-top: 12px; max-width: 60ch; }
+.objective-log {
+  position: absolute; top: 18px; right: 18px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 999px; background: rgb(0 0 0 / 18%); color: var(--text-2);
+  font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: .06em;
+  transition: transform var(--press) var(--ease), color var(--fast) var(--ease);
+}
+.objective-log:hover { color: var(--text); }
+.objective-log:active { transform: scale(.95); }
+.objective-hero.is-landing .objective-title, .objective-hero.is-landing .objective-detail { animation: land 520ms var(--spring) backwards; }
+.objective-banner {
+  padding: 20px; border-radius: 12px; border: 1px solid rgb(255 138 36 / 30%);
+  background: linear-gradient(180deg, rgb(255 138 36 / 10%), transparent), var(--surface-2); box-shadow: var(--slab);
+  display: grid; gap: 8px; justify-items: start;
+}
+.objective-banner h2 { font: 700 clamp(22px, 3.4vw, 30px)/1.1 var(--font-head); letter-spacing: -.01em; }
+
+.today-section { display: grid; gap: 10px; }
+.tile-list { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r-lg); box-shadow: var(--slab); padding: 0 14px; }
+.kind-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--surface-3); color: var(--flame-text); flex: none; }
+
+.tally {
+  display: grid; gap: 6px; text-align: left; width: 100%; padding: 20px;
+  border-radius: 14px; border: 1px solid rgb(244 201 46 / 28%); color: inherit;
+  background: radial-gradient(120% 120% at 100% 0%, rgb(244 201 46 / 12%), transparent 60%), var(--surface-2);
+  box-shadow: var(--slab); transition: transform var(--press) var(--ease);
+}
+.tally:active { transform: scale(.985); }
+.tally .kicker { color: var(--gold); }
+.tally-figure { font: 700 clamp(38px, 6vw, 54px)/1 var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.tally-bars { display: flex; align-items: flex-end; gap: 4px; height: 38px; margin-top: 8px; }
+.tally-bars i { flex: 1; border-radius: 3px 3px 1px 1px; background: rgb(244 201 46 / 55%); animation: grow 600ms var(--ease) backwards; transform-origin: bottom; }
+.tally-bars i:last-child { background: var(--gold); }
+@keyframes grow { from { transform: scaleY(0); } }
+.mini-stats { display: flex; gap: 10px; }
+.mini-stats > * { flex: 1; display: grid; gap: 4px; padding: 14px; border-radius: var(--r-lg); border: 1px solid var(--line-soft); background: var(--surface-2); box-shadow: var(--slab); text-align: left; color: inherit; }
+.mini-stats b { font: 700 22px var(--font-head); }
+.crew-line { display: flex; gap: 12px; padding: 16px; border-radius: var(--r-lg); border: 1px solid var(--line-soft); background: var(--surface-2); box-shadow: var(--slab); }
+.crew-line p { margin: 4px 0 2px; color: var(--text-2); font-size: 14px; }
+.needs-you {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; color: inherit;
+  border-radius: var(--r-lg); border: 1px dashed var(--line); background: rgb(0 0 0 / 12%); transition: transform var(--press) var(--ease), background var(--fast) var(--ease);
+}
+.needs-you:hover { background: rgb(255 255 255 / 3%); }
+.needs-you:active { transform: scale(.99); }
+.needs-you .grow { flex: 1; min-width: 0; }
+.needs-you .sub { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Quest log ---------- */
+.quest-active-strip { display: grid; gap: 10px; }
+.quest-active-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.quest-active-card {
+  display: grid; gap: 6px; align-content: start; text-align: left; color: inherit; padding: 16px;
+  border-radius: 12px; border: 1px solid var(--line-soft); border-left: 3px solid var(--flame);
+  background: var(--surface-2); box-shadow: var(--slab); transition: transform var(--press) var(--ease), border-color var(--fast) var(--ease);
+}
+.quest-active-card:hover { transform: translateY(-2px); }
+.quest-active-card:active { transform: translateY(1px) scale(.99); }
+.quest-active-card b { font: 600 17px/1.2 var(--font-head); }
+.quest-active-objective { color: var(--text-2); font-size: 14px; }
+.quest-tree { display: grid; gap: 8px; margin-top: 6px; }
+.quest-group { margin-top: 10px; }
+.quest-children { display: grid; gap: 8px; margin: 8px 0 0 18px; padding-left: 12px; border-left: 1px dashed var(--line); animation: unfold 260ms var(--ease); }
+.quest-card {
+  display: flex; align-items: center; gap: 10px; padding: 14px; cursor: pointer;
+  border-radius: 10px; border: 1px solid var(--line-soft); background: var(--surface-1); box-shadow: var(--highlight), var(--lip);
+  transition: transform var(--press) var(--ease), border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.quest-card:hover { background: rgb(255 255 255 / 2%); border-color: var(--line); }
+.quest-card:active { transform: translateY(2px); box-shadow: var(--highlight); }
+.quest-card.is-active { border-color: rgb(255 138 36 / 45%); }
+.quest-card.is-finished { opacity: .6; }
+.quest-card-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.quest-card-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quest-card-title b { font: 600 16px/1.2 var(--font-head); }
+.quest-objective { color: var(--text-2); font-size: 14px; }
+.quest-expand { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; background: var(--surface-3); color: var(--text-2); transition: transform var(--med) var(--spring); }
+.quest-expand.is-open { transform: rotate(90deg); }
+.quest-expand-spacer { width: 28px; flex: none; }
+.active-toggle {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2);
+  font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: .05em;
+  box-shadow: var(--highlight), var(--lip); transition: transform var(--press) var(--ease), background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.active-toggle:active { transform: translateY(2px) scale(.96); box-shadow: var(--highlight); }
+.active-toggle.is-on { background: var(--flame-wash); border-color: rgb(255 138 36 / 55%); color: var(--flame-text); }
+.active-toggle.is-on svg { animation: pop 320ms var(--spring); }
+.active-toggle.is-large { padding: 10px 16px; font-size: 13px; }
+
+/* ---------- Quest page ---------- */
+.quest-page { display: grid; gap: var(--gap); }
+.quest-page .card + .card { margin-top: 0; }
+.quest-crumbs { display: flex; flex-wrap: wrap; gap: 4px; }
+.quest-hero { display: grid; gap: 8px; padding: 22px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); box-shadow: var(--slab); }
+.quest-hero.is-main { border-color: rgb(244 201 46 / 35%); background: radial-gradient(120% 140% at 0% 0%, rgb(244 201 46 / 10%), transparent 55%), var(--surface-2); }
+.quest-hero h1 { font: 700 clamp(28px, 5vw, 40px)/1.05 var(--font-head); letter-spacing: -.02em; }
+.quest-hero-actions { margin-top: 4px; }
+.quest-hero-progress { display: grid; gap: 6px; margin-top: 6px; }
+.mission-list { display: grid; gap: 8px; }
+.mission { border-radius: 10px; border: 1px solid var(--line-soft); background: var(--surface-1); box-shadow: var(--highlight), var(--lip); overflow: hidden; transition: border-color var(--fast) var(--ease); }
+.mission.is-open { border-color: var(--line); }
+.mission.is-pinned { border-color: rgb(255 138 36 / 50%); }
+.mission.is-done { opacity: .6; }
+.mission-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.mission-check { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); transition: transform var(--press) var(--spring), background var(--fast) var(--ease); }
+.mission-check:active { transform: scale(.85); }
+.mission-check.is-done { background: var(--teal-wash); color: var(--teal-text); border-color: transparent; animation: pop 320ms var(--spring); }
+.mission-title { flex: 1; min-width: 0; display: grid; gap: 4px; text-align: left; border: 0; background: none; color: inherit; padding: 4px 0; }
+.mission-title b { font-weight: 600; font-size: 15px; }
+.mission.is-done .mission-title b { text-decoration: line-through; text-decoration-color: var(--muted); }
+.mission-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 400 12px/1.4 var(--font-mono); color: var(--muted); }
+.mission-caret { color: var(--muted); transition: transform var(--med) var(--spring); flex: none; }
+.mission.is-open .mission-caret { transform: rotate(180deg); }
+.mission-steps-bar { height: 3px; background: var(--surface-3); }
+.mission-steps-bar span { display: block; height: 100%; background: var(--teal); transition: width var(--med) var(--ease); }
+.mission-body { display: grid; gap: 12px; padding: 4px 14px 14px 56px; animation: unfold 240ms var(--ease); }
+.mission-sessions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mission-sessions .kicker { display: inline-flex; align-items: center; gap: 5px; }
+.mission-step-list { display: grid; gap: 4px; }
+.mission-step { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; font-size: 14px; color: var(--text); }
+.mission-step:hover { background: rgb(255 255 255 / 3%); }
+.mission-step span { flex: 1; }
+.mission-step.is-done span { color: var(--muted); text-decoration: line-through; }
+.mission-step .icon-button { width: 28px; height: 28px; opacity: .5; }
+.mission-step-add { display: flex; gap: 8px; }
+.mission-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.mission-add { display: flex; gap: 8px; margin-top: 12px; }
+.mission-add input { flex: 1; }
+.mission-add select { width: auto; }
+
+@media (max-width: 640px) {
+  .objective-hero { padding: 22px 18px 18px; }
+  .objective-log { position: static; margin-top: 16px; }
+  .objective-actions .btn { flex: 1; }
+  .mission-body { padding-left: 14px; }
+  .mission-add { flex-wrap: wrap; }
+  .mission-add input { flex-basis: 100%; }
+  .quest-children { margin-left: 6px; padding-left: 8px; }
+  .mini-stats { flex-wrap: wrap; }
+}

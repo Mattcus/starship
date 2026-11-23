@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlmodel import Session, select
 
 from . import calendar_service
-from .models import CalendarEvent, ChatMessage, ChatThread, Contact, CrewMember, Meeting, Memory, Nudge, Opportunity, ProactiveReview, Project, ProjectTask, ProposedBlock
+from .models import CalendarEvent, ChatMessage, ChatThread, Contact, CrewMember, Meeting, Memory, MissionStep, Nudge, Opportunity, ProactiveReview, Project, ProjectTask, ProposedBlock
 
 
 def _sync_project_memory(session: Session, project: Project) -> None:
@@ -195,10 +195,16 @@ def delete_project(session: Session, project_id: int) -> bool:
     project = session.get(Project, project_id)
     if project is None:
         return False
+    # Sub-quests move up a level rather than disappearing with their parent.
+    for child in session.exec(select(Project).where(Project.parent_id == project_id)).all():
+        child.parent_id = project.parent_id
+        session.add(child)
     for task in session.exec(select(ProjectTask).where(ProjectTask.project_id == project_id)).all():
         for block in session.exec(select(ProposedBlock).where(ProposedBlock.task_id == task.id)).all():
             block.task_id = None
             session.add(block)
+        for step in session.exec(select(MissionStep).where(MissionStep.task_id == task.id)).all():
+            session.delete(step)
         session.delete(task)
     for block in session.exec(select(ProposedBlock).where(ProposedBlock.project_id == project_id)).all():
         block.project_id = None
@@ -291,6 +297,8 @@ def delete_project_task(session: Session, task_id: int) -> bool:
     if task is None:
         return False
     project = get_project(session, task.project_id)
+    for step in session.exec(select(MissionStep).where(MissionStep.task_id == task_id)).all():
+        session.delete(step)
     for block in session.exec(select(ProposedBlock).where(ProposedBlock.task_id == task_id)).all():
         block.task_id = None
         session.add(block)

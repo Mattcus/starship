@@ -7,7 +7,7 @@ from typing import Callable
 from sqlmodel import Session, delete, select
 
 from . import calendar_service, crew_life, schedule, tools
-from .models import (CalendarEvent, CalendarSyncStatus, ChecklistHold, Credit, FinancialProfile, Goal, Opportunity, OpportunitySource,
+from .models import (CalendarEvent, CalendarSyncStatus, ChecklistHold, Credit, FinancialProfile, Opportunity, OpportunitySource,
                      PastIncome, Project, ProposedBlock, PushSubscription, ScheduleSettings, UserProfile)
 
 LATER_DAYS = 7
@@ -147,10 +147,10 @@ def _projects(session: Session, checks: _Checks) -> None:
         fresh, f"Make {_names([by_id[int(m)].title for m in fresh])} your main focus?",
         "Booked dates are coming up. As main focus, other work is limited to your spare time until the end date you set.", "Open project"))
     checks.add("project-tasks", 45, [str(p.id) for p in no_tasks], lambda fresh: project_item(
-        fresh, f"{_plural(len(fresh), 'project')} with no tasks",
-        f"{_names([by_id[int(m)].title for m in fresh])}. The crew can't suggest a next step or plan time until there's a task.", "Add tasks"))
+        fresh, f"{_plural(len(fresh), 'quest')} with no missions",
+        f"{_names([by_id[int(m)].title for m in fresh])}. The crew can't suggest a next step or plan time until there's a mission.", "Add missions"))
     checks.add("task-estimates", 80, [str(key) for key in no_estimates], lambda fresh: project_item(
-        fresh, f"{_plural(len(fresh), 'project')} with next tasks missing time estimates",
+        fresh, f"{_plural(len(fresh), 'quest')} with next missions missing time estimates",
         f"{_names([by_id[int(m)].title for m in fresh])}. Estimates help Starship work out how much fits in your week.", "Add estimates"))
 
 
@@ -236,10 +236,6 @@ def _details(session: Session, checks: _Checks) -> None:
         checks.add("project-income", 59, SELF, lambda _: {
             "title": "No project has an expected income", "detail": "Add what your projects could earn, in each project's details, so the forecast can include them.",
             "action": _go("Open projects", "Work", "projects")})
-    if not session.exec(select(Goal.id).where(Goal.status == "active").limit(1)).first():
-        checks.add("goals", 60, SELF, lambda _: {
-            "title": "No goals set", "detail": "Goals let the crew connect your projects and income to where you're heading.",
-            "action": _go("Add a goal", "Work", "goals")})
     if not session.exec(select(PushSubscription.id).limit(1)).first():
         checks.add("notifications", 70, SELF, lambda _: {
             "title": "Notifications aren't on for any device", "detail": "Crew check-ins and closing-date reminders can't reach you outside the app.",
