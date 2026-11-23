@@ -1,11 +1,11 @@
 """Quick responses, the weekly review, opportunity work-back plans and sharing into Starship."""
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from .. import capture, crew_life, quick_actions, weekly_review, workback
+from .. import capture, crew_life, quick_actions, weekly_review, widget, workback
 from ..models import Nudge, Opportunity, WeeklyReview
 from .common import require_auth, session_dep
 
@@ -94,3 +94,29 @@ async def capture_item(body: CaptureRequest, background_tasks: BackgroundTasks, 
         raise HTTPException(422, "Nothing was shared.")
     background_tasks.add_task(capture.process, url, text)
     return {"status": "received", "message": "Sent to Starship. You'll get a notification when it's in your pipeline."}
+
+
+# ---- Home screen widget (Scriptable) ----
+@router.get("/api/widget/status", dependencies=[Depends(require_auth)])
+def widget_status(session: Session = Depends(session_dep)):
+    return widget.status(session)
+
+
+@router.post("/api/widget/key", dependencies=[Depends(require_auth)])
+def widget_key(request: Request, session: Session = Depends(session_dep)):
+    token = widget.new_token(session)
+    address = widget.phone_address(str(request.base_url))
+    return {"address": address, "script": widget.script(address, token), **widget.status(session)}
+
+
+@router.delete("/api/widget/key", status_code=204, dependencies=[Depends(require_auth)])
+def widget_revoke(session: Session = Depends(session_dep)):
+    widget.revoke(session)
+
+
+@router.get("/api/widget")
+def widget_summary(authorization: str = Header(default=""), session: Session = Depends(session_dep)):
+    """Read with the widget key rather than a sign-in, since a widget can't sign in."""
+    if not widget.token_valid(session, authorization.removeprefix("Bearer ").strip()):
+        raise HTTPException(401, "This widget key isn't valid. Make a new one in Starship's Settings.")
+    return widget.summary(session)

@@ -485,6 +485,8 @@ class NotificationSettings(SQLModel, table=True):
     team_chat_last_read_at: Optional[datetime] = None
     chat_model: str = "claude"
     capture_token_hash: str = ""
+    widget_token_hash: str = ""
+    widget_last_used_at: Optional[datetime] = None
     vapid_private_key: str = ""
     vapid_public_key: str = ""
 
