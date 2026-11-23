@@ -165,7 +165,7 @@ def _opportunities(session: Session, checks: _Checks, now: datetime) -> None:
         return {"title": f"{_plural(len(items), 'opportunity', 'opportunities')} to review",
                 "detail": f"{_plural(len(closing), 'closes', 'close')} within a week: {_names([row.title for row in closing], 2)}." if closing
                 else "Decide: Interested or Not this time, so the crew knows what to focus on.",
-                "action": _go("Review", "Opportunities", "view:decide")}
+                "action": _go("Review", "Opportunities", "discover")}
     checks.add("opportunity-review", 25, [str(row.id) for row in new], review, can_ignore=False)
 
     unheard = [row for row in rows if row.pipeline_stage in {"applied", "follow_up"} and now - _aware(row.updated_at) > timedelta(days=UNHEARD_DAYS)]

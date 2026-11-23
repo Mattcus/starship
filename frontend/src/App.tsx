@@ -311,7 +311,7 @@ export default function App() {
         {route.section === 'Chat' && <Chat crew={crew} projects={projects} initialKey={route.chatKey} onSelect={selectChat} onOpenProject={openProject} onChanged={onChanged} />}
         {route.section === 'Work' && <Work onOpenOpportunities={() => setRoute(current => ({ ...current, section: 'Opportunities', projectId: null }))} tab={route.workTab} setTab={tab => setRoute(current => ({ ...current, workTab: tab, projectId: null }))}
           projects={projects} projectId={route.projectId} setProjectId={id => setRoute(current => ({ ...current, projectId: id }))} onChanged={onChanged} />}
-        {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} shared={shared} initialTab={route.opportunityTab} />}
+        {route.section === 'Opportunities' && <OpportunityPage projects={projects} request={api} crew={crew} shared={shared} initialTab={route.opportunityTab} onOpenQuest={openProject} />}
         {route.section === 'Inbox' && <Inbox tab={route.inboxTab} setTab={tab => setRoute(current => ({ ...current, inboxTab: tab }))} crew={crew} projects={projects} nav={nav} onChanged={refreshCounts} />}
         {route.section === 'Settings' && <Settings tab={route.settingsTab} setTab={tab => setRoute(current => ({ ...current, settingsTab: tab }))} crew={crew} onChanged={onChanged}
           onSignOut={signOut} onOpenChat={id => openChat(id)} goInbox={() => go('Inbox')} goOpportunities={() => go('Opportunities')} goCalendar={() => go('Work', 'calendar')} />}

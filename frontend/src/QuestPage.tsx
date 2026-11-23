@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Circle, Pin, Plus, Timer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Circle, Pin, Plus, Sparkles, Timer, Trash2 } from 'lucide-react';
 import { api, del, money, patch, post, QuestRow, Step, Task } from './lib/api';
 import { Card, Empty, Notice, Progress, Skeleton } from './components/ui';
 import { ActiveToggle } from './QuestLog';
+import { OpportunityBrief } from './OpportunityCards';
 
 type Receipt = { id: number; amount_cents: number; received_on: string; receipt_type: string; note: string };
 
@@ -12,7 +13,7 @@ const KIND_LABEL: Record<string, string> = { one_off: 'One-off', ongoing: 'Ongoi
 const SESSIONS = [30, 60, 120];
 const hours = (minutes: number) => minutes >= 60 ? `${(minutes / 60).toFixed(minutes % 60 ? 1 : 0)}h` : `${minutes}m`;
 
-function MissionCard({ task, steps, pinned, onChanged }: { task: Task; steps: Step[]; pinned: boolean; onChanged: () => void }) {
+function MissionCard({ task, steps, pinned, onChanged, onBrief }: { task: Task; steps: Step[]; pinned: boolean; onChanged: () => void; onBrief?: () => void }) {
   const [open, setOpen] = useState(false);
   const [stepTitle, setStepTitle] = useState('');
   const [error, setError] = useState('');
@@ -35,7 +36,7 @@ function MissionCard({ task, steps, pinned, onChanged }: { task: Task; steps: St
       <button className="mission-title" onClick={() => setOpen(!open)} aria-expanded={open}>
         <b>{task.title}</b>
         <span className="mission-facts">{kind !== 'one_off' && <span className={'chip' + (kind === 'fixed' ? ' gold' : ' teal')}>{KIND_LABEL[kind]}</span>}
-          {pinned && <span className="chip flame">Objective</span>}{facts.join(' · ')}</span>
+          {pinned && <span className="chip flame">Objective</span>}{onBrief && <span className="chip gold">Opportunity</span>}{facts.join(' · ')}</span>
       </button>
       <ChevronDown size={16} className="mission-caret" />
     </div>
@@ -67,6 +68,7 @@ function MissionCard({ task, steps, pinned, onChanged }: { task: Task; steps: St
           onBlur={event => { const value = event.target.value ? Number(event.target.value) : null; if (value !== task.estimate_minutes) void update({ estimate_minutes: value }); }} /></label>
       </div>
       <div className="row">
+        {onBrief && <button className="btn btn-sm" onClick={onBrief}><Sparkles size={14} /> Opportunity brief</button>}
         {kind !== 'fixed' && !done && <button className="btn btn-sm" onClick={() => run(() => post(`/project-tasks/${task.id}/pin`))}><Pin size={14} /> {pinned ? 'Unpin objective' : 'Make this the objective'}</button>}
         <span className="spacer" />
         <button className="btn btn-quiet btn-sm" onClick={() => { if (window.confirm(`Delete the mission “${task.title}”?`)) void run(() => del(`/project-tasks/${task.id}`)); }}><Trash2 size={14} /> Delete</button>
@@ -88,11 +90,14 @@ export default function QuestPage({ questId, onBack, onOpen, onEdit, onNewSubQue
   const [kind, setKind] = useState('one_off');
   const [showDone, setShowDone] = useState(false);
   const [error, setError] = useState('');
+  const [linked, setLinked] = useState<{ id: number; title: string; task_id: number | null; stage: string }[]>([]);
+  const [brief, setBrief] = useState<number | null>(null);
   async function load() {
     try {
-      const [rows, missionRows, stepRows, income] = await Promise.all([api<QuestRow[]>('/quests'), api<Task[]>(`/projects/${questId}/tasks`), api<Step[]>(`/projects/${questId}/steps`),
-        api<{ entries: Receipt[] }>(`/execution/income?project_id=${questId}`).catch(() => ({ entries: [] }))]);
-      setLog(rows); setTasks(missionRows); setSteps(stepRows); setReceipts(Array.isArray(income.entries) ? income.entries : []);
+      const [rows, missionRows, stepRows, income, opportunities] = await Promise.all([api<QuestRow[]>('/quests'), api<Task[]>(`/projects/${questId}/tasks`), api<Step[]>(`/projects/${questId}/steps`),
+        api<{ entries: Receipt[] }>(`/execution/income?project_id=${questId}`).catch(() => ({ entries: [] })),
+        api<{ id: number; title: string; task_id: number | null; stage: string }[]>(`/projects/${questId}/opportunities`).catch(() => [])]);
+      setLog(rows); setTasks(missionRows); setSteps(stepRows); setReceipts(Array.isArray(income.entries) ? income.entries : []); setLinked(opportunities);
     } catch (e) { setError((e as Error).message); }
   }
   useEffect(() => { void load(); }, [questId]);
@@ -106,6 +111,7 @@ export default function QuestPage({ questId, onBack, onOpen, onEdit, onNewSubQue
   const finished = tasks.filter(task => task.status === 'done');
   const objective = quest.objective;
   const earned = receipts.reduce((sum, row) => sum + row.amount_cents, 0);
+  const briefFor = (task: Task) => { const found = linked.find(row => row.task_id === task.id); return found ? () => setBrief(found.id) : undefined; };
 
   async function addMission(event: React.FormEvent) {
     event.preventDefault();
@@ -152,7 +158,7 @@ export default function QuestPage({ questId, onBack, onOpen, onEdit, onNewSubQue
 
     <Card kicker="The work" title="Missions" action={subQuests.length === 0 && quest.quest_type !== 'main' ? <button className="btn btn-quiet btn-sm" onClick={() => onNewSubQuest(quest)}><Plus size={14} /> Sub-quest</button> : undefined}>
       {open.length ? <div className="mission-list">{open.map(task => <MissionCard key={task.id} task={task} steps={steps.filter(step => step.task_id === task.id)}
-        pinned={quest.pinned_task_id === task.id} onChanged={changed} />)}</div>
+        pinned={quest.pinned_task_id === task.id} onChanged={changed} onBrief={briefFor(task)} />)}</div>
         : <Empty title="No open missions">{finished.length ? 'Everything here is done. Add the next mission, or mark the quest finished.' : 'Add the first mission below.'}</Empty>}
       <form className="mission-add" onSubmit={addMission}>
         <input value={title} onChange={event => setTitle(event.target.value)} placeholder="Add a mission…" aria-label="New mission" maxLength={240} />
@@ -165,6 +171,13 @@ export default function QuestPage({ questId, onBack, onOpen, onEdit, onNewSubQue
         {showDone && <div className="mission-list">{finished.map(task => <MissionCard key={task.id} task={task} steps={steps.filter(step => step.task_id === task.id)} pinned={false} onChanged={changed} />)}</div>}
       </>}
     </Card>
+
+    {linked.some(row => !row.task_id || !tasks.some(task => task.id === row.task_id)) && <Card kicker="Linked" title="Opportunities">
+      <div className="list">{linked.filter(row => !row.task_id || !tasks.some(task => task.id === row.task_id)).map(row => <button key={row.id} className="list-row" onClick={() => setBrief(row.id)}>
+        <span className="grow">{row.title}<span className="sub">{row.stage}</span></span><Sparkles size={14} /></button>)}</div>
+    </Card>}
+
+    {brief && <OpportunityBrief id={brief} request={api} crew={[]} quests={log} onClose={() => setBrief(null)} onChanged={changed} onOpenQuest={onOpen} />}
 
     <Card kicker="Money" title={quest.target_cents ? `${money(quest.earned_cents || 0)} of ${money(quest.target_cents)}${quest.target_period === 'monthly' ? ' this month' : ''}` : `${money(earned)} earned`}>
       {quest.target_cents ? <Progress value={Math.min(100, ((quest.earned_cents || 0) * 100) / quest.target_cents)} tone="gold" /> : null}

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from .. import applications, checklist, crew_life, path, schedule
+from .. import applications, checklist, crew_life, opportunity_cards, path, schedule
 from ..models import CalendarRole, Credit, EventRule, FinancialProfile, Opportunity, PastIncome, Project, ScheduleSettings
 from .common import require_auth, session_dep
 
@@ -123,6 +123,56 @@ class OutcomeRequest(BaseModel):
 
 class MergeRequest(BaseModel):
     other_id: int
+
+
+class DecideRequest(BaseModel):
+    decision: str
+    revisit_on: date | None = None
+    reason: str = Field(default="", max_length=300)
+
+
+class ActivateRequest(BaseModel):
+    quest_id: int | None = None
+
+
+@router.get("/api/opportunities/deck")
+def opportunity_deck(session: Session = Depends(session_dep)):
+    """New opportunities as quick cards to decide on."""
+    return opportunity_cards.cards(session, "new")
+
+
+@router.get("/api/opportunities/interested")
+def opportunities_interested(session: Session = Depends(session_dep)):
+    return opportunity_cards.cards(session, "interested")
+
+
+@router.get("/api/opportunities/{opportunity_id}/brief")
+def opportunity_brief(opportunity_id: int, session: Session = Depends(session_dep)):
+    return opportunity_cards.brief(session, _opportunity(session, opportunity_id))
+
+
+@router.post("/api/opportunities/{opportunity_id}/decide")
+def decide_opportunity(opportunity_id: int, body: DecideRequest, session: Session = Depends(session_dep)):
+    try:
+        item = opportunity_cards.decide(session, _opportunity(session, opportunity_id), body.decision, body.revisit_on, body.reason)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"id": item.id, "stage": item.pipeline_stage}
+
+
+@router.post("/api/opportunities/{opportunity_id}/activate")
+def activate_opportunity(opportunity_id: int, body: ActivateRequest, session: Session = Depends(session_dep)):
+    try:
+        return opportunity_cards.activate(session, _opportunity(session, opportunity_id), body.quest_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/api/projects/{quest_id}/opportunities")
+def quest_opportunities(quest_id: int, session: Session = Depends(session_dep)):
+    """Opportunities linked to a quest, so its missions can open their brief."""
+    rows = session.exec(select(Opportunity).where(Opportunity.project_id == quest_id)).all()
+    return [{"id": row.id, "title": row.title, "task_id": row.task_id, "stage": row.pipeline_stage} for row in rows]
 
 
 @router.get("/api/opportunities/time-checks")

@@ -189,6 +189,7 @@ class Opportunity(SQLModel, table=True):
     outcome_value_cents: Optional[int] = None
     expected_value_cents: Optional[int] = None
     application_pack: str = ""
+    task_id: Optional[int] = None  # The mission made when Marcus activated it.
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
