@@ -605,3 +605,6 @@ label.check-label, .edit-modal label.check-label { display: flex; flex-direction
   .calendar-role-row { flex-wrap: wrap; }
   .calendar-role-row > .grow { flex-basis: 100%; }
 }
+
+.offline-card { display: grid; gap: 12px; max-width: 420px; }
+.offline-card h2 { margin: 6px 0 0; }

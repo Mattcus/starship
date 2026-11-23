@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, CircleHelp, Compass, Flame, Inbox as InboxIcon, MessagesSquare, Search, Settings as SettingsIcon, Sparkles } from 'lucide-react';
-import { api, Counts, Crew, post, Project, SignInRequired } from './lib/api';
+import { api, Counts, Crew, post, Project, SignInRequired, Unreachable } from './lib/api';
 import { Modal, Skeleton } from './components/ui';
 import Today from './pages/Today';
 import QuickSheet from './QuickSheet';
@@ -73,6 +73,24 @@ function SignIn({ onDone }: { onDone: () => void }) {
   </form></main>;
 }
 
+const RETRY_SECONDS = 10;
+
+function Offline({ onRetry }: { onRetry: () => void }) {
+  useEffect(() => {
+    const timer = window.setInterval(onRetry, RETRY_SECONDS * 1000);
+    const onOnline = () => onRetry();
+    window.addEventListener('online', onOnline);
+    return () => { window.clearInterval(timer); window.removeEventListener('online', onOnline); };
+  }, [onRetry]);
+  return <main className="signin"><div className="card offline-card">
+    <div className="sidebar-brand" style={{ padding: 0 }}><span className="mark"><Flame size={18} /></span><div><b>STARSHIP</b><span>FLAMMINGTON STUDIOS</span></div></div>
+    <h2>Can't reach Starship</h2>
+    <p className="muted">Starship runs on your Mac, and it isn't answering. Check that the Mac is on and awake, that Tailscale is connected on both devices, and that the flame in the Mac's menu bar is filled in.</p>
+    <p className="meta">Trying again every {RETRY_SECONDS} seconds.</p>
+    <button className="btn btn-primary" onClick={onRetry}>Try now</button>
+  </div></main>;
+}
+
 function SearchOverlay({ onClose, onPick }: { onClose: () => void; onPick: (result: SearchResult) => void }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -126,6 +144,7 @@ const NAV: { section: Section; label: string; Icon: typeof Compass }[] = [
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
   const [route, setRoute] = useState<Route>(routeFromUrl);
   const [shared] = useState(sharedFromUrl);
   const [quickId, setQuickId] = useState(() => Number(new URLSearchParams(location.search).get('quick')) || 0);
@@ -138,13 +157,16 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const first = useRef(true);
 
-  const handle = useCallback((error: unknown) => { if (error instanceof SignInRequired) setAuthenticated(false); }, []);
+  const handle = useCallback((error: unknown) => {
+    if (error instanceof SignInRequired) setAuthenticated(false);
+    if (error instanceof Unreachable) setUnreachable(true);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
       const [projectRows, crewRows, countRows] = await Promise.all([api<Project[]>('/projects'), api<Crew[]>('/crew'), api<Counts>('/counts')]);
-      setProjects(projectRows); setCrew(crewRows); setCounts(countRows); setAuthenticated(true);
-    } catch (error) { handle(error); if (!(error instanceof SignInRequired)) setAuthenticated(true); }
+      setProjects(projectRows); setCrew(crewRows); setCounts(countRows); setAuthenticated(true); setUnreachable(false);
+    } catch (error) { handle(error); if (!(error instanceof SignInRequired) && !(error instanceof Unreachable)) setAuthenticated(true); }
   }, [handle]);
 
   const refreshCounts = useCallback(() => { api<Counts>('/counts').then(setCounts).catch(handle); }, [handle]);
@@ -249,6 +271,7 @@ export default function App() {
 
   async function signOut() { try { await post('/logout'); } catch { /* already signed out */ } setAuthenticated(false); }
 
+  if (unreachable) return <Offline onRetry={() => { void refresh(); }} />;
   if (authenticated === null) return <div className="signin"><span className="meta">Starting Starship…</span></div>;
   if (!authenticated) return <SignIn onDone={() => { setAuthenticated(true); void refresh(); }} />;
 

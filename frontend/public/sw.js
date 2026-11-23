@@ -1,6 +1,17 @@
-self.addEventListener('install', event => { event.waitUntil(caches.open('flammington-shell-v4').then(cache => cache.addAll(['/','/manifest.webmanifest','/icon.svg']))); self.skipWaiting(); });
-self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); });
-self.addEventListener('fetch', event => { if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return; event.respondWith(fetch(event.request).catch(() => caches.match(event.request).then(hit => hit || caches.match('/')))); });
+const SHELL = 'flammington-shell-v6';
+self.addEventListener('install', event => { event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(['/','/manifest.webmanifest','/icon.svg','/apple-touch-icon.png']))); self.skipWaiting(); });
+self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== SHELL).map(key => caches.delete(key)))).then(() => self.clients.claim())); });
+// Keep a copy of the app's own files, so it can still open and say the Mac is unreachable when STARSHIP is down.
+// Tailscale answers with a 502 when STARSHIP isn't running, so treat server errors like being offline.
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  event.respondWith(fetch(event.request).then(response => {
+    if (response.status >= 500) throw new Error('server unavailable');
+    if (response.ok) { const copy = response.clone(); caches.open(SHELL).then(cache => cache.put(event.request.mode === 'navigate' ? '/' : event.request, copy)); }
+    return response;
+  }).catch(() => caches.match(event.request.mode === 'navigate' ? '/' : event.request).then(hit => hit || caches.match('/'))));
+});
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() || '' }; }

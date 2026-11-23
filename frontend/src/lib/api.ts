@@ -3,13 +3,22 @@
 export type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export class SignInRequired extends Error {}
+/** STARSHIP itself can't be reached: the Mac is off or asleep, it isn't running, or the network is down. */
+export class Unreachable extends Error {}
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch('/api' + path, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
-    credentials: 'same-origin',
-  });
+  let response: Response;
+  try {
+    response = await fetch('/api' + path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new Unreachable("Can't reach Starship.");
+  }
+  // Tailscale answers for the Mac with a gateway error when STARSHIP isn't running behind it.
+  if ([502, 503, 504].includes(response.status)) throw new Unreachable("Can't reach Starship.");
   if (!response.ok) {
     if (response.status === 401) throw new SignInRequired('Please sign in to continue.');
     const body = await response.json().catch(() => ({}));
