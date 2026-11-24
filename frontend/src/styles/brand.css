@@ -447,7 +447,7 @@ button.list-row:hover { background: rgb(255 255 255 / 2%); }
   .sidebar { display: none; }
   /* Clear the iPhone status bar fully: the safe area plus breathing room, on a
      solid background so the controls never sit under the translucent bar. */
-  .appbar { padding: 10px 16px; padding-top: calc(env(safe-area-inset-top) + 12px); background: var(--surface-1); backdrop-filter: none; }
+  .appbar { padding: 10px 16px; padding-top: calc(env(safe-area-inset-top) + 22px); background: var(--surface-1); backdrop-filter: none; }
   .appbar .crumb { display: none; }
   .appbar-mark { display: grid; }
   .search-trigger { width: auto; flex: 1; margin-left: 4px; }
@@ -463,7 +463,8 @@ button.list-row:hover { background: rgb(255 255 255 / 2%); }
   .bottom-nav {
     position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
     display: grid; grid-template-columns: repeat(5, 1fr);
-    padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+    /* Sit the tabs lower: the home indicator only needs part of its safe area clear. */
+    padding: 8px 6px max(6px, calc(env(safe-area-inset-bottom) - 14px));
     background: color-mix(in srgb, var(--surface-0) 94%, transparent); backdrop-filter: blur(12px);
     border-top: 1px solid var(--line-soft);
   }
