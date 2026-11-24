@@ -307,8 +307,7 @@ button.list-row:hover { background: rgb(255 255 255 / 2%); }
   border: 1px solid var(--line-soft); border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); font-size: 14px;
 }
 .search-trigger kbd { margin-left: auto; font: 400 11px var(--font-mono); color: var(--muted); }
-.page { width: 100%; max-width: 1180px; margin: 0 auto; padding: 26px 28px 60px; animation: page-in var(--med) var(--ease); }
-@keyframes page-in { from { transform: translateY(6px); } }
+.page { width: 100%; max-width: 1180px; margin: 0 auto; padding: 26px 28px 60px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
 .page-head .kicker { display: block; margin-bottom: 6px; }
 .page-head p { color: var(--muted); margin-top: 6px; }
@@ -643,8 +642,7 @@ label.check-label, .edit-modal label.check-label { display: flex; flex-direction
 button.list-row { transition: background var(--fast) var(--ease), transform var(--press) var(--ease); }
 button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%); }
 
-/* Pages and sections slide in, one after another. */
-.page { animation: page-rise 320ms var(--ease); }
+/* Sections slide in, one after another. The page itself doesn't move, so changing tabs never jolts. */
 .page .stack > *, .page .today-grid > .stack > *, .quest-page > * { animation: rise 380ms var(--ease) backwards; }
 .page .stack > *:nth-child(2), .quest-page > *:nth-child(2) { animation-delay: 40ms; }
 .page .stack > *:nth-child(3), .quest-page > *:nth-child(3) { animation-delay: 80ms; }
@@ -656,8 +654,15 @@ button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(.92); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
 @keyframes land { 0% { opacity: 0; transform: translateY(18px) scale(.98); } 70% { opacity: 1; transform: translateY(-3px); } 100% { transform: none; } }
-::view-transition-old(root) { animation: 140ms var(--ease) both fade-out; }
-::view-transition-new(root) { animation: 260ms var(--ease) both page-rise; }
+/* Changing tabs: the page crossfades in place; the top bar and tab bar sit still. */
+::view-transition-old(root) { animation: 120ms var(--ease) both fade-out; }
+::view-transition-new(root) { animation: 180ms var(--ease) both fade-in; }
+.appbar { view-transition-name: appbar; }
+.bottom-nav { view-transition-name: bottom-nav; }
+::view-transition-group(appbar), ::view-transition-group(bottom-nav),
+::view-transition-new(appbar), ::view-transition-new(bottom-nav) { animation: none; }
+::view-transition-old(appbar), ::view-transition-old(bottom-nav) { display: none; }
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 
 /* ---------- The objective ---------- */

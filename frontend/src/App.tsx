@@ -323,6 +323,6 @@ export default function App() {
     </nav>
     {searching && <SearchOverlay onClose={() => setSearching(false)} onPick={pick} />}
     {helping && <Help onClose={() => setHelping(false)} />}
-    {quickId && <QuickSheet nudgeId={quickId} onClose={() => setQuickId(0)} onChanged={refreshCounts} onReply={id => openChat(id)} />}
+    {quickId > 0 && <QuickSheet nudgeId={quickId} onClose={() => setQuickId(0)} onChanged={refreshCounts} onReply={id => openChat(id)} />}
   </div>;
 }
