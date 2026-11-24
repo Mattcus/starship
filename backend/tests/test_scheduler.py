@@ -108,6 +108,10 @@ def test_scheduler_generates_deduplicated_reminders_with_daily_limit(monkeypatch
         return nudge
 
     monkeypatch.setattr(scheduler.crew_moments, "check_in", fake_review)
+
+    async def quiet_round(session, name, local_now, budget):
+        return []
+    monkeypatch.setattr(scheduler.crew_rhythm, "run_round", quiet_round)
     with Session(test_engine) as session:
         local_today = fixed_now.astimezone(ZoneInfo("Australia/Melbourne")).date()
         session.add(NotificationSettings(timezone="Australia/Melbourne", max_per_day=2))

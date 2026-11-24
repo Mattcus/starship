@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, crew_moments, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, crew_moments, crew_rhythm, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -236,9 +236,18 @@ async def scheduler_tick() -> None:
         # Save reminders before any model call below. An open SQLite write
         # transaction during a slow model request blocks every app write.
         session.commit()
-        # One crew check-in at a time, only when someone has a real reason, each member in their own part of the day.
+        # The crew's rhythm: a morning and evening look, plus one surprise look at a random time in between.
+        # Each member speaks only if they have something; several at once become a Main Chat huddle.
         if count < settings.max_per_day and not in_quiet_hours(now, settings):
-            due = crew_moments.next_check_in(session, members, local_now)
+            round_name = crew_rhythm.due_round(session, local_now)
+            if round_name:
+                for nudge in await crew_rhythm.run_round(session, round_name, local_now, settings.max_per_day - count):
+                    if nudge.id is not None:
+                        new_nudge_ids.append(nudge.id)
+                        count += 1
+        # Between rounds, only things that can't wait (due today or tomorrow, booked tomorrow) get their own message.
+        if count < settings.max_per_day and not in_quiet_hours(now, settings):
+            due = crew_moments.next_check_in(session, members, local_now, min_weight=crew_rhythm.URGENT_WEIGHT)
             if due is not None:
                 nudge = await crew_moments.check_in(session, *due)
                 if nudge and nudge.id is not None:

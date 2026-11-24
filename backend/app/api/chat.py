@@ -238,3 +238,26 @@ async def approve_team_chat_action(message_id: int, body: ApprovalRequest, sessi
         log.exception("Team chat approval failed for message %s", message_id)
         raise HTTPException(500, "Could not apply this proposal. The change was not saved; please review it and try again.") from exc
 
+
+
+class LessRequest(BaseModel):
+    message_id: int
+    main_chat: bool = False
+
+
+@router.post("/api/check-ins/less", dependencies=[Depends(require_auth)])
+def less_of_this(body: LessRequest, session: Session = Depends(session_dep)):
+    """Marcus wants fewer crew messages like this one."""
+    from .. import crew_rhythm
+    if body.main_chat:
+        message = session.get(TeamChatMessage, body.message_id)
+        speaker = message.speaker if message else ""
+    else:
+        message = session.get(ChatMessage, body.message_id)
+        thread = session.get(ChatThread, message.thread_id) if message else None
+        member = session.get(CrewMember, thread.member_id) if thread else None
+        speaker = member.name if member else ""
+    if message is None or message.role != "assistant":
+        raise HTTPException(404, "Message not found")
+    crew_rhythm.record_less(session, speaker, message.content)
+    return {"ok": True}

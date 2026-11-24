@@ -341,6 +341,14 @@ class ChatMessage(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc, index=True)
 
 
+class CheckInFeedback(SQLModel, table=True):
+    """Marcus tapped "Less of this" on a crew check-in; the crew steer away from messages like it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    member_name: str = ""
+    excerpt: str = ""
+    created_at: datetime = Field(default_factory=now_utc, index=True)
+
+
 class TeamChatMessage(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     role: str = Field(index=True)

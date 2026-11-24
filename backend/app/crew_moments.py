@@ -140,12 +140,12 @@ def _window_opens(member: CrewMember, members: list[CrewMember]) -> int:
 
 def _spoke_since(session: Session, member: CrewMember | None, since: datetime) -> bool:
     kinds = {"check_in", "follow_up"}
-    rows = session.exec(select(Nudge).where(Nudge.created_at >= since, Nudge.kind.in_(["crew_review", "follow_up"]),
+    rows = session.exec(select(Nudge).where(Nudge.created_at >= since, Nudge.kind.in_(["crew_review", "follow_up", "huddle"]),
                                             *([Nudge.crew_member_id == member.id] if member else []))).all()
     return bool(rows) or (member is None and bool(session.exec(select(ChatMessage).where(ChatMessage.created_at >= since, ChatMessage.kind.in_(list(kinds)))).first()))
 
 
-def next_check_in(session: Session, members: list[CrewMember], local_now: datetime) -> tuple[CrewMember, Reason] | None:
+def next_check_in(session: Session, members: list[CrewMember], local_now: datetime, min_weight: int = 0) -> tuple[CrewMember, Reason] | None:
     """The one check-in due now, if any: a member whose time it is, with a reason nobody has raised yet."""
     if not (FIRST_HOUR <= local_now.hour < LAST_HOUR):
         return None
@@ -157,6 +157,8 @@ def next_check_in(session: Session, members: list[CrewMember], local_now: dateti
     start_of_day = local_now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     start_of_week = (local_now - timedelta(days=local_now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     for reason in reasons(session, today):
+        if reason.weight < min_weight:
+            continue
         key = f"moment-{reason.key}"
         if session.exec(select(ProactiveReview).where(ProactiveReview.source_key == key)).first() is not None:
             continue

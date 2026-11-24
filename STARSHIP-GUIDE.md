@@ -29,7 +29,7 @@ Do these in order. Each one makes something else smarter.
 
 **Evening:**
 - Tick off the missions you finished and log sessions on ongoing ones. Unfinished is fine; it's a signal, not a judgement.
-- **Check-ins come when there's a reason**, not on a timetable. Eleanor speaks up about a mission due tomorrow or one that slipped, Clara when you finish a quest, Maya when an opportunity you're interested in is about to close or money comes in. Each has their own part of the day, they never pile on within a couple of hours, and on a quiet day nobody messages. When a check-in comes with a suggestion, tap **Make this a mission**.
+- **How the crew check in.** Every morning and evening, each crew member looks at your records through their own lens: Eleanor for planning and prep, Clara for publicity and marketing, Maya for wellbeing, money and career fit. Each speaks only if they have something worth saying. Once a day there's also a surprise look at a random time between late morning and early evening, which leans towards ideas, and waits if your calendar says you're busy. One voice lands in that person's chat. Two or more become a short **huddle** in Main Chat, where they may react to each other: agreeing, pushing back, or a bit of banter. Things that can't wait, like a mission due tomorrow, still get their own message in between. Nobody repeats a point that's already been made unless something changed. Tap **Less of this** under any check-in and the crew steer away from that kind of message. When a check-in comes with a suggestion, tap **Make this a mission**.
 
 ## 3. The weekly rhythm
 

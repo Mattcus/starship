@@ -929,3 +929,9 @@ button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%
 .update-hint { color: var(--muted); font-size: 12px; }
 .update-card .approval-actions { align-items: center; flex-wrap: wrap; }
 @media (max-width: 520px) { .update-item { flex-wrap: wrap; } .update-item-actions { width: 100%; justify-content: flex-end; } }
+
+/* "Less of this" under crew check-ins: quiet until needed. */
+.less-of-this { align-self: flex-start; margin: 4px 0 0 4px; padding: 2px 6px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; border-radius: var(--r-sm); opacity: .7; transition: opacity var(--fast) var(--ease), color var(--fast) var(--ease); }
+.less-of-this:hover, .less-of-this:focus-visible { opacity: 1; color: var(--text); }
+.less-of-this:disabled { cursor: default; color: var(--teal-text); opacity: 1; }
+.msg.mine .less-of-this { display: none; }

@@ -8,7 +8,8 @@ import { modelName } from '../ModelUsage';
 type Page = { messages: ChatMessage[]; has_more: boolean };
 type Hit = { conversation: string; conversation_title: string; id: number; speaker: string; content: string; created_at: string };
 
-const KIND_LABEL: Record<string, string> = { check_in: 'check-in', follow_up: 'follow-up', handoff: 'handoff' };
+const KIND_LABEL: Record<string, string> = { check_in: 'check-in', follow_up: 'follow-up', handoff: 'handoff', idea: 'idea', huddle: 'huddle' };
+const STEERABLE = new Set(['check_in', 'follow_up', 'idea', 'huddle']);
 
 /** Which model wrote a crew message, e.g. "Claude Sonnet 5.5" or "Local · qwen3.5:9b · Claude limit reached". */
 function modelTag(message: ChatMessage): string {
@@ -39,6 +40,7 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [answering, setAnswering] = useState('');
+  const [lessened, setLessened] = useState<number[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const tasks = useChatTasks(projects, api);
@@ -119,6 +121,12 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  async function lessOfThis(message: ChatMessage) {
+    setLessened(current => [...current, message.id]);
+    try { await post('/check-ins/less', { message_id: message.id, main_chat: active === 'main' }); }
+    catch (e) { setLessened(current => current.filter(id => id !== message.id)); setError((e as Error).message); }
+  }
+
   async function runSearch(event: React.FormEvent) {
     event.preventDefault();
     if (query.trim().length < 2) { setHits(null); return; }
@@ -166,10 +174,10 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
           const speaker = mine ? 'You' : (message.speaker && message.speaker !== 'The Crew' ? message.speaker : active === 'main' ? 'Crew' : title);
           let action: unknown = null;
           try { action = message.approval_action ? JSON.parse(message.approval_action) : null; } catch { action = null; }
-          const crewInitiated = !mine && message.kind && message.kind !== 'chat';
+          const crewInitiated = !mine && !!KIND_LABEL[message.kind];
           return <div key={message.id} className={'msg' + (mine ? ' mine' : '') + (crewInitiated ? ' crew-initiated' : '')}>
             <div className="who">{!mine && <Avatar name={speaker} crew={crew} small />}<span>{speaker}</span>
-              {crewInitiated && <span className="chip gold">{KIND_LABEL[message.kind] || message.kind}</span>}
+              {crewInitiated && <span className="chip gold">{KIND_LABEL[message.kind]}</span>}
               <span>{timeAgo(message.created_at)}</span>
               {!mine && modelTag(message) && <span className={'model-tag' + (/limit|unavailable|too long/.test(modelTag(message)) ? ' fallback' : '')}>{modelTag(message)}</span>}</div>
             <div className="bubble">
@@ -177,6 +185,8 @@ export default function Chat({ crew, projects, initialKey, onSelect, onOpenProje
               {action ? <ApprovalCard action={action} status={message.approval_status} busy={busy} projects={projects} tasks={tasks}
                 onResolve={(approved, selected) => void resolve(message, approved, selected)} onOpenProject={onOpenProject} /> : null}
             </div>
+            {!mine && STEERABLE.has(message.kind) && <button className="less-of-this" disabled={lessened.includes(message.id)} onClick={() => void lessOfThis(message)}>
+              {lessened.includes(message.id) ? 'Got it, less of that' : 'Less of this'}</button>}
           </div>;
         })}
         {sending && <div className="thinking"><i /><i /><i /><span>{active === 'main' ? 'The crew is' : `${title} is`} thinking{answering ? ` · ${answering}` : ''}</span></div>}

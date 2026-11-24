@@ -183,7 +183,7 @@ def _send_one(subscription: PushSubscription, payload: dict, private_key: str) -
 
 _SECTION_BY_KIND = {
     "opportunity": "Opportunities", "opportunity_urgent": "Opportunities",
-    "calendar_event": "Calendar", "daily_briefing": "Briefings", "weekly_review": "Week",
+    "calendar_event": "Calendar", "daily_briefing": "Briefings", "weekly_review": "Week", "huddle": "Chat",
 }
 # Reminders that are no longer useful once this old are never pushed late.
 _PUSH_MAX_AGE = {"calendar_event": timedelta(hours=2)}
