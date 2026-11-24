@@ -903,3 +903,29 @@ button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%
 .opportunity-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; max-width: 100%; }
 .opportunity-tabs::-webkit-scrollbar { display: none; }
 .opportunity-tabs button { flex: none; }
+
+/* Big Main Chat updates: one row per change, each approved on its own. */
+.update-before { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.update-items { display: grid; gap: 6px; margin: 10px 0; }
+.update-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--panel);
+  animation: rise var(--med) var(--spring, var(--ease)) both; transition: opacity var(--med) var(--ease), border-color var(--fast) var(--ease); }
+.update-item:nth-child(2) { animation-delay: 40ms; } .update-item:nth-child(3) { animation-delay: 80ms; } .update-item:nth-child(4) { animation-delay: 120ms; } .update-item:nth-child(n+5) { animation-delay: 160ms; }
+.update-item-main { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.update-item-main b { font-weight: 600; overflow-wrap: anywhere; }
+.update-details { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.update-details small { color: var(--muted); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.update-item q { color: var(--muted); font-size: 12px; font-style: italic; }
+.update-item em { color: var(--flame-text); font-style: normal; font-size: 13px; display: flex; gap: 5px; align-items: flex-start; }
+.update-item em svg { flex: none; margin-top: 2px; }
+.update-item em.is-note { color: var(--teal-text); }
+.update-item.is-failed { border-color: var(--ember); } .update-item.is-failed em { color: var(--ember-text); }
+.update-item.is-needs_info { border-style: dashed; }
+.update-item.is-approved { border-color: color-mix(in srgb, var(--teal) 60%, transparent); }
+.update-item.is-dismissed, .update-item.is-replaced { opacity: .5; }
+.update-item.is-dismissed b, .update-item.is-replaced b { text-decoration: line-through; text-decoration-color: var(--muted); }
+.update-item-actions { display: flex; gap: 6px; flex: none; }
+.update-state { flex: none; display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.update-state.is-approved { color: var(--teal-text); }
+.update-hint { color: var(--muted); font-size: 12px; }
+.update-card .approval-actions { align-items: center; flex-wrap: wrap; }
+@media (max-width: 520px) { .update-item { flex-wrap: wrap; } .update-item-actions { width: 100%; justify-content: flex-end; } }

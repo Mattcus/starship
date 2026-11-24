@@ -11,7 +11,7 @@ from sqlmodel import SQLModel, Session, create_engine, select
 from app import ai, calendar_service, crew_life
 from app.api import common
 from app.main import app
-from app.models import CalendarEvent, ChatMessage, Commitment, CrewMember, Project, ProposedBlock, TeamChatMessage
+from app.models import CalendarEvent, ChatMessage, Commitment, CrewMember, Project, ProjectTask, ProposedBlock, TeamChatMessage
 
 MORNING = ("Good Morning crew, today my priorities are to work on the Bravado Score, starting from scratch after a meeting with the "
            "director and receiving picture lock. Then we'll have a quick at-home overview of Georgy Girl, going over entrances and exits "
@@ -85,8 +85,9 @@ def test_morning_update_becomes_one_plan_that_applies_only_what_is_ticked(client
     assert resolved.status_code == 200, resolved.text
     results = {item["id"]: item["result"] for item in json.loads(resolved.json()["approval_action"])["arguments"]["items"]}
     assert set(results.values()) == {"done", "skipped"} and results[clashing["id"]] == "skipped"
-    commitment = db.exec(select(Commitment)).one()
-    assert commitment.project_id == 1 and commitment.for_date == crew_life.local_today(db) and commitment.crew_member_id
+    # A to-do for the day is now a mission due that day in its quest.
+    mission = db.exec(select(ProjectTask).where(ProjectTask.source == "crew")).one()
+    assert mission.project_id == 1 and mission.due_date == crew_life.local_today(db)
     assert [block.title for block in db.exec(select(ProposedBlock)).all()] == ["Bravado: new score"]
     assert db.exec(select(CalendarEvent).where(CalendarEvent.title == "Bravado: new score")).one().calendar_name is not None
     assert "from scratch after picture lock" in db.get(Project, 1).notes
@@ -107,7 +108,7 @@ def test_a_calendar_failure_keeps_the_rest_of_the_plan(client, db, monkeypatch):
     items = json.loads(resolved["approval_action"])["arguments"]["items"]
     failed = [item for item in items if item.get("result") == "failed"]
     assert failed and failed[0]["error"] == "Calendar is offline."
-    assert db.exec(select(Commitment)).one().title.startswith("Restart")
+    assert db.exec(select(ProjectTask).where(ProjectTask.source == "crew")).one().title.startswith("Restart")
 
 
 def test_typed_yes_really_creates_the_calendar_event(client, db, monkeypatch):
@@ -135,7 +136,7 @@ def test_typed_yes_to_a_plan_in_a_private_chat_applies_it(client, db, monkeypatc
     assert db.exec(select(ChatMessage).where(ChatMessage.approval_action != "")).one().approval_status == "pending"
     client.post(f"/api/chat/members/{member.id}", json={"content": "yes"})
     assert db.exec(select(ChatMessage).where(ChatMessage.approval_action != "")).one().approval_status == "approved"
-    assert db.exec(select(Commitment)).one().crew_member_id == member.id
+    assert db.exec(select(ProjectTask).where(ProjectTask.source == "crew")).one().due_date is not None
 
 
 def test_ordinary_messages_are_not_treated_as_plans():

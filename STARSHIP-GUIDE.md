@@ -21,15 +21,15 @@ Do these in order. Each one makes something else smarter.
 ## 2. The daily loop (5 minutes, twice a day)
 
 **Morning, from Today:**
-- **Tell the crew your day**, in the box on Today or in any chat: "Bravado first, then a Georgy Girl run-through at home, then dress rehearsal tonight." Eleanor turns it into one plan card of commitments, calendar blocks and project notes. Untick what you don't want and approve once. Anything that clashes with your calendar starts unticked and says why. Give times if you want calendar blocks.
+- **Tell the crew your day**, in the box on Today or in any chat: "Bravado first, then a Georgy Girl run-through at home, then dress rehearsal tonight." Eleanor turns it into one plan card of missions for the day, calendar blocks and quest notes. Untick what you don't want and approve once. Anything that clashes with your calendar starts unticked and says why. Give times if you want calendar blocks.
 - Read your **current objective**, the big line at the top. It's the next mission across your active quests: pinned ones first, then anything due soon, then whatever's already under way. Tap **Mission complete** and the next one lands, or **Log an hour** on ongoing work. To choose it yourself, open the mission and tap **Make this the objective**.
 - Glance at **Coming up** and the crew line. Coming up lists closing dates, booked dates and today's sessions. Ordinary events, like dinner or the day job, stay off it. To have an event listed as something to prepare for, tap it in Work → Calendar and tick **Worth preparing for**.
 - Open **things to fill in or check**, the folded line under Coming up, when it appears. It lists what Starship still needs, like a project with no tasks, a calendar it guessed or opportunities to review, most urgent first. Each links to where you fix it and disappears once you have. **Later** hides one for a week. **Not needed** stops it asking unless something new comes up, and you can bring those back from the same card.
-- Reply to the morning check-in in that crew member's chat tab, even with one line ("Doing the Bravado cue edits, 2 hours"). Replies give the crew context for tomorrow.
+- **Send big updates in one go**, in Main Chat: "Georgy Girl is finished, add the gala on the 5th, Bravado deadline is now the 8th and it's in progress, JetLance meetings are on Tuesdays now." The crew splits it into one card with a row per change. Approve each row on its own, or **Approve all**. If one is wrong, don't press anything, just reply ("the gala's on the 6th, at 7pm") and a fresh card replaces whatever was still waiting. Anything the crew couldn't work out shows as a question instead of a guess. Weekly things are checked against your calendar: the card borrows the time from an existing meeting, warns about clashes, and tells you when an old meeting in another calendar needs moving by hand.
 
 **Evening:**
 - Tick off the missions you finished and log sessions on ongoing ones. Unfinished is fine; it's a signal, not a judgement.
-- Answer the evening check-in honestly. Patterns, like always dropping the same task, are exactly what Eleanor and Maya can help with.
+- **Check-ins come when there's a reason**, not on a timetable. Eleanor speaks up about a mission due tomorrow or one that slipped, Clara when you finish a quest, Maya when an opportunity you're interested in is about to close or money comes in. Each has their own part of the day, they never pile on within a couple of hours, and on a quiet day nobody messages. When a check-in comes with a suggestion, tap **Make this a mission**.
 
 ## 3. The weekly rhythm
 
@@ -38,7 +38,7 @@ Do these in order. Each one makes something else smarter.
 | Monday morning | **Plan my week**. It shows what's already on your calendar for each project and only fills real gaps | Work → Plan week |
 | Monday | Go through **To decide**: Interested, Apply, or **Not this time** | Opportunities |
 | Midweek | Clear the Inbox: mark all read, snooze what can wait | Inbox |
-| Friday afternoon | **Your week, honestly**: where the scheduled time went against your goals, commitments kept and dropped, income, and one decision for next week | Inbox → Your week |
+| Friday afternoon | **Your week, honestly**: where the scheduled time went against your quests, missions finished, income, and one decision for next week | Inbox → Your week |
 | Friday | A scheduled weekly crew meeting, then turn its action items into tasks | Inbox → Meetings |
 | Monthly | Log received payments, mark invoices paid, then check where you stand and what to do next | Work → Money, Work → Path |
 
@@ -53,11 +53,10 @@ Each member has a lane. Ask the right person and you'll get sharper answers.
 - **Maya (wellbeing, career, money):** "Should I apply for this grant?", "Am I overcommitted?", "How am I tracking against my income goal?" She owns overdue-invoice and application follow-ups.
 
 **Things you can just say in chat** (each becomes an approval card):
-- "I'll finish the cue sheet today" → a commitment.
+- "Add a mission to Bravado: finish the cue sheet by Friday" → a new mission.
 - "I invoiced Bravado $1,500, due the 30th" → a tracked invoice.
 - "The deposit arrived, $750 for Bravado" → logged income.
 - Paste a call-out and say "add this to Interested" → an opportunity in the pipeline, credited to that crew member.
-- "Add a goal: release an album by June" → a goal.
 - "Mark the trailer task done", "push the deadline to the 12th" → project and task updates.
 - "Book me two hours tomorrow morning for JetLance" → a calendar block.
 
@@ -113,8 +112,9 @@ To make it accurate: add your creative income for the last 12 months, choose a d
 
 ## 9. Best use cases
 
-- **Morning plan:** one message to the crew becomes the day's commitments and blocks, and the evening check-in asks about exactly those.
-- **Monday reset:** Plan my week, approve blocks, commit to Monday's first task. Ten minutes and the week has a shape.
+- **Morning plan:** one message to the crew becomes the day's missions and blocks.
+- **Monday reset:** Plan my week, approve blocks, pin Monday's first mission as the objective. Ten minutes and the week has a shape.
+- **After a busy few days:** one Main Chat message with everything that changed, then approve the card row by row.
 - **"Should I take this?":** paste a gig, grant or job into Main Chat and ask Maya and Eleanor to weigh it against your goals, calendar and income.
 - **Finishing a project:** ask Eleanor to define the finish line and the last 5–10 tasks, link the project to a goal, then let the planner schedule them.
 - **Getting paid on time:** log invoices as you send them. Maya follows up when they're overdue, and marking one paid updates your income goal automatically.

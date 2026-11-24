@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import ai, approvals, calendar_service, chat_model, chat_policy, crew_actions, crew_life, day_plan, deep_reasoning, tools
+from . import ai, approvals, big_updates, calendar_service, chat_model, chat_policy, crew_actions, crew_life, day_plan, deep_reasoning, tools
 from .models import CrewMember, Memory, Project, ProjectTask, ProposedBlock, TeamChatMessage
 
 log = logging.getLogger(__name__)
@@ -20,7 +20,7 @@ def _approval_reply(content: str) -> bool | None:
     """Recognize an unambiguous short reply to a pending approval card."""
     normalized = re.sub(r"[,;.!]+", " ", content.strip().casefold())
     normalized = re.sub(r"\s+", " ", normalized).strip()
-    if re.fullmatch(r"(?:i\s+)?(?:approve|approved|approval|yes|y|go ahead|do it|confirm|confirmed|proceed)(?:\s+(?:go ahead|do it|please))?", normalized):
+    if re.fullmatch(r"(?:i\s+)?(?:approve|approved|approval|yes|y|go ahead|do it|confirm|confirmed|proceed|all good|all correct|looks good)(?:\s+(?:all|them all|everything|go ahead|do it|please))*", normalized):
         return True
     if re.fullmatch(r"(?:i\s+)?(?:reject|rejected|dismiss|dismissed|no|n|cancel|cancel it)(?:\s+please)?", normalized):
         return False
@@ -399,6 +399,22 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
     session.commit()
 
     approval = _approval_reply(content)
+    batch = big_updates.waiting_batch(session)
+    if batch is not None and approval is None:
+        # A reply right after an update card says what was wrong with it.
+        try:
+            if await big_updates.correct(session, batch, content) is not None:
+                return get_messages(session)
+        except Exception:
+            log.exception("Correcting an update card failed")
+            session.rollback()
+    if batch is not None and approval is not None:
+        resolved = await big_updates.resolve(session, batch, approval)
+        failed = [item["summary"] for item in json.loads(resolved.approval_action)["arguments"]["items"] if item["status"] == "failed"]
+        if failed:
+            session.add(TeamChatMessage(role="assistant", speaker=batch.speaker, content="These didn't go through: " + "; ".join(failed) + ". Try them again from the card."))
+            session.commit()
+        return get_messages(session)
     if approval is not None:
         pending = list(session.exec(select(TeamChatMessage).where(
             TeamChatMessage.approval_status == "pending",
@@ -414,6 +430,14 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
             session.add(TeamChatMessage(role="assistant", speaker="Eleanor", content="There are multiple pending changes. Please approve or dismiss the specific proposal card so I apply the right one."))
             session.commit()
             return get_messages(session)
+
+    if big_updates.looks_like_big_update(content):
+        try:
+            if await big_updates.propose(session, content) is not None:
+                return get_messages(session)
+        except Exception:
+            log.exception("Splitting a big update failed; answering normally")
+            session.rollback()
 
     # An explicit write request must reach the proposal workflow even when it
     # also mentions a project name and priority (for example, "Make X high

@@ -132,10 +132,10 @@ def default_decision(data: dict) -> str:
 
 
 def default_note(data: dict) -> str:
-    kept, let_go = data["commitments"]["kept"], data["commitments"]["let_go"]
     busiest = next((row for row in data["projects"] if row["hours"]), None)
     time_line = f"{busiest['title']} got the most scheduled time at {busiest['hours']} hours." if busiest else "No scheduled time matched a project this week."
-    return f"{time_line} You kept {kept} commitment{'' if kept == 1 else 's'} and let go of {let_go}."
+    done = data["tasks_done"]
+    return f"{time_line} You finished {done} mission{'' if done == 1 else 's'}."
 
 
 def _author(session: Session) -> CrewMember | None:

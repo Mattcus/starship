@@ -182,7 +182,6 @@ def apply_action(session: Session, action: dict) -> None:
                 raise ValueError("A project in this proposal no longer exists. Nothing was saved.")
             deadline = update.get("changes", {}).get("deadline")
             if isinstance(deadline, str) and deadline:
-                from datetime import date
                 date.fromisoformat(deadline)
         for update in updates:
             if tools.update_project(session, int(update["project_id"]), update["changes"]) is None:
@@ -195,11 +194,21 @@ def apply_action(session: Session, action: dict) -> None:
             raise ValueError("The crew member no longer exists.")
     elif action["tool"] == "create_project_task":
         data = dict(args)
+        data.pop("suggested", None)
         project_id = int(data.pop("project_id"))
+        if isinstance(data.get("due_date"), str):
+            data["due_date"] = date.fromisoformat(data["due_date"]) if data["due_date"] else None
         tools.create_project_task(session, project_id, ProjectTask(**data), source="crew")
     elif action["tool"] == "update_project_task":
         if tools.update_project_task(session, int(args["task_id"]), args["changes"]) is None:
             raise ValueError("The task no longer exists.")
+    elif action["tool"] == "activate_opportunity":
+        from . import opportunity_cards
+        from .models import Opportunity
+        item = session.get(Opportunity, int(args["opportunity_id"]))
+        if item is None:
+            raise ValueError("That opportunity no longer exists.")
+        opportunity_cards.activate(session, item, args.get("quest_id"))
     else:
         # Saying "approved" without doing anything is worse than refusing.
         raise ValueError("This proposal has to be approved from its card.")

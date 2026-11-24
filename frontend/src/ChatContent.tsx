@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Anchor, Check } from 'lucide-react';
+import { ArrowUpRight, Anchor, Check, CircleHelp, Plus, Sparkles, X } from 'lucide-react';
 
 export type ChatProject = {id:number; title:string; status:string; progress:number};
 export type ChatTask = {id:number; project_id:number; title:string; status:string; due_date:string|null};
@@ -73,7 +73,7 @@ export function ChatContent({text,projects,tasks,onOpenProject}:{text?:string|nu
 }
 
 type PlanItem={id:string;kind:'commitment'|'block'|'note';title:string;checked?:boolean;when?:string;warning?:string;project?:string;result?:'done'|'skipped'|'failed';error?:string};
-const PLAN_KINDS:Record<PlanItem['kind'],string>={commitment:'Commit',block:'Calendar',note:'Project note'};
+const PLAN_KINDS:Record<PlanItem['kind'],string>={commitment:'Mission',block:'Calendar',note:'Project note'};
 
 function PlanCard({args,status,busy,onResolve}:{args:any;status:string;busy:boolean;onResolve:(approved:boolean,selected?:string[])=>void}) {
   const items:PlanItem[]=Array.isArray(args.items)?args.items:[];
@@ -95,10 +95,52 @@ function PlanCard({args,status,busy,onResolve}:{args:any;status:string;busy:bool
   </div>;
 }
 
+type UpdateItem={id:string;type:string;summary:string;details:[string,string][];warning:string;status:string;error:string;note?:string;quote:string};
+const UPDATE_STATE:Record<string,string>={approved:'Saved',dismissed:'Dismissed',replaced:'Replaced below',failed:'Didn’t go through'};
+
+/** A big Main Chat update, split into changes that are approved one at a time or all together. */
+function UpdateCard({args,status,busy,onResolve}:{args:any;status:string;busy:boolean;onResolve:(approved:boolean,selected?:string[])=>void}) {
+  const items:UpdateItem[]=Array.isArray(args.items)?args.items:[];
+  const ready=items.filter(item=>item.status==='pending'||item.status==='failed');
+  const waiting=status==='pending';
+  return <div className="approval-card update-card">
+    <div className="approval-card-heading"><span className="approval-card-icon"><Check size={14}/></span><span><small>{items.length} {items.length===1?'CHANGE':'CHANGES'} TO CHECK</small><b>{waiting?'Approve the ones I got right':'All dealt with'}</b></span></div>
+    {Array.isArray(args.approved_before)&&args.approved_before.length>0&&<p className="update-before">Already saved: {args.approved_before.join(' · ')}</p>}
+    <div className="update-items">{items.map(item=><div key={item.id} className={'update-item is-'+item.status}>
+      <div className="update-item-main">
+        <b>{item.summary}</b>
+        {item.details.length>0&&<span className="update-details">{item.details.map(([label,value])=><span key={label}><small>{label}</small> {value}</span>)}</span>}
+        {item.quote&&<q>{item.quote}</q>}
+        {item.warning&&(item.status==='pending'||item.status==='needs_info')&&<em className={item.status==='needs_info'?'is-question':''}>{item.status==='needs_info'&&<CircleHelp size={13}/>} {item.warning}</em>}
+        {item.status==='failed'&&<em>{item.error}</em>}
+        {item.status==='approved'&&item.note&&<em className="is-note">{item.note}</em>}
+      </div>
+      {(item.status==='pending'||item.status==='failed'||item.status==='needs_info')&&waiting?<div className="update-item-actions">
+        {item.status!=='needs_info'&&<button disabled={busy} className="btn btn-primary btn-sm" onClick={()=>onResolve(true,[item.id])}><Check size={14}/> {item.status==='failed'?'Try again':'Approve'}</button>}
+        <button disabled={busy} className="btn btn-sm btn-quiet" aria-label={`Dismiss ${item.summary}`} onClick={()=>onResolve(false,[item.id])}><X size={14}/></button>
+      </div>:<span className={'update-state is-'+item.status}>{item.status==='approved'&&<Check size={13}/>}{UPDATE_STATE[item.status]||''}</span>}
+    </div>)}</div>
+    {waiting&&<div className="approval-actions">
+      {ready.length>1&&<button disabled={busy} className="btn btn-primary btn-sm" onClick={()=>onResolve(true)}><Check size={14}/> Approve all {ready.length}</button>}
+      <span className="update-hint">Something wrong? Just reply and say what to fix.</span>
+    </div>}
+  </div>;
+}
+
 export function ApprovalCard({action,status,busy,projects,tasks,onResolve,onOpenProject}:{action:any;status:string;busy:boolean;projects:ChatProject[];tasks:ChatTask[];onResolve:(approved:boolean,selected?:string[])=>void;onOpenProject:(id:number)=>void}) {
   const args=action?.arguments||{};
   const tool=String(action?.tool||'');
   if(tool==='plan_day')return <PlanCard args={args} status={status} busy={busy} onResolve={onResolve}/>;
+  if(tool==='update_batch')return <UpdateCard args={args} status={status} busy={busy} onResolve={onResolve}/>;
+  if(args.suggested||tool==='activate_opportunity'){
+    const quest=projects.find(item=>item.id===Number(args.project_id));
+    const heading=tool==='activate_opportunity'?`Apply for ${args.title}`:args.title;
+    return <div className="approval-card suggestion-card"><div className="approval-card-heading"><span className="approval-card-icon"><Sparkles size={14}/></span><span><small>SUGGESTION</small><b>{heading}</b></span></div>
+      <p className="approval-description">{tool==='activate_opportunity'?'Becomes a mission with its steps, in a side quest of its own. You can move it to another quest later.':`A new mission in ${quest?.title||'this quest'}${args.due_date?`, due ${new Date(args.due_date+'T00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}`:''}.`}</p>
+      {status==='pending'?<div className="approval-actions"><button disabled={busy} className="btn btn-primary btn-sm" onClick={()=>onResolve(true)}><Plus size={14}/> Make this a mission</button><button disabled={busy} className="btn btn-sm btn-quiet" onClick={()=>onResolve(false)}>Not now</button></div>
+        :<span className={'approval-state '+status}>{status==='approved'?'Added as a mission':'Left for now'}</span>}
+    </div>;
+  }
   const task=tool==='update_project_task'?tasks.find(item=>item.id===Number(args.task_id)):undefined;
   const batchUpdates=tool==='update_projects'&&Array.isArray(args.updates)?args.updates:[];
   const projectId=tool==='update_project'||tool==='create_project_task'||tool==='approve_calendar_block'||tool==='record_received_income'?Number(args.project_id):task?.project_id;

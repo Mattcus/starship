@@ -95,7 +95,8 @@ def test_scheduler_generates_deduplicated_reminders_with_daily_limit(monkeypatch
     ).astimezone(timezone.utc)
     monkeypatch.setattr(scheduler, "utcnow", lambda: fixed_now)
 
-    async def fake_review(session, member, source_key):
+    async def fake_review(session, member, reason):
+        source_key = f"moment-{reason.key}"
         existing = session.exec(select(Nudge).where(Nudge.source_key == source_key)).first()
         if existing:
             return None
@@ -106,7 +107,7 @@ def test_scheduler_generates_deduplicated_reminders_with_daily_limit(monkeypatch
         session.flush()
         return nudge
 
-    monkeypatch.setattr(scheduler.proactive, "review_member", fake_review)
+    monkeypatch.setattr(scheduler.crew_moments, "check_in", fake_review)
     with Session(test_engine) as session:
         local_today = fixed_now.astimezone(ZoneInfo("Australia/Melbourne")).date()
         session.add(NotificationSettings(timezone="Australia/Melbourne", max_per_day=2))

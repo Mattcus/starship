@@ -210,16 +210,20 @@ async def sync_cached_calendar(session, start: datetime | None = None, end: date
     return {"ok": True, "calendar_name": calendar_name, "events": len(remote_events), "synced_at": synced_at}
 
 
-def create_event(title: str, start_at: datetime, end_at: datetime, description: str) -> str:
-    """Write an event after its proposed work block is approved."""
+def create_event(title: str, start_at: datetime | date, end_at: datetime | date, description: str, weekly: bool = False) -> str:
+    """Write an approved event. Dates (not datetimes) make an all-day event; weekly repeats it every week."""
     from .runtime import preview_mode
     if preview_mode():
         raise RuntimeError("Preview mode does not write to iCloud Calendar.")
     client, _, calendar = _calendars()
     timezone_name = working_hours()["timezone"]
-    local_start = start_at.astimezone(ZoneInfo(timezone_name))
-    local_end = end_at.astimezone(ZoneInfo(timezone_name))
-    event = calendar.add_event(dtstart=local_start, dtend=local_end, summary=title, description=description)
+    if isinstance(start_at, datetime):
+        local_start = start_at.astimezone(ZoneInfo(timezone_name))
+        local_end = end_at.astimezone(ZoneInfo(timezone_name))
+    else:
+        local_start, local_end = start_at, end_at
+    extra = {"rrule": {"FREQ": "WEEKLY"}} if weekly else {}
+    event = calendar.add_event(dtstart=local_start, dtend=local_end, summary=title, description=description, **extra)
     component = next((part for part in event.get_icalendar_instance().subcomponents if part.name == "VEVENT"), None)
     return str(component.get("UID") if component else "")
 

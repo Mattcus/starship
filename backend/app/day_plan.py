@@ -1,4 +1,5 @@
-"""One message about the day becomes one plan: commitments, calendar blocks and project notes, approved together."""
+"""One message about the day becomes one plan: missions for the day, calendar blocks and quest notes, approved together."""
+ODDS_AND_ENDS = "Odds and ends"
 import asyncio
 import json
 import logging
@@ -9,7 +10,7 @@ from zoneinfo import ZoneInfo
 from sqlmodel import Session, select
 
 from . import calendar_service, tools
-from .models import CalendarEvent, Commitment, Project, ProposedBlock
+from .models import CalendarEvent, Commitment, Project, ProjectTask, ProposedBlock
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def build(session: Session, args: dict) -> dict:
     items: list[dict] = []
     warnings = [str(item)[:200] for item in (args.get("warnings") or []) if str(item).strip()][:5]
 
-    for raw in args.get("commitments") or []:
+    for raw in (args.get("missions") or []) + (args.get("commitments") or []):
         title = str(raw.get("title", "")).strip()[:240]
         if title:
             items.append({"id": f"c{len(items)}", "kind": "commitment", "title": title, "checked": True,
@@ -152,6 +153,16 @@ async def _add_block(session: Session, item: dict, created_by: str) -> None:
     session.commit()
 
 
+def _odds_and_ends(session: Session) -> Project:
+    quest = session.exec(select(Project).where(Project.title == ODDS_AND_ENDS, Project.status != "archived")).first()
+    if quest is None:
+        quest = tools.create_project(session, Project(title=ODDS_AND_ENDS, status="active", quest_type="side", category="General",
+                                                      description="Day-to-day things that don't belong to a bigger quest."))
+    elif quest.status == "done":
+        quest = tools.update_project(session, quest.id, {"status": "active"})
+    return quest
+
+
 async def resolve(session: Session, message, approved: bool, selected: list[str] | None = None):
     """Apply the ticked items. Each one stands alone, so a calendar failure can't lose the rest, and the card says what happened."""
     if message.approval_status != "pending":
@@ -172,10 +183,15 @@ async def resolve(session: Session, message, approved: bool, selected: list[str]
             continue
         try:
             if item["kind"] == "commitment":
-                exists = session.exec(select(Commitment).where(Commitment.for_date == day, Commitment.title == item["title"])).first()
-                if not exists:
-                    session.add(Commitment(title=item["title"], for_date=day, project_id=item.get("project_id"), crew_member_id=args.get("crew_member_id")))
-                    session.commit()
+                # A to-do for the day is a mission due that day, in its quest or the catch-all side quest.
+                quest = session.get(Project, item["project_id"]) if item.get("project_id") else None
+                quest = quest or _odds_and_ends(session)
+                exists = session.exec(select(ProjectTask).where(ProjectTask.project_id == quest.id, ProjectTask.title == item["title"],
+                                                                ProjectTask.status != "done")).first()
+                if exists:
+                    tools.update_project_task(session, exists.id, {"due_date": day})
+                else:
+                    tools.create_project_task(session, quest.id, ProjectTask(title=item["title"], due_date=day), source="crew")
             elif item["kind"] == "note":
                 project = session.get(Project, item["project_id"])
                 if project is None:

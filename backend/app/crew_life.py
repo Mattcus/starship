@@ -105,9 +105,6 @@ def member_recent_work(session: Session, member: CrewMember) -> str:
     for item in session.exec(select(Opportunity).where(Opportunity.recommended_by == member.name, Opportunity.first_seen_at >= since)
                              .order_by(Opportunity.first_seen_at.desc()).limit(4)).all():
         lines.append(f"- you assessed '{item.title}' (fit {item.opportunity_fit_score if item.opportunity_fit_score is not None else 'n/a'}/100, stage {item.pipeline_stage})")
-    for commitment in session.exec(select(Commitment).where(Commitment.crew_member_id == member.id, Commitment.status == "open")
-                                   .order_by(Commitment.for_date).limit(4)).all():
-        lines.append(f"- you are holding Marcus to: '{commitment.title}' for {commitment.for_date.isoformat()}")
     return "\n".join(lines) or "- Nothing logged in the last two weeks."
 
 
@@ -118,30 +115,24 @@ def _path_line(session: Session) -> str:
 
 
 def goals_context(session: Session) -> str:
-    """Goals, today's commitments and money position: why the work matters."""
+    """Active quests (what the work is for), money targets and money position."""
     today = local_today(session)
-    goals = list(session.exec(select(Goal).where(Goal.status == "active")).all())
-    projects = list(session.exec(select(Project)).all())
-    goal_lines = []
-    for goal in goals:
-        linked = [p.title for p in projects if p.goal_id == goal.id and p.status not in {"done", "archived"}]
-        measure = ""
-        if goal.target_value is not None:
-            measure = f"; {goal.metric_label or 'progress'} {goal.current_value or 0:g}/{goal.target_value:g}"
-        goal_lines.append(f"- {goal.title} (goal id {goal.id}, {goal.area}{', by ' + goal.target_date.isoformat() if goal.target_date else ''}{measure})"
-                          + (f". Why: {goal.why[:200]}" if goal.why else "")
-                          + (f". Projects: {', '.join(linked)}" if linked else ". No projects linked yet."))
-    commitments = list(session.exec(select(Commitment).where(Commitment.for_date >= today - timedelta(days=3))
-                                    .order_by(Commitment.for_date)).all())
-    commitment_lines = [f"- [{c.status}] {c.title} (for {'today' if c.for_date == today else c.for_date.isoformat()}, commitment id {c.id})" for c in commitments]
+    projects = list(session.exec(select(Project).where(Project.status.notin_(["done", "archived"]))).all())
+    by_id = {project.id: project for project in projects}
+    quest_lines = []
+    for quest in sorted(projects, key=lambda item: (item.quest_type != "main", not item.quest_active, item.title.casefold())):
+        if not (quest.quest_active or quest.quest_type == "main"):
+            continue
+        inside = f", inside {by_id[quest.parent_id].title}" if quest.parent_id in by_id else ""
+        target = (f", money target ${quest.target_cents / 100:,.0f}" + (" a month" if quest.target_period == "monthly" else " in total")) if quest.target_cents else ""
+        quest_lines.append(f"- {quest.title} ({quest.quest_type} quest{', active' if quest.quest_active else ''}{inside}{target})")
     month_start = today.replace(day=1)
     received = sum(row.amount_cents for row in session.exec(select(ReceivedIncome).where(ReceivedIncome.received_on >= month_start)).all())
     outstanding = list(session.exec(select(Invoice).where(Invoice.status == "sent")).all())
     overdue = [inv for inv in outstanding if inv.due_on and inv.due_on < today]
     money = (f"Received this month ${received / 100:,.2f}; outstanding invoices {len(outstanding)} "
              f"(${sum(inv.amount_cents for inv in outstanding) / 100:,.2f}), overdue {len(overdue)}.")
-    return ("GOALS (what the work is for):\n" + ("\n".join(goal_lines) or "- No goals recorded yet. If it fits the conversation, help Marcus name one.")
-            + "\nRECENT COMMITMENTS:\n" + ("\n".join(commitment_lines) or "- None recorded.")
+    return ("MAIN AND ACTIVE QUESTS (what the work is for):\n" + ("\n".join(quest_lines) or "- None marked yet.")
             + "\nMONEY: " + money + _path_line(session))
 
 
@@ -202,6 +193,6 @@ def voice_guidance(member: CrewMember, crew: list[CrewMember]) -> str:
         f"Speak in first person in {member.name}'s own voice and stay within your remit; hand off things that belong to a teammate by naming them. "
         "Talk to Marcus directly as 'you'; never refer to him in the third person. "
         "Be direct and human: short paragraphs, one clear suggestion, and at most one question back. "
-        "Hold Marcus to what he commits to, kindly but honestly, and connect the work to his goals when it helps. "
+        "Keep Marcus moving on his active quests, kindly but honestly, and connect the work to why it matters when it helps. "
         "If a conversation needs a teammate's expertise, offer to bring them into Main Chat with the bring_in_crew tool rather than answering for them."
     )

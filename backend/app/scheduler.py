@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, crew_moments, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -236,21 +236,11 @@ async def scheduler_tick() -> None:
         # Save reminders before any model call below. An open SQLite write
         # transaction during a slow model request blocks every app write.
         session.commit()
-        slot = check_in_slot(local_now)
-        if slot and not in_quiet_hours(now, settings):
-            for member in members:
-                if count >= settings.max_per_day:
-                    break
-                frequency = member.check_in_frequency.strip().lower()
-                if frequency not in {"daily", "weekly"}:
-                    continue
-                period = local_now.strftime("%Y%m%d") if frequency == "daily" else local_now.strftime("%G-W%V")
-                if frequency == "weekly" and slot == "evening":
-                    continue
-                key = f"crew-review-{member.id}-{period}-{slot}"
-                if session.exec(select(ProactiveReview).where(ProactiveReview.source_key == key)).first() is not None:
-                    continue
-                nudge = await proactive.review_member(session, member, key)
+        # One crew check-in at a time, only when someone has a real reason, each member in their own part of the day.
+        if count < settings.max_per_day and not in_quiet_hours(now, settings):
+            due = crew_moments.next_check_in(session, members, local_now)
+            if due is not None:
+                nudge = await crew_moments.check_in(session, *due)
                 if nudge and nudge.id is not None:
                     new_nudge_ids.append(nudge.id)
                     count += 1

@@ -12,43 +12,6 @@ GOAL_FIELDS = {"title", "area", "why", "target_date", "metric_label", "target_va
 
 TOOLS = [
     {"type": "function", "function": {
-        "name": "set_commitment",
-        "description": "Propose recording something Marcus says he will do (today unless he names a day), so the crew can follow up on it. Use his words; one commitment per call.",
-        "parameters": {"type": "object", "properties": {
-            "title": {"type": "string"}, "for_date": {"type": ["string", "null"], "description": "YYYY-MM-DD; null means today"},
-            "project_id": {"type": ["integer", "null"]}, "note": {"type": "string"},
-        }, "required": ["title"], "additionalProperties": False},
-    }},
-    {"type": "function", "function": {
-        "name": "update_commitment",
-        "description": "Propose marking a recorded commitment done, missed or dropped when Marcus reports on it.",
-        "parameters": {"type": "object", "properties": {
-            "commitment_id": {"type": "integer"}, "status": {"type": "string", "enum": ["open", "done", "missed", "dropped"]},
-            "note": {"type": "string"},
-        }, "required": ["commitment_id", "status"], "additionalProperties": False},
-    }},
-    {"type": "function", "function": {
-        "name": "create_goal",
-        "description": "Propose a life or career goal Marcus has stated. Only use details he gave; ask about the why or a target date if it would help.",
-        "parameters": {"type": "object", "properties": {
-            "title": {"type": "string"}, "area": {"type": "string", "enum": sorted(GOAL_AREAS)}, "why": {"type": "string"},
-            "target_date": {"type": ["string", "null"]}, "metric_label": {"type": "string"},
-            "target_value": {"type": ["number", "null"]}, "current_value": {"type": ["number", "null"]},
-        }, "required": ["title", "area"], "additionalProperties": False},
-    }},
-    {"type": "function", "function": {
-        "name": "update_goal",
-        "description": "Propose changes to an existing goal, such as progress toward its target or a new status.",
-        "parameters": {"type": "object", "properties": {
-            "goal_id": {"type": "integer"}, "changes": {"type": "object", "properties": {
-                "title": {"type": "string"}, "area": {"type": "string", "enum": sorted(GOAL_AREAS)}, "why": {"type": "string"},
-                "target_date": {"type": ["string", "null"]}, "metric_label": {"type": "string"},
-                "target_value": {"type": ["number", "null"]}, "current_value": {"type": ["number", "null"]},
-                "status": {"type": "string", "enum": ["active", "achieved", "paused", "dropped"]},
-            }, "additionalProperties": False},
-        }, "required": ["goal_id", "changes"], "additionalProperties": False},
-    }},
-    {"type": "function", "function": {
         "name": "add_opportunity",
         "description": "Propose adding an opportunity (grant, job, program, call for entries) that Marcus pasted or described to the Opportunities pipeline. Use only details from the conversation.",
         "parameters": {"type": "object", "properties": {
@@ -64,11 +27,11 @@ TOOLS = [
         "name": "plan_day",
         "description": ("Use when Marcus lays out what he's doing today or on a named day, usually several things across projects and events. "
                         "Turns it into one plan he approves at once, so don't also call other write tools. Use the project ids and calendar you were given. "
-                        "Don't add a block for anything already on his calendar. Only add a block when he gave a time or there's an obvious free slot; otherwise make it a commitment."),
+                        "Don't add a block for anything already on his calendar. Only add a block when he gave a time or there's an obvious free slot; otherwise make it a mission for that day."),
         "parameters": {"type": "object", "properties": {
             "reply": {"type": "string", "description": "One to three sentences to Marcus in your own voice: react to the day and flag anything tight, such as little time before leaving for a booked event."},
             "date": {"type": "string", "description": "The day being planned, YYYY-MM-DD"},
-            "commitments": {"type": "array", "items": {"type": "object", "properties": {
+            "missions": {"type": "array", "description": "Things to do that day without a set time. Each becomes a mission due that day in its quest (project_id).", "items": {"type": "object", "properties": {
                 "title": {"type": "string"}, "project_id": {"type": ["integer", "null"]}}, "required": ["title"], "additionalProperties": False}},
             "blocks": {"type": "array", "items": {"type": "object", "properties": {
                 "title": {"type": "string"}, "start_at": {"type": "string", "description": "ISO 8601 with UTC offset"}, "end_at": {"type": "string"},
@@ -97,7 +60,8 @@ HANDOFF_TOOL = {"type": "function", "function": {
     }, "required": ["member_names", "summary"], "additionalProperties": False},
 }}
 
-WRITE_TOOLS = {tool["function"]["name"] for tool in TOOLS} | {"bring_in_crew"}
+# Commitments and goals are retired (goals are quests now). Their actions stay so older cards still resolve.
+WRITE_TOOLS = {tool["function"]["name"] for tool in TOOLS} | {"bring_in_crew", "set_commitment", "update_commitment", "create_goal", "update_goal"}
 
 
 def _date(value) -> date | None:

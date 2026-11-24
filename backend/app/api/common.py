@@ -215,6 +215,9 @@ async def _resolve_chat_calendar_action(session: Session, message, approved: boo
         action = json.loads(message.approval_action or "{}")
     except json.JSONDecodeError:
         return None
+    if action.get("tool") == "update_batch":
+        from .. import big_updates
+        return await big_updates.resolve(session, message, approved, selected)
     if action.get("tool") == "plan_day":
         from .. import day_plan
         return await day_plan.resolve(session, message, approved, selected)
