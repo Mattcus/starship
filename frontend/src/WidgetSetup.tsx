@@ -26,7 +26,7 @@ export default function WidgetSetup() {
   const enabled = status.data?.enabled;
   return <Card kicker="Home screen" title="iPhone widget" action={<LayoutGrid size={17} />}>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
-    <p className="muted">Shows your next action, what's coming up and this month's income on your home or lock screen, and opens Starship when tapped. It uses the free Scriptable app, because iPhone widgets can't come from a web app. Do this on your phone, so you can paste the script straight in.</p>
+    <p className="muted">Shows your objective and its quest, what's coming up, your 12-month tally, and when the crew or an approval is waiting on you, on your home or lock screen. Tapping it opens Starship. It uses the free Scriptable app, because iPhone widgets can't come from a web app. Do this on your phone, so you can paste the script straight in.</p>
     {enabled && !script && <p className="meta" style={{ marginTop: 8 }}>A widget key is active{status.data?.last_used_at ? `, last used ${timeAgo(status.data.last_used_at)}` : ', not used yet'}.</p>}
     <div className="row" style={{ marginTop: 12 }}>
       <button className="btn btn-primary" onClick={create}><KeyRound size={15} /> {enabled ? 'Make a new widget script' : 'Make widget script'}</button>
@@ -38,9 +38,9 @@ export default function WidgetSetup() {
       <li>Install <b>Scriptable</b> from the App Store. It's free.</li>
       <li>Tap <b>Make widget script</b> above, then <b>Copy script</b>.</li>
       <li>In Scriptable, tap <b>+</b>, paste, and name the script <b>Starship</b>. Tap ▶︎ once to check it shows your next action.</li>
-      <li>Long-press your home screen, tap <b>Edit</b> then <b>Add Widget</b>, choose <b>Scriptable</b> and a medium size.</li>
+      <li>Long-press your home screen, tap <b>Edit</b> then <b>Add Widget</b>, choose <b>Scriptable</b> and a size. Medium shows the most at a glance; large adds the next step and more coming up.</li>
       <li>Long-press the new widget, tap <b>Edit Widget</b>, and set Script to <b>Starship</b>. Set When Interacting to <b>Open URL</b> if you'd rather it skip Scriptable.</li>
     </ol>
-    <p className="meta" style={{ marginTop: 10 }}>The key can only read this summary. Making a new script stops the old one working. iPhone refreshes widgets on its own schedule, usually every 15 minutes or so, and shows the last summary with "offline" when it can't reach your Mac.</p>
+    <p className="meta" style={{ marginTop: 10 }}>Set it up before the redesign? Make a new widget script and paste it over the old one to get the new look. The key can only read this summary. Making a new script stops the old one working. iPhone refreshes widgets on its own schedule, usually every 15 minutes or so, and shows the last summary with "offline" when it can't reach your Mac.</p>
   </Card>;
 }

@@ -4,17 +4,18 @@ import hmac
 import json
 import secrets
 import subprocess
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from . import crew_life, execution, notifications
+from . import crew_life, execution, notifications, quests
+from .models import ChatMessage, ChatThread, CrewMember, MissionStep, TeamChatMessage
 from .api.progress import money_summary
 from .api.today import _pending_approvals
 
 SCRIPT = Path(__file__).with_name("widget_script.js")
-UP_NEXT = 3
+UP_NEXT = 5
 
 
 def _hash(token: str) -> str:
@@ -63,18 +64,57 @@ def _when(value: str | None, today: date) -> str:
     return "Today" if gap <= 0 else "Tomorrow" if gap == 1 else f"{day:%a %-d %b}"
 
 
+KIND_LABEL = {"calendar": "Event", "booked": "Booked", "deadline": "Due", "opportunity": "Closes", "opportunity_deadline": "Closes"}
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
+
+
+def _crew_waiting(session: Session) -> dict:
+    """Who has messaged since Marcus last looked. Names only: the widget can sit on a lock screen."""
+    since = datetime.now(timezone.utc) - timedelta(hours=48)
+    names: list[str] = []
+    for thread, member in session.exec(select(ChatThread, CrewMember).where(ChatThread.member_id == CrewMember.id)).all():
+        read = max(_aware(thread.last_read_at) or since, since)
+        if session.exec(select(ChatMessage.id).where(ChatMessage.thread_id == thread.id, ChatMessage.role == "assistant",
+                                                     ChatMessage.created_at > read)).first():
+            names.append(member.name)
+    settings = notifications.settings_for(session)
+    read = max(_aware(settings.team_chat_last_read_at) or since, since)
+    main = [row.speaker for row in session.exec(select(TeamChatMessage).where(TeamChatMessage.role == "assistant",
+                                                                             TeamChatMessage.created_at > read)).all()]
+    for name in main:
+        if name not in names and name not in {"The Crew", "The Bridge"}:
+            names.append(name)
+    return {"count": len(names), "names": names[:3]}
+
+
 def summary(session: Session) -> dict:
-    """Only what a glance needs. The widget can sit on a lock screen, so nothing private beyond titles."""
+    """Only what a glance needs. The widget can sit on a lock screen, so nothing private beyond titles and names."""
     today = crew_life.local_today(session)
-    steps = execution.next_steps(session)
-    focus = steps.get("work_suggestion") or steps.get("immediate_next")
-    later = [item for item in steps.get("items", []) if not focus or item.get("title") != focus.get("title")][:UP_NEXT]
+    plan = execution.next_steps(session)
+    hero = quests.board(session, today).get("hero")
+    focus = plan.get("work_suggestion") or plan.get("immediate_next")
+    steps = list(session.exec(select(MissionStep).where(MissionStep.task_id == hero["mission_id"])).all()) if hero else []
+    objective = ({"title": hero["title"], "detail": " · ".join(part for part in hero["detail"].split(" · ") if " steps done" not in part),
+                  "quest": hero["quest_title"], "next_step": hero.get("next_step") or "", "ongoing": hero["kind"] == "ongoing",
+                  "steps_done": sum(step.done for step in steps), "steps_total": len(steps)} if hero else
+                 {"title": focus["title"], "detail": focus.get("detail", ""), "quest": "", "next_step": "", "ongoing": False,
+                  "steps_done": 0, "steps_total": 0} if focus else None)
+    coming = [item for item in plan.get("items", []) if item.get("kind") != "task" and (not objective or item.get("title") != objective["title"])]
+    later = [{"title": item["title"], "when": _when(item.get("date"), today), "kind": KIND_LABEL.get(item.get("kind"), "")} for item in coming][:5]
     money = money_summary(session)
+    months = [row["received_cents"] for row in money["months"]][-12:]
+    biggest = max(months) if months and max(months) > 0 else 1
     return {
-        "objective": {"title": focus["title"], "detail": focus.get("detail", "")} if focus else None,
-        "up_next": [{"title": item["title"], "when": _when(item.get("date"), today)} for item in later],
-        "free_minutes_today": steps.get("available_work_minutes_today"),
-        "money": {"this_month_cents": money["this_month_cents"], "target_cents": money["target_cents"]},
+        "objective": objective,
+        "up_next": later,
+        "free_minutes_today": plan.get("available_work_minutes_today"),
+        "money": {"this_month_cents": money["this_month_cents"], "target_cents": money["target_cents"],
+                  "year_cents": sum(months), "bars": [round(value / biggest, 3) for value in months],
+                  "owed_cents": money["outstanding_cents"]},
+        "crew": _crew_waiting(session),
         "waiting": _pending_approvals(session),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }

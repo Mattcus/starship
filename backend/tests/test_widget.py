@@ -43,8 +43,11 @@ def test_widget_needs_its_own_key_and_a_new_key_replaces_the_old(db, client, mon
     assert 'const STARSHIP = "https://mac.example.ts.net";' in made["script"]
 
     data = client.get("/api/widget", headers={"Authorization": f"Bearer {key}"}).json()
-    assert data["objective"]["title"] == "Score V1"
-    assert set(data) == {"objective", "up_next", "free_minutes_today", "money", "waiting", "updated_at"}
+    assert data["objective"]["title"] == "Score V1" and data["objective"]["quest"] == "Bravado Score"
+    assert data["objective"]["steps_total"] == 0
+    assert set(data) == {"objective", "up_next", "free_minutes_today", "money", "crew", "waiting", "updated_at"}
+    assert set(data["money"]) >= {"this_month_cents", "target_cents", "year_cents", "bars"} and len(data["money"]["bars"]) == 12
+    assert data["crew"] == {"count": 0, "names": []}
     assert client.get("/api/widget/status").json()["last_used_at"]
 
     client.post("/api/widget/key")
