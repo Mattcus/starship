@@ -21,7 +21,7 @@ function greeting(date = new Date()) {
 }
 
 /** Counts up to a figure, so a number lands rather than just appearing. */
-function CountUp({ cents }: { cents: number }) {
+export function CountUp({ cents }: { cents: number }) {
   const [shown, setShown] = useState(0);
   const from = useRef(0);
   useEffect(() => {

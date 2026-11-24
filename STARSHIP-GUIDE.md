@@ -7,7 +7,7 @@ Starship works best as a daily habit with a weekly rhythm. The crew can only be 
 Do these in order. Each one makes something else smarter.
 
 1. **Fill in your pitch profile** (Opportunities → Pitch profile). Your skills and portfolio links are currently empty, and they're the biggest lever for opportunity scoring. List concrete skills ("orchestral and hybrid scoring", "Unreal Engine gameplay", "After Effects motion design", "musical theatre composition"), the kinds of work you want, and links to your best work. Adjust the scoring weights if, for example, flexibility matters more to you than income.
-2. **Set your money targets** (Work → Money → Targets). Enter the monthly creative income that would replace your day job, plus your monthly expenses. This turns the income chart into "how close am I?" and lets Maya talk about real progress.
+2. **Set your money targets** (Work → Money → **Money settings**, at the bottom). Enter the monthly creative income that would replace your day job, when you'd like to leave, and your monthly expenses. This turns the income chart into "how close am I?" and lets Maya talk about real progress.
 3. **Shape your quests** (Work → Quests). Main quests are the big things you're working towards, such as *Earn my living from creative work*. Side quests are everything else. Any quest can sit inside another: *Earn my living* → *JetLance* → *Marketing*. Your old goals became main quests holding the projects that served them, so move things around with **Edit quest → Inside quest** until it matches how you think. Give a quest a money target if it should earn something.
 4. **Add missions, and choose their type.** Missions are the only things you actually do. A **one-off** is done in one go. An **ongoing** mission, like writing the Bravado score, is worked on in sessions until you tick it off; log each session and Starship keeps count. A **booked date** is a show, shoot or meeting that just happens. Inside any mission, add **steps** as a checklist. Then mark the quests you're focused on as **active**: they decide your objective.
 5. **Add time estimates to missions.** The week planner uses them, and missions without one are planned as one hour. For ongoing missions, put your usual session length.
@@ -40,7 +40,7 @@ Do these in order. Each one makes something else smarter.
 | Midweek | Clear the Inbox: mark all read, snooze what can wait | Inbox |
 | Friday afternoon | **Your week, honestly**: where the scheduled time went against your quests, missions finished, income, and one decision for next week | Inbox → Your week |
 | Friday | A scheduled weekly crew meeting, then turn its action items into tasks | Inbox → Meetings |
-| Monthly | Log received payments, mark invoices paid, then check where you stand and what to do next | Work → Money, Work → Path |
+| Monthly | Log received payments, mark invoices paid, then check where you stand and what to do next | Work → Money |
 
 Tip: schedule the weekly meeting once (Inbox → Meetings → *Weekly planning*, repeat weekly) and it runs on its own.
 
@@ -95,11 +95,15 @@ Musical runs, film shoots and holidays change everything for a while. Edit the p
 - **Add your own sources** under Opportunities → Sources: any public page or RSS feed, with keywords and a polling interval. Job boards (category "work") only analyse listings that match their keywords, so keep those specific.
 - **Log contacts.** People in Contacts with a "last contacted" date get a gentle reconnect nudge from Clara after two months.
 
-## 7. The path to leaving your day job
+## 7. Money, and the path to leaving your day job
 
-Work → Path shows where you stand against your monthly target, whether you're on pace for your chosen date, the next 12 months, and what would move you closest for the hours it takes.
+Work → Money opens on one big number: what you've earned in the last 12 months, with a bar for each month. Tap the tally on Today to get there.
+- **Tap a month** to see every payment in it. **Break it down** switches between **Month**, **Quest** and **Kind** (payments, deposits, royalties…). Quest totals roll up, so a main quest shows everything inside it, and a quest with a money target shows how close it is. Tap a quest to see its payments.
+- **Log money in** is the big button. Choose the quest it came from; it lands in the tally straight away. **Track an invoice** records money you're owed; marking it paid logs it in.
+- **Looking ahead** is what used to be the Path tab: where you stand against your monthly target (your average over the last three full months), whether you're on pace for your chosen date, the next 12 months, and what would move you closest for the hours it takes.
+- **Money settings** holds your target, leave date, expenses and rough totals for months before Starship tracked payments. **Every payment** is the full list with filters.
 
-To make it accurate: add your creative income for the last 12 months, choose a date, and add expected income to projects and opportunities. The forecast separates **secured**, **planned** and **possible** income, and only secured and planned income can count as reaching your target, and only if it stays there. A one-off grant won't. Amounts read from a listing are often maximums, so they stay out of the forecast until you add your own figure.
+To make it accurate: add rough totals for past months under Money settings, choose a date, and add expected income to projects and opportunities. The forecast separates **secured**, **planned** and **possible** income, and only secured and planned income can count as reaching your target, and only if it stays there. A one-off grant won't. Amounts read from a listing are often maximums, so they stay out of the forecast until you add your own figure.
 
 ## 8. Small things that help
 

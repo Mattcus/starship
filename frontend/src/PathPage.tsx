@@ -42,7 +42,7 @@ function Forecast({ months, target }: { months: Month[]; target: number | null }
   </div>;
 }
 
-function PastIncome({ data, onSaved }: { data: PathData; onSaved: (next: PathData) => void }) {
+export function PastIncome({ data, onSaved }: { data: PathData; onSaved: (next: PathData) => void }) {
   const editable = data.history.slice(0, -1);
   const [values, setValues] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
@@ -84,7 +84,8 @@ function Targets({ data, onSaved }: { data: PathData; onSaved: (next: PathData) 
   </Card>;
 }
 
-export default function PathPage({ onOpenProject, onOpenOpportunities, onOpenMoney }: { onOpenProject: (id: number) => void; onOpenOpportunities: () => void; onOpenMoney: () => void }) {
+/** Pace, forecast and what moves you closest. Embedded in Money, it leaves the settings to the Money page. */
+export default function PathPage({ onOpenProject, onOpenOpportunities, onOpenMoney, embedded = false }: { onOpenProject: (id: number) => void; onOpenOpportunities: () => void; onOpenMoney: () => void; embedded?: boolean }) {
   const { data, error, setData } = useLoad(() => api<PathData>('/path'));
   if (error && !data) return <Notice error>{error}</Notice>;
   if (!data) return <Card><Skeleton lines={5} /></Card>;
@@ -92,14 +93,14 @@ export default function PathPage({ onOpenProject, onOpenOpportunities, onOpenMon
   const open = (item: Mover) => item.kind === 'project' ? onOpenProject(item.id) : item.kind === 'invoice' ? onOpenMoney() : onOpenOpportunities();
   const reaches = data.forecast.reaches_target_month;
   return <div className="stack">
-    <div className="grid-2" style={{ alignItems: 'start' }}>
-      <Card kicker="Where you stand" title="Against your target">
+    <div className={embedded ? '' : 'grid-2'} style={{ alignItems: 'start' }}>
+      <Card kicker="Path to leaving" title="Against your target">
         {data.target_cents ? <>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-            <div className="money-figure">{money(data.current_cents)}<span className="meta"> / month</span></div>
+            <div className="money-figure">{money(data.current_cents)}<span className="meta"> / month lately</span></div>
             <span className={`chip ${paceTone}`}>{paceLabel}</span>
           </div>
-          <p className="muted" style={{ margin: '4px 0 10px' }}>{data.progress_percent}% of {money(data.target_cents)}. {money(data.gap_cents || 0)} a month to go.</p>
+          <p className="muted" style={{ margin: '4px 0 10px' }}>{data.basis === 'records' ? 'Your average over the last three full months: ' : ''}{data.progress_percent}% of {money(data.target_cents)}. {money(data.gap_cents || 0)} a month to go.</p>
           <Progress value={data.progress_percent || 0} tone="flame" />
           {data.basis === 'estimate' && <p className="meta" style={{ marginTop: 8 }}>Based on the estimate in your targets, because no income is logged yet.</p>}
           {data.pace.status !== 'no_date' && <p style={{ marginTop: 10, fontSize: 14 }}>
@@ -109,7 +110,7 @@ export default function PathPage({ onOpenProject, onOpenOpportunities, onOpenMon
           {data.first_step && <p style={{ marginTop: 10, fontSize: 14 }}>First step: {money(data.first_step.cents)} a month replaces the pay you'd give up by cutting your day job to {Math.round(data.first_step.fraction * 100)}%.</p>}
         </> : <Empty title="Name the number">Set the monthly creative income that would let you leave.</Empty>}
       </Card>
-      <Targets key={`${data.target_cents}-${data.leave_by}`} data={data} onSaved={setData} />
+      {!embedded && <Targets key={`${data.target_cents}-${data.leave_by}`} data={data} onSaved={setData} />}
     </div>
 
     {data.focus.length > 0 && <Notice>{data.focus[0].project} is your main focus{data.focus[0].until ? ` until ${shortDate(data.focus[0].until)}` : ''}, so progress here may slow for now. That's expected. You have about {data.free_hours_next_30}h free in the next 30 days.</Notice>}
@@ -137,7 +138,7 @@ export default function PathPage({ onOpenProject, onOpenOpportunities, onOpenMon
       </div>
     </Card>}
 
-    <PastIncome data={data} onSaved={setData} />
+    {!embedded && <PastIncome data={data} onSaved={setData} />}
   </div>;
 }
 

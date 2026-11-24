@@ -75,6 +75,10 @@ def _monthly_received(session: Session, months: int, today: date) -> list[dict]:
         key = _month_key(row.received_on)
         if key in totals:
             totals[key] += row.amount_cents
+    from ..models import PastIncome
+    for row in session.exec(select(PastIncome)).all():
+        if row.month in totals:
+            totals[row.month] += row.amount_cents
     return [{"month": key, "received_cents": value} for key, value in totals.items()]
 
 
@@ -281,6 +285,13 @@ def delete_invoice(invoice_id: int, session: Session = Depends(session_dep)):
         raise HTTPException(404, "Invoice not found")
     session.delete(invoice)
     session.commit()
+
+
+@router.get("/api/money/tally")
+def money_tally(session: Session = Depends(session_dep)):
+    """The big tally: twelve months received, by month, by quest and by kind."""
+    from .. import money_view
+    return money_view.tally(session)
 
 
 @router.get("/api/money/summary")

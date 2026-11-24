@@ -935,3 +935,31 @@ button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%
 .less-of-this:hover, .less-of-this:focus-visible { opacity: 1; color: var(--text); }
 .less-of-this:disabled { cursor: default; color: var(--teal-text); opacity: 1; }
 .msg.mine .less-of-this { display: none; }
+
+/* Money: one big tally you can tap into. */
+.money-hero { display: grid; gap: 6px; padding: 22px 22px 18px; border-radius: var(--r-lg); background: linear-gradient(160deg, rgb(244 201 46 / 12%), transparent 60%), var(--panel);
+  border: 1px solid var(--line-soft); box-shadow: var(--shadow); animation: rise var(--med) var(--ease) both; min-width: 0; }
+.money-hero .kicker { color: var(--gold); }
+.money-hero-figure { font: 700 clamp(44px, 9vw, 76px)/1 var(--font-head); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.money-hero-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; height: 112px; margin-top: 10px; }
+.money-bar { display: grid; grid-template-rows: 1fr auto; align-items: end; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--muted); min-width: 0; }
+.money-bar i { display: block; width: 100%; border-radius: 4px 4px 1px 1px; background: rgb(244 201 46 / 45%); transform-origin: bottom; animation: grow 600ms var(--ease) backwards;
+  transition: background var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.money-bar:hover i { background: rgb(244 201 46 / 75%); }
+.money-bar:active i { transform: scaleY(.96); }
+.money-bar.is-chosen i { background: var(--gold); box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--gold); }
+.money-bar.is-chosen small { color: var(--text); }
+.money-bar small { font-size: 11px; text-align: center; }
+.money-bar:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+.money-hero-actions { margin-top: 10px; flex-wrap: wrap; }
+.money-sum { font: 600 28px/1.1 var(--font-head); margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.money-meter { display: block; height: 4px; margin: 6px 0 2px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+.money-meter i { display: block; height: 100%; border-radius: 2px; background: var(--gold); transition: width var(--med) var(--ease); }
+.money-quest-row { width: 100%; text-align: left; }
+.money-target { display: grid; gap: 4px; margin-bottom: 10px; }
+.money-section-title { font: 600 13px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 10px; }
+.money-more > summary { display: flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 600; list-style: none; }
+.money-more > summary::-webkit-details-marker { display: none; }
+.money-more[open] > summary { margin-bottom: 14px; }
+.money-page .card .tabs { flex-wrap: nowrap; }
+@media (max-width: 560px) { .money-hero { padding: 18px 16px 14px; } .money-hero-bars { height: 88px; gap: 3px; } .money-page .card-head, .money-page .card > header { flex-wrap: wrap; gap: 8px; } }

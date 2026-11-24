@@ -6,7 +6,6 @@ import QuestLog from '../QuestLog';
 import QuestPage from '../QuestPage';
 import CalendarPage from '../Calendar';
 import MoneyPage from './Money';
-import PathPage from '../PathPage';
 
 // 'projects' is the quest log; 'goals' stays only so old links still land there.
 export type WorkTab = 'projects' | 'goals' | 'plan' | 'calendar' | 'money' | 'path';
@@ -153,7 +152,7 @@ export default function Work({ tab, setTab, projects, projectId, setProjectId, o
 }) {
   const [editing, setEditing] = useState<{ quest: Project | null; parentId?: number | null } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const shown = tab === 'goals' ? 'projects' : tab;
+  const shown = tab === 'goals' ? 'projects' : tab === 'path' ? 'money' : tab;
   const changed = () => { setRefreshKey(key => key + 1); onChanged(); };
 
   const editor = editing && <ProjectEditor project={editing.quest} quests={projects} parentId={editing.parentId} onClose={() => setEditing(null)}
@@ -166,17 +165,16 @@ export default function Work({ tab, setTab, projects, projectId, setProjectId, o
   </>;
 
   return <>
-    <PageHead kicker="Work" title={{ projects: 'Quest log', goals: 'Quest log', plan: 'Plan', calendar: 'Calendar', money: 'Money', path: 'Path to leaving' }[shown]}
+    <PageHead kicker="Work" title={{ projects: 'Quest log', goals: 'Quest log', plan: 'Plan', calendar: 'Calendar', money: 'Money' }[shown]}
       intro={{ projects: 'Everything you are working towards, and the next mission on each.', goals: '', plan: 'Turn open missions into time on the calendar.',
         calendar: 'Your synced calendar and proposed work blocks.', money: 'What has come in, what is owed, and where you stand against your target.', path: 'How close you are to leaving the day job, and what would get you there fastest.' }[shown]} />
     <Tabs value={shown} onChange={setTab} options={[
       { value: 'projects', label: 'Quests' }, { value: 'plan', label: 'Plan week' },
-      { value: 'calendar', label: 'Calendar' }, { value: 'money', label: 'Money' }, { value: 'path', label: 'Path' }]} />
+      { value: 'calendar', label: 'Calendar' }, { value: 'money', label: 'Money' }]} />
     {shown === 'projects' && <QuestLog onOpen={setProjectId} onNew={() => setEditing({ quest: null })} refreshKey={refreshKey} />}
     {shown === 'plan' && <PlanTab onOpenProject={setProjectId} />}
     {shown === 'calendar' && <CalendarPage projects={projects} request={api} />}
-    {shown === 'money' && <MoneyPage projects={projects} />}
-    {shown === 'path' && <PathPage onOpenProject={setProjectId} onOpenOpportunities={onOpenOpportunities} onOpenMoney={() => setTab('money')} />}
+    {shown === 'money' && <MoneyPage projects={projects} onOpenProject={setProjectId} onOpenOpportunities={onOpenOpportunities} />}
     {editor}
   </>;
 }
