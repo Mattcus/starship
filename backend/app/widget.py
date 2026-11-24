@@ -98,10 +98,13 @@ def summary(session: Session) -> dict:
     focus = plan.get("work_suggestion") or plan.get("immediate_next")
     steps = list(session.exec(select(MissionStep).where(MissionStep.task_id == hero["mission_id"])).all()) if hero else []
     objective = ({"title": hero["title"], "detail": " · ".join(part for part in hero["detail"].split(" · ") if " steps done" not in part),
-                  "quest": hero["quest_title"], "next_step": hero.get("next_step") or "", "ongoing": hero["kind"] == "ongoing",
+                  "quest": hero["quest_title"], "next_step": hero.get("next_step") or "", "ongoing": hero["kind"] == "ongoing", "status": hero["status"],
                   "steps_done": sum(step.done for step in steps), "steps_total": len(steps)} if hero else
                  {"title": focus["title"], "detail": focus.get("detail", ""), "quest": "", "next_step": "", "ongoing": False,
                   "steps_done": 0, "steps_total": 0} if focus else None)
+    if hero:
+        objective["steps"] = [step.title for step in sorted(steps, key=lambda step: (step.position, step.id or 0)) if not step.done][:3]
+    after = quests.next_missions(session, today, skip={hero["mission_id"]} if hero else None, limit=5)
     coming = [item for item in plan.get("items", []) if item.get("kind") != "task" and (not objective or item.get("title") != objective["title"])]
     later = [{"title": item["title"], "when": _when(item.get("date"), today), "kind": KIND_LABEL.get(item.get("kind"), "")} for item in coming][:5]
     money = money_summary(session)
@@ -110,6 +113,7 @@ def summary(session: Session) -> dict:
     return {
         "objective": objective,
         "up_next": later,
+        "missions": after,
         "free_minutes_today": plan.get("available_work_minutes_today"),
         "money": {"this_month_cents": money["this_month_cents"], "target_cents": money["target_cents"],
                   "year_cents": sum(months), "bars": [round(value / biggest, 3) for value in months],

@@ -10,6 +10,7 @@ const GOLD = new Color("#F4C92E");
 const INK = new Color("#F3F0E9");
 const MUTED = new Color("#A9A0AA");
 const FAINT = new Color("#6E6570");
+const GOLD_SOFT = new Color("#D2B878");
 const LINE = new Color("#463F48");
 const TOP = new Color("#332C35");
 const BOTTOM = new Color("#211D23");
@@ -125,12 +126,14 @@ function attention(data) {
   return notes;
 }
 
+const yearCents = data => (data.money && (data.money.year_cents ?? data.money.this_month_cents)) || 0;
+
 function header(widget, data, family, fresh) {
   const head = widget.addStack();
   head.centerAlignContent();
-  symbol(head, "flame.fill", 12, FLAME);
+  symbol(head, "flame.fill", family === "large" ? 14 : 12, FLAME);
   head.addSpacer(4);
-  kicker(head, family === "small" ? "Now" : "Your objective", FLAME);
+  kicker(head, "Now", FLAME);
   head.addSpacer();
   if (!fresh) { pill(head, "offline", MUTED); return; }
   const notes = attention(data);
@@ -139,65 +142,71 @@ function header(widget, data, family, fresh) {
     return;
   }
   notes.slice(0, family === "large" ? 2 : 1).forEach(([label, color], index) => { if (index) head.addSpacer(4); pill(head, label, color); });
+  // Money sits up here as a quiet figure once there is some, so it never takes room from the work.
+  if (!notes.length && yearCents(data) > 0) {
+    text(head, money(yearCents(data)), 11, GOLD, "heavy");
+    head.addSpacer(3);
+    text(head, "12 mo", 9, FAINT, "semibold");
+  }
 }
 
-function objectiveBlock(widget, data, family) {
-  const objective = data.objective;
-  const big = { small: 17, medium: 19, large: 24 }[family] || 19;
+// The objective: quest first (so you know what it's for), then the mission, big.
+function objectiveBlock(stack, objective, sizes) {
   if (!objective) {
-    text(widget, "All clear.", big, INK, "bold");
-    text(widget, "Pick something you'd love to move forward.", 11, MUTED, "regular", 2);
+    text(stack, "All clear", sizes.title, INK, "heavy");
+    stack.addSpacer(2);
+    text(stack, "Nothing waiting. Pick something you'd love to move forward.", sizes.detail, MUTED, "regular", 3);
     return;
   }
-  text(widget, objective.title, big, INK, "bold", family === "small" ? 4 : family === "large" ? 3 : 2);
-  widget.addSpacer(3);
-  const meta = widget.addStack();
-  meta.centerAlignContent();
-  if (objective.quest) text(meta, objective.quest, family === "large" ? 12 : 11, GOLD, "semibold", 1);
-  const detail = family === "small" ? "" : objective.detail;
-  if (detail) text(meta, `${objective.quest ? "  ·  " : ""}${detail}`, family === "large" ? 12 : 11, MUTED, "medium", 1);
-  if (family !== "small" && objective.steps_total) {
-    widget.addSpacer(6);
-    const row = widget.addStack();
+  if (objective.quest) { text(stack, objective.quest, sizes.quest, GOLD, "semibold", 1); stack.addSpacer(2); }
+  text(stack, objective.title, sizes.title, INK, "heavy", sizes.lines);
+  if (objective.steps_total) {
+    stack.addSpacer(6);
+    const row = stack.addStack();
     row.centerAlignContent();
-    const track = row.addImage(progress(objective.steps_done / objective.steps_total, family === "large" ? 150 : 110, 5));
-    track.imageSize = new Size(family === "large" ? 150 : 110, 5);
-    row.addSpacer(7);
-    text(row, `${objective.steps_done} of ${objective.steps_total} steps`, 10, MUTED, "semibold");
-  }
-  if (family === "large" && objective.next_step) {
-    widget.addSpacer(6);
-    const row = widget.addStack();
-    row.centerAlignContent();
-    symbol(row, "circle", 10, FAINT);
+    const track = row.addImage(progress(objective.steps_done / objective.steps_total, sizes.bar, 5));
+    track.imageSize = new Size(sizes.bar, 5);
     row.addSpacer(6);
-    text(row, `Next step: ${objective.next_step}`, 12, MUTED, "regular", 1);
+    text(row, `${objective.steps_done}/${objective.steps_total}`, 10, MUTED, "semibold");
   }
+  const detail = objective.detail || (objective.ongoing ? "Ongoing" : objective.status === "in_progress" ? "Under way" : "");
+  if (detail) {
+    stack.addSpacer(5);
+    const row = stack.addStack();
+    row.centerAlignContent();
+    if (objective.status === "in_progress" && !objective.detail) { const mark = row.addStack(); mark.size = new Size(6, 6); mark.cornerRadius = 3; mark.backgroundColor = FLAME; row.addSpacer(5); }
+    text(row, detail, sizes.detail, detail.startsWith("Overdue") ? FLAME : MUTED, "semibold", 1);
+  }
+}
+
+// One mission in a list: its title, and underneath, the quest it belongs to.
+function missionRow(stack, mission, sizes) {
+  const row = stack.addStack();
+  row.topAlignContent();
+  const dot = row.addStack();
+  dot.layoutVertically();
+  dot.addSpacer(sizes.dotTop);
+  const mark = dot.addStack();
+  mark.size = new Size(6, 6);
+  mark.cornerRadius = 3;
+  mark.backgroundColor = mission.status === "in_progress" ? FLAME : FAINT;
+  row.addSpacer(7);
+  const words = row.addStack();
+  words.layoutVertically();
+  text(words, mission.title, sizes.title, INK, "semibold", 1);
+  text(words, mission.quest + (mission.status === "in_progress" ? "  ·  under way" : ""), sizes.quest, GOLD_SOFT, "medium", 1);
+  row.addSpacer();
 }
 
 function comingRow(stack, item, size) {
   const row = stack.addStack();
   row.centerAlignContent();
   const when = row.addStack();
-  when.size = new Size(size === "large" ? 62 : 54, 0);
-  text(when, item.when || item.kind || "Soon", 10, item.when === "Today" ? FLAME : MUTED, "semibold");
+  when.size = new Size(size === "large" ? 70 : 58, 0);
+  text(when, item.when || item.kind || "Soon", 11, item.when === "Today" ? FLAME : MUTED, "semibold");
   when.addSpacer();
-  text(row, item.title, size === "large" ? 13 : 12, INK, "regular", 1);
+  text(row, item.title, size === "large" ? 14 : 12, INK, "medium", 1);
   row.addSpacer();
-}
-
-function tallyBlock(stack, data, width, height, figureSize) {
-  const block = stack.addStack();
-  block.layoutVertically();
-  kicker(block, "12 months");
-  block.addSpacer(1);
-  text(block, money(data.money.year_cents ?? data.money.this_month_cents), figureSize, INK, "heavy");
-  block.addSpacer(4);
-  if (data.money.bars && data.money.bars.length) {
-    const image = block.addImage(bars(data.money.bars, width, height));
-    image.imageSize = new Size(width, height);
-  }
-  return block;
 }
 
 function divider(widget) {
@@ -214,9 +223,10 @@ function build(result, family) {
   widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   const data = result && result.data;
   const fresh = !!(result && result.fresh);
+  const objective = data && data.objective;
 
   if (family === "accessoryInline") {
-    text(widget, data && data.objective ? data.objective.title : "Starship", 12, Color.white(), "semibold");
+    text(widget, objective ? objective.title : "Starship", 12, Color.white(), "semibold");
     return widget;
   }
   if (family === "accessoryCircular") {
@@ -230,12 +240,8 @@ function build(result, family) {
     return widget;
   }
   if (family === "accessoryRectangular") {
-    const head = widget.addStack();
-    head.centerAlignContent();
-    symbol(head, "flame.fill", 10, Color.white());
-    head.addSpacer(3);
-    text(head, data && data.objective && data.objective.quest ? data.objective.quest : "Objective", 10, Color.white(), "semibold");
-    text(widget, data && data.objective ? data.objective.title : "All clear", 14, Color.white(), "bold", 2);
+    text(widget, objective && objective.quest ? objective.quest.toUpperCase() : "STARSHIP", 10, Color.white(), "semibold");
+    text(widget, objective ? objective.title : "All clear", 15, Color.white(), "heavy", 2);
     return widget;
   }
 
@@ -243,79 +249,108 @@ function build(result, family) {
   gradient.colors = [TOP, BOTTOM];
   gradient.locations = [0, 1];
   widget.backgroundGradient = gradient;
-  const pad = family === "small" ? 14 : 16;
-  widget.setPadding(pad, pad, pad, pad);
+  widget.setPadding(family === "small" ? 14 : 15, family === "small" ? 14 : 16, family === "small" ? 14 : 15, family === "small" ? 14 : 16);
 
   if (!data) {
     header(widget, { waiting: 0 }, family, true);
     widget.addSpacer();
-    text(widget, "Can't reach Starship", 16, INK, "bold", 2);
-    text(widget, "Check the Mac is on and Tailscale is connected.", 11, MUTED, "regular", 3);
+    text(widget, "Can't reach Starship", 18, INK, "heavy", 2);
+    widget.addSpacer(3);
+    text(widget, "Check the Mac is on and Tailscale is connected.", 12, MUTED, "regular", 3);
     widget.addSpacer();
     return widget;
   }
 
+  const missions = data.missions || [];
   header(widget, data, family, fresh);
-  widget.addSpacer(family === "small" ? 6 : 8);
 
   if (family === "small") {
-    objectiveBlock(widget, data, "small");
+    widget.addSpacer(6);
+    objectiveBlock(widget, objective, { quest: 12, title: 25, lines: 3, detail: 11, bar: 70 });
     widget.addSpacer();
-    const foot = widget.addStack();
-    foot.bottomAlignContent();
-    const figure = foot.addStack();
-    figure.layoutVertically();
-    kicker(figure, "12 months", FAINT);
-    text(figure, money(data.money.year_cents ?? data.money.this_month_cents), 15, INK, "heavy");
-    foot.addSpacer();
-    if (data.money.bars && data.money.bars.length) {
-      const image = foot.addImage(bars(data.money.bars, 52, 22));
-      image.imageSize = new Size(52, 22);
+    if (missions[0]) {
+      kicker(widget, "Then", FAINT);
+      text(widget, missions[0].title, 12, INK, "semibold", 1);
+      // With a progress bar above, there's only room for the quest when it's a different one.
+      if (!(objective && objective.steps_total) || (objective && missions[0].quest !== objective.quest)) text(widget, missions[0].quest, 10, GOLD_SOFT, "medium", 1);
     }
     return widget;
   }
 
   if (family === "medium") {
-    objectiveBlock(widget, data, "medium");
-    widget.addSpacer();
-    const foot = widget.addStack();
-    foot.bottomAlignContent();
-    const left = foot.addStack();
+    widget.addSpacer(7);
+    const body = widget.addStack();
+    body.topAlignContent();
+    const left = body.addStack();
     left.layoutVertically();
-    kicker(left, "Coming up");
-    left.addSpacer(3);
-    const next = (data.up_next || []).slice(0, 2);
-    if (next.length) next.forEach((item, index) => { if (index) left.addSpacer(2); comingRow(left, item, "medium"); });
-    else text(left, "Nothing booked soon", 12, MUTED);
-    foot.addSpacer(12);
-    tallyBlock(foot, data, 84, 20, 17);
+    left.size = new Size(missions.length ? 142 : 0, 0);
+    objectiveBlock(left, objective, { quest: 13, title: 27, lines: 3, detail: 12, bar: 90 });
+    left.addSpacer();
+    if (missions.length) {
+      body.addSpacer(12);
+      const rule = body.addStack();
+      rule.size = new Size(1, 100);
+      rule.backgroundColor = LINE;
+      body.addSpacer(12);
+      const right = body.addStack();
+      right.layoutVertically();
+      kicker(right, "Next up");
+      right.addSpacer(5);
+      missions.slice(0, 3).forEach((mission, index) => { if (index) right.addSpacer(6); missionRow(right, mission, { title: 13, quest: 10, dotTop: 5 }); });
+      right.addSpacer();
+    }
+    widget.addSpacer();
     return widget;
   }
 
-  // Large (and the iPad's extra large).
-  objectiveBlock(widget, data, "large");
+  // Large (and the iPad's extra large): the objective with its next steps, what's next across quests, what's booked, and money.
+  widget.addSpacer(10);
+  objectiveBlock(widget, objective, { quest: 15, title: 34, lines: 2, detail: 13, bar: 150 });
+  // The large widget has room for about seven rows below the objective; share them out so nothing gets squeezed off.
+  const coming = data.up_next || [];
+  // Money gets its own footer only when nothing is booked; otherwise it's the quiet figure in the header.
+  const hasMoney = yearCents(data) > 0 && !coming.length;
+  const steps = ((objective && objective.steps) || []).slice(0, coming.length ? 1 : hasMoney ? 2 : 3);
+  const comingShown = coming.slice(0, 2);
+  const missionRoom = Math.max(2, 5 - steps.length - (comingShown.length ? comingShown.length + 1 : 0) - (hasMoney ? 1 : 0) - (objective && objective.steps_total ? 1 : 0));
+  if (steps.length) {
+    widget.addSpacer(8);
+    steps.forEach((step, index) => {
+      if (index) widget.addSpacer(3);
+      const row = widget.addStack();
+      row.centerAlignContent();
+      symbol(row, "circle", 11, FAINT);
+      row.addSpacer(7);
+      text(row, step, 13, MUTED, "medium", 1);
+    });
+  }
   widget.addSpacer(12);
   divider(widget);
   widget.addSpacer(10);
-  kicker(widget, "Coming up");
-  widget.addSpacer(5);
-  const next = (data.up_next || []).slice(0, 5);
-  if (next.length) next.forEach((item, index) => { if (index) widget.addSpacer(6); comingRow(widget, item, "large"); });
-  else text(widget, "Nothing booked in the next few days.", 12, MUTED);
+  if (missions.length) {
+    kicker(widget, "Next up");
+    widget.addSpacer(6);
+    missions.slice(0, missionRoom).forEach((mission, index) => { if (index) widget.addSpacer(8); missionRow(widget, mission, { title: 15, quest: 11, dotTop: 6 }); });
+  }
+  if (comingShown.length) {
+    widget.addSpacer(12);
+    kicker(widget, "Coming up");
+    widget.addSpacer(5);
+    comingShown.forEach((item, index) => { if (index) widget.addSpacer(5); comingRow(widget, item, "large"); });
+  }
   widget.addSpacer();
-  const foot = widget.addStack();
-  foot.bottomAlignContent();
-  const figure = foot.addStack();
-  figure.layoutVertically();
-  kicker(figure, "Earned · 12 months");
-  figure.addSpacer(1);
-  text(figure, money(data.money.year_cents ?? data.money.this_month_cents), 26, INK, "heavy");
-  const target = data.money.target_cents ? ` of ${money(data.money.target_cents)} target` : "";
-  text(figure, `${money(data.money.this_month_cents)} this month${target}`, 10, MUTED);
-  foot.addSpacer();
-  if (data.money.bars && data.money.bars.length) {
-    const image = foot.addImage(bars(data.money.bars, 132, 40));
-    image.imageSize = new Size(132, 40);
+  if (hasMoney) {
+    const foot = widget.addStack();
+    foot.bottomAlignContent();
+    const figure = foot.addStack();
+    figure.layoutVertically();
+    kicker(figure, "Earned · 12 months");
+    text(figure, money(yearCents(data)), 22, INK, "heavy");
+    foot.addSpacer();
+    if (data.money.bars && data.money.bars.length) {
+      const image = foot.addImage(bars(data.money.bars, 120, 32));
+      image.imageSize = new Size(120, 32);
+    }
   }
   return widget;
 }

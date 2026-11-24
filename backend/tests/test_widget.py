@@ -45,7 +45,7 @@ def test_widget_needs_its_own_key_and_a_new_key_replaces_the_old(db, client, mon
     data = client.get("/api/widget", headers={"Authorization": f"Bearer {key}"}).json()
     assert data["objective"]["title"] == "Score V1" and data["objective"]["quest"] == "Bravado Score"
     assert data["objective"]["steps_total"] == 0
-    assert set(data) == {"objective", "up_next", "free_minutes_today", "money", "crew", "waiting", "updated_at"}
+    assert set(data) == {"objective", "up_next", "missions", "free_minutes_today", "money", "crew", "waiting", "updated_at"}
     assert set(data["money"]) >= {"this_month_cents", "target_cents", "year_cents", "bars"} and len(data["money"]["bars"]) == 12
     assert data["crew"] == {"count": 0, "names": []}
     assert client.get("/api/widget/status").json()["last_used_at"]
@@ -63,3 +63,20 @@ def test_phone_address_prefers_the_tailscale_name(monkeypatch):
     assert widget.phone_address("http://127.0.0.1:8080/") == "https://marcuss-mac-mini.tail.ts.net"
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(OSError()))
     assert widget.phone_address("http://127.0.0.1:8080/") == "http://127.0.0.1:8080"
+
+
+def test_widget_lists_next_missions_across_quests_with_their_quest(db, client, monkeypatch):
+    bravado = Project(title="Bravado Score", status="active", priority="high", quest_active=True)
+    jetlance = Project(title="JetLance", status="active")
+    db.add_all([bravado, jetlance])
+    db.commit()
+    for title in ("Score V1", "Score V2", "Final Mix", "Stems"):
+        db.add(ProjectTask(project_id=bravado.id, title=title))
+    db.add(ProjectTask(project_id=jetlance.id, title="Brigandine model", status="in_progress"))
+    db.commit()
+    data = widget.summary(db)
+    assert data["objective"]["title"] == "Score V1" and data["objective"]["quest"] == "Bravado Score"
+    listed = [(row["title"], row["quest"]) for row in data["missions"]]
+    # The objective isn't repeated, no quest takes more than two places before others get one, and each carries its quest.
+    assert ("Score V1", "Bravado Score") not in listed
+    assert listed[:3] == [("Score V2", "Bravado Score"), ("Final Mix", "Bravado Score"), ("Brigandine model", "JetLance")]

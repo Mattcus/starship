@@ -192,3 +192,35 @@ def log_session(session: Session, task: ProjectTask, minutes: int) -> ProjectTas
     session.commit()
     session.refresh(task)
     return task
+
+
+def next_missions(session: Session, today: date, skip: set[int] | None = None, limit: int = 4) -> list[dict]:
+    """The missions most worth doing after the objective, across working quests, each with its quest.
+
+    Active quests come first; within them the usual objective order applies (pinned, due soon, priority, under way).
+    Missions in a quest's own order follow, so the list reads like the next few steps of real work.
+    """
+    log = Log(session)
+    active_ids = {row.id for quest in active_quests(log) for row in log.subtree(quest.id)}
+    pinned = {quest.pinned_task_id for quest in log.quests.values() if quest.pinned_task_id}
+    rows = []
+    for quest in log.quests.values():
+        if quest.status not in WORKING:
+            continue
+        for position, task in enumerate(log.missions.get(quest.id, [])):
+            if task.status == "done" or schedule.is_fixed(task) or task.id in (skip or set()):
+                continue
+            score = _score(task, quest, today, pinned) + (40 if quest.id in active_ids else 0) - position * 0.5
+            steps = log.steps.get(task.id, [])
+            rows.append((score, {"mission_id": task.id, "title": task.title, "quest": quest.title, "quest_id": quest.id,
+                                 "status": task.status, "detail": _detail(task, quest, steps, today),
+                                 "steps_done": sum(step.done for step in steps), "steps_total": len(steps)}))
+    rows.sort(key=lambda pair: -pair[0])
+    # At most two from any one quest first, so the list shows the spread of what's on; then fill up if there's room.
+    picked, per_quest = [], {}
+    for _, row in rows:
+        if per_quest.get(row["quest_id"], 0) < 2:
+            picked.append(row)
+            per_quest[row["quest_id"]] = per_quest.get(row["quest_id"], 0) + 1
+    picked += [row for _, row in rows if row not in picked]
+    return picked[:limit]
