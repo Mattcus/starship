@@ -21,6 +21,7 @@ async function load() {
   request.headers = { Authorization: `Bearer ${KEY}` };
   request.timeoutInterval = 15;
   const data = await request.loadJSON();
+  if (request.response.statusCode === 401) { const error = new Error("old key"); error.oldKey = true; throw error; }
   if (request.response.statusCode !== 200) throw new Error(data.detail || `Starship answered ${request.response.statusCode}`);
   FileManager.local().writeString(CACHE, JSON.stringify(data));
   return { data, fresh: true };
@@ -128,7 +129,7 @@ function attention(data) {
 
 const yearCents = data => (data.money && (data.money.year_cents ?? data.money.this_month_cents)) || 0;
 
-function header(widget, data, family, fresh) {
+function header(widget, data, family, fresh, oldKey) {
   const head = widget.addStack();
   head.centerAlignContent();
   symbol(head, "flame.fill", family === "large" ? 14 : 12, FLAME);
@@ -137,6 +138,7 @@ function header(widget, data, family, fresh) {
   const MODE = { work: "At work", event: "Now", soon: "Up next", free: "Free now", rest: "Done for today" };
   kicker(head, now ? (family === "small" ? (MODE[now.mode] || "Now") : now.headline) : "Now", FLAME);
   head.addSpacer();
+  if (oldKey) { pill(head, "new key", GOLD); return; }
   if (!fresh) { pill(head, "offline", MUTED); return; }
   const notes = attention(data);
   if (family === "small") {
@@ -266,9 +268,16 @@ function build(result, family) {
   widget.backgroundGradient = gradient;
   widget.setPadding(family === "small" ? 14 : 15, family === "small" ? 14 : 16, family === "small" ? 14 : 15, family === "small" ? 14 : 16);
 
-  if (!data) {
-    header(widget, { waiting: 0 }, family, true);
+  if (!data || result.oldKey) {
+    header(widget, { waiting: 0 }, family, true, result && result.oldKey);
     widget.addSpacer();
+    if (result && result.oldKey) {
+      text(widget, "Paste in the new script", 18, INK, "heavy", 2);
+      widget.addSpacer(3);
+      text(widget, "This script's key was replaced. Copy the newest one from Starship's Settings into Scriptable.", 12, MUTED, "regular", 4);
+      widget.addSpacer();
+      return widget;
+    }
     text(widget, "Can't reach Starship", 18, INK, "heavy", 2);
     widget.addSpacer(3);
     text(widget, "Check the Mac is on and Tailscale is connected.", 12, MUTED, "regular", 3);
@@ -277,7 +286,7 @@ function build(result, family) {
   }
 
   const missions = data.missions || [];
-  header(widget, data, family, fresh);
+  header(widget, data, family, fresh, result.oldKey);
   const now = data.now;
   const focus = now && now.primary ? Object.assign({}, now.primary,
     objective && now.primary.mission_id && now.primary.mission_id === objective.mission_id ? { steps_done: objective.steps_done, steps_total: objective.steps_total, status: objective.status } : {})
@@ -389,6 +398,8 @@ try {
   result = await load();
 } catch (error) {
   result = cached();
+  // Starship is reachable but this script's key was replaced: say so, rather than "offline".
+  if (error.oldKey) result = { ...(result || {}), oldKey: true };
 }
 const family = config.widgetFamily || "medium";
 const widget = build(result, family);

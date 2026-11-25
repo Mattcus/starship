@@ -31,7 +31,7 @@ export default function WidgetSetup() {
     <div className="row" style={{ marginTop: 12 }}>
       <button className="btn btn-primary" onClick={create}><KeyRound size={15} /> {enabled ? 'Make a new widget script' : 'Make widget script'}</button>
       {enabled && <button className="btn" onClick={revoke}>Turn off</button>}</div>
-    {script && <div className="share-key"><span className="kicker">Your widget script, with its key inside. Shown only once.</span>
+    {script && <div className="share-key"><span className="kicker">Your widget script, with its key inside. Shown only once. Only the newest script works, so paste this one in.</span>
       <textarea readOnly rows={5} value={script} onFocus={event => event.currentTarget.select()} style={{ width: '100%', fontFamily: 'var(--mono, monospace)', fontSize: 12 }} />
       <button className="btn btn-sm" onClick={copy}><Copy size={14} /> Copy script</button></div>}
     <ol className="share-steps">
@@ -41,6 +41,6 @@ export default function WidgetSetup() {
       <li>Long-press your home screen, tap <b>Edit</b> then <b>Add Widget</b>, choose <b>Scriptable</b> and a size. Medium shows the most at a glance; large adds the next step and more coming up.</li>
       <li>Long-press the new widget, tap <b>Edit Widget</b>, and set Script to <b>Starship</b>. Set When Interacting to <b>Open URL</b> if you'd rather it skip Scriptable.</li>
     </ol>
-    <p className="meta" style={{ marginTop: 10 }}>Set it up before the redesign? Make a new widget script and paste it over the old one to get the new look. The key can only read this summary. Making a new script stops the old one working. iPhone refreshes widgets on its own schedule, usually every 15 minutes or so, and shows the last summary with "offline" when it can't reach your Mac.</p>
+    <p className="meta" style={{ marginTop: 10 }}>Set it up before the redesign? Make a new widget script and paste it over the old one to get the new look. The key can only read this summary. Making a new script stops every older one working, and the widget will say "new key" until you paste the newest in. iPhone refreshes widgets on its own schedule, usually every 15 minutes or so, and shows the last summary with "offline" when it can't reach your Mac.</p>
   </Card>;
 }
