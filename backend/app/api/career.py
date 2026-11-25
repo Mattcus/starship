@@ -67,6 +67,50 @@ def save_schedule_settings(body: ScheduleRequest, session: Session = Depends(ses
     return row.model_dump()
 
 
+class CalendarSourcesRequest(BaseModel):
+    reading: list[str]
+
+
+@router.get("/api/schedule/calendar-sources")
+async def calendar_sources(session: Session = Depends(session_dep)):
+    """Every calendar on the iCloud account and which ones Starship reads."""
+    import asyncio
+    import json
+    from .. import calendar_service
+    try:
+        found = await asyncio.to_thread(calendar_service.available_calendars)
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Couldn't reach iCloud Calendar ({type(exc).__name__}). Try again in a moment.") from exc
+    chosen = calendar_service.chosen_read_setting(session)
+    setting = chosen if chosen is not None else calendar_service.configuration()["read_calendar_names"]
+    reading = found["names"] if setting.strip() == "*" else [name for name in found["names"]
+                                                             if name.casefold() in {part.strip().casefold() for part in setting.split(",")}]
+    return {"calendars": [{"name": name, "reading": name in reading or name == found["write"], "is_starship": name == found["write"]} for name in found["names"]],
+            "write": found["write"]}
+
+
+@router.put("/api/schedule/calendar-sources")
+async def save_calendar_sources(body: CalendarSourcesRequest, session: Session = Depends(session_dep)):
+    """Choose which calendars to read, then sync straight away so the change shows."""
+    import json
+    from .. import calendar_service
+    names = [name.strip() for name in body.reading if name.strip()]
+    if not names:
+        raise HTTPException(422, "Choose at least one calendar to read.")
+    row = session.get(ScheduleSettings, 1) or ScheduleSettings(id=1)
+    row.read_calendars = json.dumps(names)
+    session.add(row)
+    session.commit()
+    try:
+        result = await calendar_service.sync_cached_calendar(session)
+    except Exception as exc:
+        session.rollback()
+        raise HTTPException(502, f"Saved, but the sync didn't finish: {exc if isinstance(exc, RuntimeError) else type(exc).__name__}. It'll try again on the next sync.") from exc
+    return {"ok": True, "events": result.get("events"), "calendars": schedule.calendars(session)}
+
+
 @router.get("/api/schedule/calendars")
 def schedule_calendars(session: Session = Depends(session_dep)):
     return schedule.calendars(session)

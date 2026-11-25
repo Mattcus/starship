@@ -7,13 +7,29 @@ type Hours = { weekday_start: string; weekday_end: string; weekends: boolean; we
 type CalendarRow = { calendar_name: string; role: string; saved: boolean; project_id: number | null; examples: string[] };
 type Rule = { id: number; title: string; important: boolean; project_id: number | null };
 
-const ROLES = [['project', 'Project work'], ['day_job', 'Day job'], ['personal', 'Personal'], ['reminder', 'Reminders only']];
+const ROLES = [['project', 'Project work'], ['day_job', 'Day job'], ['personal', 'Personal'], ['routine', 'Routine (sleep, meals…)'], ['reminder', 'Reminders only']];
+type Source = { name: string; reading: boolean; is_starship: boolean };
 
 export default function ScheduleSettings() {
   const settings = useLoad(() => api<Hours>('/schedule/settings'));
   const calendars = useLoad(() => api<CalendarRow[]>('/schedule/calendars'));
   const rules = useLoad(() => api<Rule[]>('/schedule/event-rules'));
   const projects = useLoad(() => api<Project[]>('/projects'));
+  const sources = useLoad(() => api<{ calendars: Source[]; write: string }>('/schedule/calendar-sources'));
+  const [reading, setReading] = useState<string[] | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [sourceNotice, setSourceNotice] = useState('');
+  useEffect(() => { if (sources.data) setReading(sources.data.calendars.filter(row => row.reading).map(row => row.name)); }, [sources.data]);
+  const readingChanged = !!sources.data && !!reading && JSON.stringify([...reading].sort()) !== JSON.stringify(sources.data.calendars.filter(row => row.reading).map(row => row.name).sort());
+  async function saveSources() {
+    if (!reading) return;
+    setSyncing(true); setError(''); setSourceNotice('');
+    try {
+      const result = await api<{ events: number; calendars: CalendarRow[] }>('/schedule/calendar-sources', { method: 'PUT', body: JSON.stringify({ reading }) });
+      calendars.setData(result.calendars); await sources.reload();
+      setSourceNotice(`Saved and synced: ${result.events} events across the calendars you chose.`);
+    } catch (e) { setError((e as Error).message); } finally { setSyncing(false); }
+  }
   const [form, setForm] = useState<Hours | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -46,16 +62,31 @@ export default function ScheduleSettings() {
         <label>…during a main focus project<input type="number" min="0" max="12" step="0.5" value={form.focus_period_minutes / 60} onChange={e => set({ focus_period_minutes: Math.round(Number(e.target.value) * 60) })} /></label>
       </div><div className="row" style={{ marginTop: 12 }}><button className="btn"><Check size={14} /> Save hours</button>{notice && <span className="meta">{notice}</span>}</div></form>}
     </Card>
-    <Card kicker="Your calendars" title="What each calendar is for">
-      <p className="muted" style={{ marginBottom: 10 }}>Project work can count towards a project. Day job and personal events only block time. Reminders, such as putting the bins out, don't block time at all. Starship guessed these from what's on each calendar, so check they look right.</p>
+    <Card kicker="Your calendars" title="Which calendars Starship reads, and what they're for">
+      <p className="muted" style={{ marginBottom: 10 }}>Tick the calendars Starship should read. <b>Project work</b> can count towards a quest. <b>Day job</b> and <b>personal</b> events block time. <b>Routine</b> is for everyday things like sleep, meals or a shower: they count when working out free time, but never become quests or tasks, never get reminders, and anything else booked at the same time simply wins. <b>Reminders</b>, like putting the bins out, don't block time at all.</p>
       {error && <Notice error>{error}</Notice>}
-      <div className="list">{(calendars.data || []).map(row => <div className="list-row calendar-role-row" key={row.calendar_name}>
-        <span className="grow"><b>{row.calendar_name}</b>{!row.saved && <span className="chip gold" style={{ marginLeft: 8 }}>Starship's guess</span>}<span className="sub">{row.examples.join(' · ') || 'No events yet'}</span></span>
-        <select aria-label={`Role of ${row.calendar_name}`} value={row.role} onChange={e => void saveRole(row, { role: e.target.value })}>{ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        {!row.saved && <button className="btn btn-sm" onClick={() => void saveRole(row, {})}><Check size={14} /> Looks right</button>}
-        {row.role === 'project' && <select aria-label={`Project for ${row.calendar_name}`} value={row.project_id ?? ''} onChange={e => void saveRole(row, { project_id: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">Match by event title</option>{(projects.data || []).filter(project => project.status !== 'done').map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select>}
-      </div>)}</div>
+      {sources.error && <Notice error>{sources.error}</Notice>}
+      {!sources.data && !sources.error && <p className="meta">Checking your iCloud calendars…</p>}
+      <div className="list">{(sources.data?.calendars || []).map(source => {
+        const row = (calendars.data || []).find(item => item.calendar_name === source.name);
+        const on = !!reading?.includes(source.name);
+        return <div className={'list-row calendar-role-row' + (on ? '' : ' is-off')} key={source.name}>
+          <label className="check-row calendar-read" title={source.is_starship ? 'Starship always reads its own calendar' : undefined}>
+            <input type="checkbox" checked={on || source.is_starship} disabled={source.is_starship || syncing}
+              onChange={e => setReading(current => e.target.checked ? [...(current || []), source.name] : (current || []).filter(name => name !== source.name))} />
+            <span><b>{source.name}</b>{source.is_starship && <span className="chip" style={{ marginLeft: 8 }}>Starship's own</span>}
+              {row && !row.saved && on && <span className="chip gold" style={{ marginLeft: 8 }}>Starship's guess</span>}
+              <span className="sub">{on ? (row?.examples.join(' · ') || 'Nothing synced yet') : 'Not read'}</span></span>
+          </label>
+          {on && row && <select aria-label={`Role of ${row.calendar_name}`} value={row.role} onChange={e => void saveRole(row, { role: e.target.value })}>{ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}
+          {on && row && !row.saved && <button className="btn btn-sm" onClick={() => void saveRole(row, {})}><Check size={14} /> Looks right</button>}
+          {on && row?.role === 'project' && <select aria-label={`Project for ${row.calendar_name}`} value={row.project_id ?? ''} onChange={e => void saveRole(row, { project_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Match by event title</option>{(projects.data || []).filter(project => project.status !== 'done').map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select>}
+        </div>;
+      })}</div>
+      {readingChanged && <div className="row" style={{ marginTop: 12 }}><button className="btn btn-primary" disabled={syncing} onClick={() => void saveSources()}><Check size={14} /> {syncing ? 'Syncing…' : 'Save and sync'}</button>
+        <span className="meta">A newly ticked calendar gets a role after its first sync.</span></div>}
+      {sourceNotice && <p className="meta" style={{ marginTop: 8 }}>{sourceNotice}</p>}
       {(rules.data || []).length > 0 && <div style={{ marginTop: 14 }}><span className="kicker">Events you've set a rule for</span>
         <div className="list">{(rules.data || []).map(rule => <div className="list-row" key={rule.id}>
           <span className="grow">{rule.title}<span className="sub">{[rule.important && 'Worth preparing for', rule.project_id && (projects.data || []).find(project => project.id === rule.project_id)?.title].filter(Boolean).join(' · ')}</span></span>

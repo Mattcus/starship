@@ -125,3 +125,61 @@ def test_finished_quests_and_not_now(db, week):
     finish = next(item for item in found if item["title"] == "Is Georgy Girl finished?")
     suggestions.later(db, finish["key"])
     assert not any(item["key"] == finish["key"] for item in suggestions.build(db, at(8).astimezone(timezone.utc)))
+
+
+def test_routines_count_as_busy_but_stay_quiet_and_give_way(db, week):
+    db.add(CalendarRole(calendar_name="Routine", role="routine"))
+    db.commit()
+    event(db, "Dinner", "Routine", at(19, 30), at(20, 30))
+    event(db, "Shower", "Routine", at(7, 0, TODAY + timedelta(days=1)), at(7, 20, TODAY + timedelta(days=1)))
+    event(db, "Lunch", "Routine", at(12, 30), at(13, 0))
+
+    # Dinner ends a stretch of free time, but isn't announced as "in 15 min".
+    before = now.context(db, at(19, 20).astimezone(timezone.utc))
+    assert before["mode"] == "free" and before["headline"].startswith("Free until 7:30 pm")
+    during = now.context(db, at(19, 45).astimezone(timezone.utc))
+    assert during["mode"] == "routine" and during["headline"] == "Dinner · until 8:30 pm" and during["primary"]["label"] == "After dinner"
+    # A routine overlapping something real gives way: lunch during work is still work.
+    assert now.context(db, at(12, 40).astimezone(timezone.utc))["mode"] == "work"
+    # "First thing tomorrow" skips the shower.
+    assert "Shower" not in now.context(db, at(23).astimezone(timezone.utc))["secondary"]["title"]
+
+    from app import schedule
+    classifier = schedule.Classifier(db)
+    dinner = db.exec(schedule.select(CalendarEvent).where(CalendarEvent.title == "Dinner")).one()
+    assert classifier.blocks_time(dinner) and classifier.project_id(dinner) is None
+
+
+def test_chosen_calendars_replace_the_env_list(db, client_factory=None):
+    import json
+    from app import calendar_service
+    assert calendar_service.chosen_read_setting(db) is None
+    settings = db.get(ScheduleSettings, 1)
+    settings.read_calendars = json.dumps(["BRX", "Routine"])
+    db.add(settings)
+    db.commit()
+    assert calendar_service.chosen_read_setting(db) == "BRX, Routine"
+
+
+def test_calendar_picker_routes(db, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import calendar_service
+    from app.api import common
+    from app.main import app
+    monkeypatch.setitem(app.dependency_overrides, common.session_dep, lambda: db)
+    monkeypatch.setitem(app.dependency_overrides, common.require_auth, lambda: None)
+    monkeypatch.setattr(calendar_service, "available_calendars", lambda: {"names": ["BRX", "Home", "Routine", "STARSHIP"], "write": "STARSHIP"})
+    monkeypatch.setattr(calendar_service, "configuration", lambda: {"read_calendar_names": "BRX, Home", "write_calendar_name": "STARSHIP"})
+    synced = []
+
+    async def fake_sync(session, start=None, end=None):
+        synced.append(calendar_service.chosen_read_setting(session))
+        return {"ok": True, "events": 3}
+    monkeypatch.setattr(calendar_service, "sync_cached_calendar", fake_sync)
+    client = TestClient(app)
+    listed = {row["name"]: row["reading"] for row in client.get("/api/schedule/calendar-sources").json()["calendars"]}
+    assert listed == {"BRX": True, "Home": True, "Routine": False, "STARSHIP": True}
+    assert client.put("/api/schedule/calendar-sources", json={"reading": []}).status_code == 422
+    saved = client.put("/api/schedule/calendar-sources", json={"reading": ["BRX", "Home", "Routine"]}).json()
+    assert saved["events"] == 3 and synced == ["BRX, Home, Routine"]
+    assert client.put("/api/schedule/calendars/Routine", json={"role": "routine", "project_id": None}).status_code == 200

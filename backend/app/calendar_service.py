@@ -45,7 +45,7 @@ def busy_event_clause():
     return true() if all_day_events_block() else CalendarEvent.all_day.is_(False)
 
 
-def _calendars():
+def _calendars(read_setting: str | None = None):
     if not configured():
         raise RuntimeError("Add your Apple ID and an app-specific password to backend/.env to connect iCloud Calendar.")
     from caldav import DAVClient
@@ -59,7 +59,7 @@ def _calendars():
         return str(item.get_display_name() or item.name).strip()
 
     by_name = {name(item).casefold(): item for item in available}
-    read_setting = values["read_calendar_names"].strip()
+    read_setting = (read_setting if read_setting is not None else values["read_calendar_names"]).strip()
     read_calendars = list(available) if read_setting == "*" else []
     if read_setting != "*":
         requested = [part.strip() for part in read_setting.split(",") if part.strip()]
@@ -123,9 +123,9 @@ def _calendar_color(calendar) -> str:
         return ""
 
 
-def _fetch_events_once(start: datetime, end: datetime) -> tuple[str, list[dict]]:
+def _fetch_events_once(start: datetime, end: datetime, read_setting: str | None = None) -> tuple[str, list[dict]]:
     """Fetch and normalize events in the requested date range."""
-    client, calendars, _ = _calendars()
+    client, calendars, _ = _calendars(read_setting)
     timezone_name = working_hours()["timezone"]
     result = []
     for calendar in calendars:
@@ -157,11 +157,36 @@ def _fetch_events_once(start: datetime, end: datetime) -> tuple[str, list[dict]]
     return ", ".join(str(item.get_display_name() or item.name).strip() for item in calendars), result
 
 
-def fetch_events(start: datetime, end: datetime) -> tuple[str, list[dict]]:
+def available_calendars() -> dict:
+    """Every calendar on the iCloud account, for choosing which ones Starship reads."""
+    if not configured():
+        raise RuntimeError("Add your Apple ID and an app-specific password to backend/.env to connect iCloud Calendar.")
+    from caldav import DAVClient
+    values = configuration()
+    client = DAVClient(url=values["url"], username=values["username"], password=values["password"], timeout=25)
+    names = sorted({str(item.get_display_name() or item.name).strip() for item in client.principal().get_calendars()} - {""}, key=str.casefold)
+    return {"names": names, "write": values["write_calendar_name"].strip()}
+
+
+def chosen_read_setting(session) -> str | None:
+    """The calendars picked in the app, as the comma list _calendars understands; None means .env decides."""
+    import json
+    from .models import ScheduleSettings
+    saved = session.get(ScheduleSettings, 1)
+    if saved and saved.read_calendars:
+        try:
+            names = [str(name) for name in json.loads(saved.read_calendars) if str(name).strip()]
+        except ValueError:
+            return None
+        return ", ".join(names) if names else None
+    return None
+
+
+def fetch_events(start: datetime, end: datetime, read_setting: str | None = None) -> tuple[str, list[dict]]:
     """Retry transient read failures; never retry writes because they could duplicate events."""
     for attempt in range(3):
         try:
-            return _fetch_events_once(start, end)
+            return _fetch_events_once(start, end, read_setting)
         except RuntimeError:
             raise
         except Exception:
@@ -185,7 +210,7 @@ async def sync_cached_calendar(session, start: datetime | None = None, end: date
     now = datetime.now(timezone.utc)
     start = start or now - timedelta(days=14)
     end = end or now + timedelta(days=60)
-    calendar_name, remote_events = await asyncio.to_thread(fetch_events, start, end)
+    calendar_name, remote_events = await asyncio.to_thread(fetch_events, start, end, chosen_read_setting(session))
     seen = set()
     synced_at = datetime.now(timezone.utc)
     for data in remote_events:
@@ -278,7 +303,9 @@ def context(session) -> str:
     if not events:
         lines.append("No cached calendar events. Do not assume the calendar is clear unless it has been synced.")
     else:
-        for event in [row for row in events if classifier.role(row) != "reminder"][:40]:
+        if any(classifier.role(row) == "routine" for row in events):
+            lines.append("Routine events (sleep, meals, showers and the like) are already counted as busy time. Don't mention them, remind Marcus about them or plan around them out loud.")
+        for event in [row for row in events if classifier.role(row) not in {"reminder", "routine"}][:40]:
             fields = event_time_fields(event.start_at, event.end_at, all_day=event.all_day)
             if event.all_day:
                 when = f"{fields['weekday']} {fields['local_date']} (all day, {fields['timezone']})"

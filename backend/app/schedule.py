@@ -9,7 +9,9 @@ from sqlmodel import Session, select
 from . import calendar_service
 from .models import CalendarEvent, CalendarRole, EventRule, Project, ProjectTask, ProposedBlock, ScheduleSettings
 
-ROLES = ("project", "day_job", "personal", "reminder")
+# routine: everyday things like sleep, meals or a shower. They count as busy time and nothing else:
+# never a quest or task, never reminded, and anything else at the same time simply wins.
+ROLES = ("project", "day_job", "personal", "routine", "reminder")
 BUFFER = timedelta(minutes=15)
 MIN_BLOCK = timedelta(minutes=30)
 # Words that describe the medium rather than name the project, so "Bravado rehearsal" still counts towards "Bravado Score".
@@ -128,7 +130,7 @@ class Classifier:
             return rule.project_id
         if event.uid in self.block_projects:
             return self.block_projects[event.uid]
-        if self.role(event) in {"day_job", "reminder"}:
+        if self.role(event) in {"day_job", "reminder", "routine"}:
             return None
         match = match_project(event.title, self.keys)
         if match:

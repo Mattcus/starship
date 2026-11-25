@@ -74,9 +74,13 @@ def context(session: Session, now: datetime | None = None) -> dict:
     events = [event for event in session.exec(select(CalendarEvent).where(CalendarEvent.end_at > now, CalendarEvent.start_at < window_end)
                                               .order_by(CalendarEvent.start_at)).all()
               if not event.all_day and classifier.blocks_time(event)]
-    current = [event for event in events if schedule.aware(event.start_at) <= now]
-    upcoming = [event for event in events if schedule.aware(event.start_at) > now]
+    current_all = [event for event in events if schedule.aware(event.start_at) <= now]
+    routine_now = [event for event in current_all if classifier.role(event) == "routine"]
+    current = [event for event in current_all if classifier.role(event) != "routine"]  # anything real wins over a routine
+    upcoming_all = [event for event in events if schedule.aware(event.start_at) > now]
+    upcoming = [event for event in upcoming_all if classifier.role(event) != "routine"]
     next_event = upcoming[0] if upcoming else None
+    next_any = upcoming_all[0] if upcoming_all else None  # routines still end a stretch of free time
     next_info = ({"title": next_event.title, "at": schedule.aware(next_event.start_at).isoformat(),
                   "when": _clock(schedule.aware(next_event.start_at).astimezone(zone)) if schedule.aware(next_event.start_at).astimezone(zone).date() == today
                   else f"{schedule.aware(next_event.start_at).astimezone(zone):%a} {_clock(schedule.aware(next_event.start_at).astimezone(zone))}"}
@@ -115,6 +119,13 @@ def context(session: Session, now: datetime | None = None) -> dict:
         return result
 
     day_end = datetime.combine(today, time.fromisoformat(hours.weekend_end if today.isoweekday() >= 6 else hours.weekday_end), zone)
+    if routine_now and not _in_quiet_hours(local, settings.quiet_hours) and local < day_end:
+        # A routine is on (dinner, say): no fuss, just what comes after it.
+        routine = max(routine_now, key=lambda row: schedule.aware(row.end_at))
+        ends = schedule.aware(routine.end_at).astimezone(zone)
+        result.update(mode="routine", headline=f"{routine.title} · until {_clock(ends)}", until=ends.isoformat(),
+                      primary=_mission(hero, f"After {routine.title.lower()}"), secondary=_mission(after[0], "Then") if after else None)
+        return result
     if _in_quiet_hours(local, settings.quiet_hours) or local >= day_end:
         early = local.hour < 12  # quiet hours after midnight: the day hasn't started yet
         day = today if early else today + timedelta(days=1)
@@ -126,7 +137,7 @@ def context(session: Session, now: datetime | None = None) -> dict:
                       secondary={"kind": "note", "label": "First thing", "title": first_line, "quest": "", "quest_id": None, "mission_id": None, "detail": ""})
         return result
 
-    free_until = min(schedule.aware(next_event.start_at).astimezone(zone), day_end) if next_event else day_end
+    free_until = min(schedule.aware(next_any.start_at).astimezone(zone), day_end) if next_any else day_end
     gap = free_until - local
     if next_event and schedule.aware(next_event.start_at) - now <= SOON:
         result.update(mode="soon", headline=f"{next_event.title} in {_span(schedule.aware(next_event.start_at) - now)}",
@@ -136,7 +147,7 @@ def context(session: Session, now: datetime | None = None) -> dict:
                       secondary=_mission(hero, "After that"))
         return result
 
-    headline = f"Free until {_clock(free_until)} · {_span(gap)}" if next_event and free_until < day_end else f"Free · {_span(gap)} left today"
+    headline = f"Free until {_clock(free_until)} · {_span(gap)}" if next_any and free_until < day_end else f"Free · {_span(gap)} left today"
     primary = _step_of(hero, "Quick win") if gap < SHORT_GAP and hero and hero.get("next_step") else _mission(hero, "Now")
     result.update(mode="free", headline=headline, until=free_until.isoformat(), primary=primary,
                   secondary=_mission(after[0], "Then") if after else None)

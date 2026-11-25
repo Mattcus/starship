@@ -441,6 +441,8 @@ class ScheduleSettings(SQLModel, table=True):
     weekend_end: str = "18:00"
     daily_focus_minutes: int = 240
     focus_period_minutes: int = 120  # The daily limit on other work while a project is the main focus.
+    # Calendars Starship reads, as a JSON list of names, chosen in the app. Empty means backend/.env decides.
+    read_calendars: str = ""
 
 
 class CalendarSyncStatus(SQLModel, table=True):

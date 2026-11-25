@@ -195,7 +195,7 @@ def test_automatic_calendar_sync_mirrors_events_and_skips_when_unconfigured(monk
     session.commit()
     remote = [{"external_key": "cal/new/1", "uid": "new", "calendar_url": "cal", "calendar_name": "Home", "calendar_color": "",
                "title": "Rehearsal", "description": "", "start_at": start, "end_at": start + timedelta(hours=2), "all_day": False}]
-    monkeypatch.setattr(calendar_service, "fetch_events", lambda a, b: ("Home", remote))
+    monkeypatch.setattr(calendar_service, "fetch_events", lambda a, b, read=None: ("Home", remote))
     result = asyncio.run(calendar_service.sync_cached_calendar(session, start - timedelta(days=1), start + timedelta(days=1)))
     titles = [event.title for event in session.exec(select(CalendarEvent)).all()]
     assert result["events"] == 1 and titles == ["Rehearsal"]

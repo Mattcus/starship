@@ -50,7 +50,7 @@ def facts(session: Session, end_day: date | None = None, now: datetime | None = 
         length = (min(_aware(event.end_at), end) - max(_aware(event.start_at), start)).total_seconds() / 3600
         if length <= 0 or length > LONGEST_EVENT_HOURS:
             continue
-        if classifier.role(event) in {"day_job", "reminder"}:
+        if classifier.role(event) in {"day_job", "reminder", "routine"}:
             continue
         project_id = classifier.project_id(event)
         if project_id:

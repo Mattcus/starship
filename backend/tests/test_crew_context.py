@@ -280,7 +280,7 @@ def test_the_write_calendar_is_always_read_and_new_events_show_at_once(monkeypat
         real = {"external_key": f"https://cal/STARSHIP/uid-1/{start.isoformat()}", "uid": "uid-1", "calendar_url": "https://cal/STARSHIP",
                 "calendar_name": "STARSHIP", "calendar_color": "#ff0000", "title": "JETS draft", "description": "", "start_at": start,
                 "end_at": end, "all_day": False}
-        monkeypatch.setattr(calendar_service, "fetch_events", lambda a, b: ("STARSHIP", [real]))
+        monkeypatch.setattr(calendar_service, "fetch_events", lambda a, b, read=None: ("STARSHIP", [real]))
         asyncio.run(calendar_service.sync_cached_calendar(db, start - timedelta(days=1), end + timedelta(days=1)))
         synced = db.exec(select(CalendarEvent)).one()
         assert (synced.external_key, synced.calendar_color) == (real["external_key"], "#ff0000")
