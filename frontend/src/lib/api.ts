@@ -38,7 +38,7 @@ export type Project = {
   progress: number; deadline: string | null; deadline_status: string; scope_status: string; cadence: string;
   priority: string; tags: string; notes: string; goal_id: number | null; updated_at?: string;
   focus_from?: string | null; focus_until?: string | null; focus_all_in?: boolean; expected_income_cents?: number | null; expected_income_on?: string | null; income_repeats_monthly?: boolean;
-  parent_id?: number | null; quest_type?: 'main' | 'side'; quest_active?: boolean; pinned_task_id?: number | null; target_cents?: number | null; target_period?: 'total' | 'monthly';
+  parent_id?: number | null; quest_type?: 'main' | 'side'; quest_active?: boolean; is_day_job?: boolean; pinned_task_id?: number | null; target_cents?: number | null; target_period?: 'total' | 'monthly';
 };
 /** The next mission for a quest: the objective shown on Today and on the quest's page. */
 export type Objective = { mission_id: number; title: string; detail: string; quest_id: number; quest_title: string; kind: string; status: string; pinned: boolean; next_step: string | null; due_date: string | null };

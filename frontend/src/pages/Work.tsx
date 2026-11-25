@@ -41,6 +41,8 @@ export function ProjectEditor({ project, quests, parentId, onClose, onSaved }: {
           <option value="">Nothing: a top-level quest</option>{quests.filter(row => !inside.has(row.id)).map(row => <option key={row.id} value={row.id}>{row.title}</option>)}</select></label>
         <label>Kind of quest<select value={form.quest_type || 'side'} onChange={e => set({ quest_type: e.target.value as 'main' | 'side' })}>
           <option value="main">Main quest: a big thing you're working towards</option><option value="side">Side quest</option></select></label>
+        <label className="check-row span-2"><input type="checkbox" checked={!!form.is_day_job} onChange={e => set({ is_day_job: e.target.checked })} />
+          <span>This is my day job<small className="meta"> Its missions come up while you're at work, and it never competes with your creative work.</small></span></label>
         <label className="span-2">Finish line<textarea rows={3} value={form.description || ''} onChange={e => set({ description: e.target.value })} placeholder="What does done look like?" /></label>
         <label>Status<select value={form.status} onChange={e => set({ status: e.target.value })}>{['idea', 'active', 'blocked', 'paused', 'done'].map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Priority<select value={form.priority} onChange={e => set({ priority: e.target.value })}>{['low', 'medium', 'high'].map(value => <option key={value}>{value}</option>)}<option value="main">Main focus (taking most of my time)</option></select></label>

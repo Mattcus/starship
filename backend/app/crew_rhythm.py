@@ -214,10 +214,18 @@ async def run_round(session: Session, name: str, local_now: datetime, budget: in
     random.Random(f"{today}-{name}").shuffle(members)  # who goes first changes, so it doesn't always feel the same
     context = proactive._review_context(session)
     reasons = crew_moments.reasons(session, today)
+    try:
+        from . import suggestions
+        ideas = suggestions.build(session)
+    except Exception:
+        log.exception("Suggestions weren't available for this round")
+        ideas = []
     takes: list[dict] = []
     for member in members:
         lane = crew_moments.lane_of(member)
         mine = "\n".join(f"- {reason.facts}" for reason in reasons if reason.lane == lane or (reason.owner or "").casefold() == member.name.casefold())
+        if lane == "production" and ideas:
+            mine += "\n" + "\n".join(f"- Starship suggests: {item['title']} {item['body']}" for item in ideas[:3])
         take = await _member_take(session, member, name, context, mine, [f"- {item['member'].name}: {item['message']}" for item in takes])
         if take:
             takes.append(take)

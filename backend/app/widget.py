@@ -90,6 +90,25 @@ def _crew_waiting(session: Session) -> dict:
     return {"count": len(names), "names": names[:3]}
 
 
+def _now(session: Session) -> dict | None:
+    """What's happening right now, from the calendar. The widget leads with this when it's there."""
+    from . import now
+    try:
+        found = now.context(session)
+    except Exception:
+        return None
+    return {key: found[key] for key in ("mode", "headline", "primary", "secondary")}
+
+
+def _top_suggestion(session: Session) -> dict | None:
+    from . import suggestions
+    try:
+        found = suggestions.build(session)
+    except Exception:
+        return None
+    return {"title": found[0]["title"], "kind": found[0]["kind"]} if found else None
+
+
 def summary(session: Session) -> dict:
     """Only what a glance needs. The widget can sit on a lock screen, so nothing private beyond titles and names."""
     today = crew_life.local_today(session)
@@ -104,7 +123,7 @@ def summary(session: Session) -> dict:
                   "steps_done": 0, "steps_total": 0} if focus else None)
     if hero:
         objective["steps"] = [step.title for step in sorted(steps, key=lambda step: (step.position, step.id or 0)) if not step.done][:3]
-    after = quests.next_missions(session, today, skip={hero["mission_id"]} if hero else None, limit=5)
+    after = quests.next_missions(session, today, skip={hero["mission_id"]} if hero else None, limit=7)
     coming = [item for item in plan.get("items", []) if item.get("kind") != "task" and (not objective or item.get("title") != objective["title"])]
     later = [{"title": item["title"], "when": _when(item.get("date"), today), "kind": KIND_LABEL.get(item.get("kind"), "")} for item in coming][:5]
     money = money_summary(session)
@@ -119,6 +138,8 @@ def summary(session: Session) -> dict:
                   "year_cents": sum(months), "bars": [round(value / biggest, 3) for value in months],
                   "owed_cents": money["outstanding_cents"]},
         "crew": _crew_waiting(session),
+        "now": _now(session),
+        "suggestion": _top_suggestion(session),
         "waiting": _pending_approvals(session),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }

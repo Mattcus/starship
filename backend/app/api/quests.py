@@ -141,3 +141,23 @@ def delete_step(step_id: int, session: Session = Depends(session_dep)):
         raise HTTPException(404, "Step not found")
     session.delete(step)
     session.commit()
+
+
+@router.get("/api/now")
+def right_now(session: Session = Depends(session_dep)):
+    """What to do right now, from the calendar, the time of day and the quests."""
+    from .. import now
+    return now.context(session)
+
+
+@router.get("/api/suggestions")
+def list_suggestions(session: Session = Depends(session_dep)):
+    from .. import suggestions
+    return suggestions.build(session)
+
+
+@router.post("/api/suggestions/{key}/later")
+def suggestion_later(key: str, session: Session = Depends(session_dep)):
+    from .. import suggestions
+    suggestions.later(session, key)
+    return suggestions.build(session)

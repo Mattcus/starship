@@ -37,6 +37,8 @@ class Project(SQLModel, table=True):
     parent_id: Optional[int] = Field(default=None, foreign_key="project.id", index=True)
     quest_type: str = "side"  # main or side
     quest_active: bool = False
+    # The day job: its missions come up during work hours, and it never competes with creative work for the objective.
+    is_day_job: bool = False
     pinned_task_id: Optional[int] = None  # A mission Marcus chose as this quest's objective.
     target_cents: Optional[int] = None
     target_period: str = "total"  # total or monthly

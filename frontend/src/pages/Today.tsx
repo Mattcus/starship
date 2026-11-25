@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, CalendarDays, Check, ChevronRight, CircleAlert, Crosshair, ListChecks, MessagesSquare, ScrollText, Sparkles, Timer, Wand2 } from 'lucide-react';
+import { ArrowUpRight, Briefcase, CalendarClock, CalendarDays, Check, ChevronRight, CircleAlert, Crosshair, Lightbulb, ListChecks, MessagesSquare, Moon, ScrollText, Sparkles, Timer, Wand2 } from 'lucide-react';
 import { api, Board, Crew, dayLabel, money, patch, post, TodayData, timeAgo } from '../lib/api';
 import { Avatar, Notice, PageHead, Skeleton, useLoad } from '../components/ui';
 import Checklist from '../Checklist';
@@ -14,6 +14,12 @@ const KIND_ICON: Record<string, React.ReactNode> = {
   calendar: <CalendarDays size={15} />, booked: <CalendarDays size={15} />, opportunity: <Sparkles size={15} />,
   deadline: <CircleAlert size={15} />, opportunity_deadline: <Sparkles size={15} />,
 };
+
+type NowItem = { kind: string; label: string; title: string; quest: string; quest_id: number | null; mission_id: number | null; detail: string; next_step?: string; ongoing?: boolean };
+type NowData = { mode: 'work' | 'event' | 'soon' | 'free' | 'rest'; headline: string; primary: NowItem | null; secondary: NowItem | null; day_job_quest_id: number | null };
+type Suggestion = { key: string; kind: 'activate' | 'warning' | 'tidy'; title: string; body: string; quest_id?: number;
+  actions: { label: string; do: 'activate' | 'finish' | 'open' | 'plan'; quest_id?: number }[] };
+const MODE_ICON = { work: Briefcase, event: CalendarClock, soon: CalendarClock, free: Crosshair, rest: Moon };
 
 function greeting(date = new Date()) {
   const hour = date.getHours();
@@ -41,6 +47,10 @@ export function CountUp({ cents }: { cents: number }) {
 export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav; onChanged: () => void }) {
   const today = useLoad(() => api<TodayData>('/today'));
   const board = useLoad(() => api<Board>('/quests/board'));
+  const live = useLoad(() => api<NowData>('/now'));
+  const ideas = useLoad(() => api<Suggestion[]>('/suggestions'));
+  // What's right for "now" changes as the day moves, so check again every minute.
+  useEffect(() => { const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void live.reload(); }, 60000); return () => window.clearInterval(timer); }, []);
   const [busy, setBusy] = useState(false);
   const [landing, setLanding] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +77,7 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
       await action();
       // Let the finished objective drop away before the next one lands.
       setLanding(true);
-      await Promise.all([board.reload(), today.reload()]);
+      await Promise.all([board.reload(), today.reload(), live.reload(), ideas.reload()]);
       onChanged();
       window.setTimeout(() => setLanding(false), 450);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -80,21 +90,49 @@ export default function Today({ crew, nav, onChanged }: { crew: Crew[]; nav: Nav
     </PageHead>
     {error && <Notice error>{error}</Notice>}
 
-    <section className={'objective-hero' + (landing ? ' is-landing' : '')} aria-live="polite">
-      <span className="kicker"><Crosshair size={13} /> {hero ? `Current objective · ${hero.quest_title}` : 'Current objective'}</span>
-      {hero ? <>
-        <h1 className="objective-title">{hero.title}</h1>
-        {(hero.next_step || hero.detail) && <p className="objective-detail">{[hero.next_step && `Next step: ${hero.next_step}`, hero.detail].filter(Boolean).join(' · ')}</p>}
-        <div className="objective-actions">
-          {hero.kind === 'ongoing'
-            ? <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => act(() => post(`/project-tasks/${hero.mission_id}/session`, { minutes: 60 }))}><Timer size={17} /> Log an hour</button>
-            : <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => act(() => patch(`/project-tasks/${hero.mission_id}`, { status: 'done' }))}><Check size={17} /> Mission complete</button>}
-          <button className="btn btn-lg" onClick={() => nav.openProject(hero.quest_id)}>Open quest <ArrowUpRight size={15} /></button>
+    {(() => {
+      const ctx = live.data;
+      const item = ctx?.primary || (hero ? { kind: 'mission', label: 'Now', title: hero.title, quest: hero.quest_title, quest_id: hero.quest_id, mission_id: hero.mission_id, detail: hero.detail, next_step: hero.next_step || '', ongoing: hero.kind === 'ongoing' } : null);
+      const aside = ctx?.secondary;
+      const Icon = MODE_ICON[ctx?.mode || 'free'];
+      const isMission = item && item.mission_id && item.kind === 'mission';
+      return <section className={'objective-hero mode-' + (ctx?.mode || 'free') + (landing ? ' is-landing' : '')} aria-live="polite">
+        <span className="kicker"><Icon size={13} /> {ctx?.headline || 'Current objective'}</span>
+        {item ? <>
+          {item.quest && <span className="objective-quest">{item.quest}</span>}
+          <h1 className="objective-title">{item.title}</h1>
+          {(item.next_step || item.detail) && <p className="objective-detail">{[item.next_step && item.kind === 'mission' && `Next step: ${item.next_step}`, item.detail].filter(Boolean).join(' · ')}</p>}
+          <div className="objective-actions">
+            {isMission && (item.ongoing
+              ? <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => act(() => post(`/project-tasks/${item.mission_id}/session`, { minutes: 60 }))}><Timer size={17} /> Log an hour</button>
+              : <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => act(() => patch(`/project-tasks/${item.mission_id}`, { status: 'done' }))}><Check size={17} /> Mission complete</button>)}
+            {item.quest_id && <button className="btn btn-lg" onClick={() => nav.openProject(item.quest_id!)}>Open quest <ArrowUpRight size={15} /></button>}
+            {item.kind === 'day_job' && ctx?.day_job_quest_id && <button className="btn btn-lg" onClick={() => nav.openProject(ctx.day_job_quest_id!)}>Add work tasks <ArrowUpRight size={15} /></button>}
+          </div>
+          {aside && <button className="objective-aside" onClick={() => aside.quest_id ? nav.openProject(aside.quest_id) : undefined}>
+            <span className="kicker">{aside.label}</span>
+            <b>{aside.title}</b>
+            {aside.quest && aside.kind !== 'note' && <span className="meta">{aside.quest}{aside.detail && aside.kind === 'step' ? ` · ${aside.detail}` : ''}</span>}
+          </button>}
+        </> : <h1 className="objective-title is-empty">No missions waiting. Open the quest log and pick what to move forward.</h1>}
+        {!board.data.has_active && <p className="meta objective-hint">No quests are active, so this is picked from everything in progress. Mark the ones you're focused on as active in the quest log.</p>}
+        <button className="objective-log" onClick={() => nav.go('Work', 'projects')}><ScrollText size={15} /> Quest log <ChevronRight size={15} /></button>
+      </section>;
+    })()}
+
+    {(ideas.data || []).length > 0 && <section className="today-section suggestions">
+      <span className="kicker"><Lightbulb size={13} /> Suggestions</span>
+      <div className="suggestion-list">{(ideas.data || []).slice(0, 3).map(item => <article key={item.key} className={'suggestion-card is-' + item.kind}>
+        <b>{item.title}</b><p>{item.body}</p>
+        <div className="row">
+          {item.actions.map((action, index) => <button key={action.label} className={'btn btn-sm' + (index === 0 ? ' btn-primary' : '')} disabled={busy}
+            onClick={() => action.do === 'open' ? nav.openProject(action.quest_id!) : action.do === 'plan' ? nav.go('Work', 'plan')
+              : act(() => action.do === 'activate' ? post(`/quests/${action.quest_id}/active`, { active: true }) : patch(`/projects/${action.quest_id}`, { status: 'done', quest_active: false }))}>
+            {action.label}</button>)}
+          <button className="btn btn-sm btn-quiet" disabled={busy} onClick={() => act(() => post(`/suggestions/${item.key}/later`, {}))}>Not now</button>
         </div>
-      </> : <h1 className="objective-title is-empty">No missions waiting. Open the quest log and pick what to move forward.</h1>}
-      {!board.data.has_active && <p className="meta objective-hint">No quests are active, so this is picked from everything in progress. Mark the ones you're focused on as active in the quest log.</p>}
-      <button className="objective-log" onClick={() => nav.go('Work', 'projects')}><ScrollText size={15} /> Quest log <ChevronRight size={15} /></button>
-    </section>
+      </article>)}</div>
+    </section>}
 
     <div className="today-grid">
       <div className="stack">

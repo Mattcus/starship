@@ -100,8 +100,12 @@ def objective(log: Log, quest_id: int, today: date) -> dict | None:
             "score": _score(task, quest, today, pinned), "due_date": task.due_date.isoformat() if task.due_date else None}
 
 
+def is_day_job(log: Log, quest: Project) -> bool:
+    return any(row.is_day_job for row in log.path(quest.id))
+
+
 def active_quests(log: Log) -> list[Project]:
-    marked = [quest for quest in log.quests.values() if quest.quest_active and quest.status not in FINISHED]
+    marked = [quest for quest in log.quests.values() if quest.quest_active and quest.status not in FINISHED and not is_day_job(log, quest)]
     # An active quest inside another active quest is already covered by its parent's objective.
     marked_ids = {quest.id for quest in marked}
     return [quest for quest in marked if not any(parent.id in marked_ids for parent in log.path(quest.id)[:-1])]
@@ -112,7 +116,7 @@ def board(session: Session, today: date | None = None) -> dict:
     today = today or crew_life.local_today(session)
     log = Log(session)
     active = active_quests(log)
-    chosen = active or [quest for quest in log.children.get(None, []) if quest.status in WORKING]
+    chosen = active or [quest for quest in log.children.get(None, []) if quest.status in WORKING and not quest.is_day_job]
     rows = []
     for quest in sorted(chosen, key=lambda row: (row.quest_type != "main", -PRIORITY.get(row.priority, 1), row.id)):
         rows.append({"quest_id": quest.id, "title": quest.title, "quest_type": quest.quest_type, "priority": quest.priority,
@@ -153,6 +157,41 @@ def summary(session: Session) -> list[dict]:
             "earned_cents": earned_cents(session, log, quest.id, quest.target_period == "monthly", today) if quest.target_cents else None,
         })
     return sorted(rows, key=lambda row: (row["quest_type"] != "main", row["status"] in FINISHED, -PRIORITY.get(row["priority"], 1), row["id"]))
+
+
+def day_job_missions(session: Session, today: date, limit: int = 3) -> list[dict]:
+    """Open missions in the day job quest, most pressing first."""
+    log = Log(session)
+    rows = []
+    for quest in log.quests.values():
+        if not quest.is_day_job or quest.status in FINISHED:
+            continue
+        for queued in log.subtree(quest.id):
+            for position, task in enumerate(log.missions.get(queued.id, [])):
+                if task.status == "done" or schedule.is_fixed(task):
+                    continue
+                steps = log.steps.get(task.id, [])
+                rows.append((_score(task, queued, today, set()) - position * 0.5, {
+                    "mission_id": task.id, "title": task.title, "quest": queued.title, "quest_id": queued.id, "status": task.status,
+                    "detail": _detail(task, queued, steps, today), "next_step": next((step.title for step in steps if not step.done), None)}))
+    rows.sort(key=lambda pair: -pair[0])
+    return [row for _, row in rows[:limit]]
+
+
+def ensure_day_job_quest(session: Session) -> None:
+    """Once: if a calendar is marked as the day job and no quest is, make one named after that calendar."""
+    from .models import CalendarRole
+    if session.exec(select(Project).where(Project.is_day_job.is_(True))).first() is not None:
+        return
+    role = session.exec(select(CalendarRole).where(CalendarRole.role == "day_job")).first()
+    if role is None:
+        return
+    existing = session.exec(select(Project).where(Project.title.ilike(role.calendar_name))).first()
+    quest = existing or Project(title=role.calendar_name[:160], status="active", quest_type="side", priority="medium", category="Day job",
+                                description="Your day job. Add work tasks here as missions; they come up while you're at work.")
+    quest.is_day_job = True
+    session.add(quest)
+    session.commit()
 
 
 def migrate(session: Session) -> None:
@@ -205,7 +244,7 @@ def next_missions(session: Session, today: date, skip: set[int] | None = None, l
     pinned = {quest.pinned_task_id for quest in log.quests.values() if quest.pinned_task_id}
     rows = []
     for quest in log.quests.values():
-        if quest.status not in WORKING:
+        if quest.status not in WORKING or is_day_job(log, quest):
             continue
         for position, task in enumerate(log.missions.get(quest.id, [])):
             if task.status == "done" or schedule.is_fixed(task) or task.id in (skip or set()):

@@ -969,3 +969,26 @@ button.list-row:active { transform: scale(.99); background: rgb(255 255 255 / 4%
 .money-more[open] > summary { margin-bottom: 14px; }
 .money-page .card .tabs { flex-wrap: nowrap; }
 @media (max-width: 560px) { .money-hero { padding: 18px 16px 14px; } .money-hero-bars { height: 88px; gap: 3px; } .money-page .card-head, .money-page .card > header { flex-wrap: wrap; gap: 8px; } }
+
+/* Today's "right now": the context line, the quest, and what to dip into alongside. */
+.objective-quest { display: block; margin-top: 10px; color: var(--gold); font: 600 13px/1.2 var(--font-head); letter-spacing: .02em; }
+.objective-quest + .objective-title { margin-top: 2px; }
+.objective-hero.mode-work .kicker, .objective-hero.mode-event .kicker, .objective-hero.mode-soon .kicker { color: var(--gold); }
+.objective-hero.mode-rest .kicker { color: var(--teal-text); }
+.objective-aside { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 10px 12px; text-align: left; border: 1px solid var(--line-soft); border-radius: var(--r-md);
+  background: rgb(255 255 255 / 4%); color: var(--text); cursor: pointer; transition: background var(--fast) var(--ease), transform var(--press, 90ms) var(--ease); }
+.objective-aside:hover { background: rgb(255 255 255 / 7%); }
+.objective-aside:active { transform: scale(.99); }
+.objective-aside .kicker { color: var(--muted); font-size: 10px; }
+.objective-aside b { font-weight: 600; font-size: 15px; }
+.suggestions .kicker { display: inline-flex; gap: 6px; align-items: center; }
+.suggestion-list { display: grid; gap: 8px; margin-top: 8px; }
+.suggestion-card { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line-soft); border-left: 3px solid var(--gold); border-radius: var(--r-md); background: var(--panel);
+  animation: rise var(--med) var(--ease) both; }
+.suggestion-card.is-warning { border-left-color: var(--flame); }
+.suggestion-card.is-tidy { border-left-color: var(--teal); }
+.suggestion-card p { margin: 0; color: var(--text-2, var(--muted)); font-size: 14px; }
+.suggestion-card .row { gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.check-row { display: flex !important; flex-direction: row !important; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check-row input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; accent-color: var(--flame); }
+.check-row span { display: grid; gap: 2px; }

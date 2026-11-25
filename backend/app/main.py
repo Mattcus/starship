@@ -33,6 +33,7 @@ async def lifespan(_: FastAPI):
     with Session(engine) as session:
         schedule.adopt_written_dates(session)
         quests.migrate(session)
+        quests.ensure_day_job_quest(session)
     with Session(engine) as session:
         tools.sync_all_project_memories(session)
         tools.ensure_crew_colors(session)

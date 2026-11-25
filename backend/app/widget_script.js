@@ -133,7 +133,9 @@ function header(widget, data, family, fresh) {
   head.centerAlignContent();
   symbol(head, "flame.fill", family === "large" ? 14 : 12, FLAME);
   head.addSpacer(4);
-  kicker(head, "Now", FLAME);
+  const now = data && data.now;
+  const MODE = { work: "At work", event: "Now", soon: "Up next", free: "Free now", rest: "Done for today" };
+  kicker(head, now ? (family === "small" ? (MODE[now.mode] || "Now") : now.headline) : "Now", FLAME);
   head.addSpacer();
   if (!fresh) { pill(head, "offline", MUTED); return; }
   const notes = attention(data);
@@ -177,6 +179,19 @@ function objectiveBlock(stack, objective, sizes) {
     if (objective.status === "in_progress" && !objective.detail) { const mark = row.addStack(); mark.size = new Size(6, 6); mark.cornerRadius = 3; mark.backgroundColor = FLAME; row.addSpacer(5); }
     text(row, detail, sizes.detail, detail.startsWith("Overdue") ? FLAME : MUTED, "semibold", 1);
   }
+}
+
+// The optional thing alongside: "In between, if you get a moment", "Then", "After this".
+function asideRow(stack, aside, size, compact = false) {
+  stack.addSpacer(compact ? 6 : 8);
+  const box = stack.addStack();
+  box.layoutVertically();
+  box.backgroundColor = new Color("#FFFFFF", 0.05);
+  box.cornerRadius = 8;
+  box.setPadding(5, 8, 5, 8);
+  kicker(box, aside.label, FAINT);
+  text(box, aside.title, size, INK, "semibold", 1);
+  if (aside.quest && aside.kind !== "note" && !compact) text(box, aside.quest, size - 2, GOLD_SOFT, "medium", 1);
 }
 
 // One mission in a list: its title, and underneath, the quest it belongs to.
@@ -263,16 +278,27 @@ function build(result, family) {
 
   const missions = data.missions || [];
   header(widget, data, family, fresh);
+  const now = data.now;
+  const focus = now && now.primary ? Object.assign({}, now.primary,
+    objective && now.primary.mission_id && now.primary.mission_id === objective.mission_id ? { steps_done: objective.steps_done, steps_total: objective.steps_total, status: objective.status } : {})
+    : objective;
+  const aside = now && now.secondary;
+  // Whatever is already shown above shouldn't open the list below as well.
+  const shown = new Set([focus && focus.mission_id, aside && aside.mission_id].filter(Boolean));
+  const listed = missions.filter(mission => !shown.has(mission.mission_id));
 
   if (family === "small") {
     widget.addSpacer(6);
-    objectiveBlock(widget, objective, { quest: 12, title: 25, lines: 3, detail: 11, bar: 70 });
+    objectiveBlock(widget, focus, { quest: 12, title: 25, lines: 3, detail: 11, bar: 70 });
     widget.addSpacer();
-    if (missions[0]) {
+    if (aside) {
+      kicker(widget, aside.label, FAINT);
+      text(widget, aside.title, 12, INK, "semibold", 1);
+    } else if (listed[0]) {
       kicker(widget, "Then", FAINT);
-      text(widget, missions[0].title, 12, INK, "semibold", 1);
+      text(widget, listed[0].title, 12, INK, "semibold", 1);
       // With a progress bar above, there's only room for the quest when it's a different one.
-      if (!(objective && objective.steps_total) || (objective && missions[0].quest !== objective.quest)) text(widget, missions[0].quest, 10, GOLD_SOFT, "medium", 1);
+      if (!(objective && objective.steps_total) || (objective && listed[0].quest !== objective.quest)) text(widget, listed[0].quest, 10, GOLD_SOFT, "medium", 1);
     }
     return widget;
   }
@@ -283,10 +309,11 @@ function build(result, family) {
     body.topAlignContent();
     const left = body.addStack();
     left.layoutVertically();
-    left.size = new Size(missions.length ? 142 : 0, 0);
-    objectiveBlock(left, objective, { quest: 13, title: 27, lines: 3, detail: 12, bar: 90 });
+    left.size = new Size(listed.length ? 142 : 0, 0);
+    objectiveBlock(left, focus, { quest: 13, title: aside ? 22 : 27, lines: aside ? 1 : 3, detail: 12, bar: 90 });
+    if (aside) asideRow(left, aside, 12, true);
     left.addSpacer();
-    if (missions.length) {
+    if (listed.length) {
       body.addSpacer(12);
       const rule = body.addStack();
       rule.size = new Size(1, 100);
@@ -296,7 +323,7 @@ function build(result, family) {
       right.layoutVertically();
       kicker(right, "Next up");
       right.addSpacer(5);
-      missions.slice(0, 3).forEach((mission, index) => { if (index) right.addSpacer(6); missionRow(right, mission, { title: 13, quest: 10, dotTop: 5 }); });
+      listed.slice(0, 3).forEach((mission, index) => { if (index) right.addSpacer(6); missionRow(right, mission, { title: 13, quest: 10, dotTop: 5 }); });
       right.addSpacer();
     }
     widget.addSpacer();
@@ -305,14 +332,16 @@ function build(result, family) {
 
   // Large (and the iPad's extra large): the objective with its next steps, what's next across quests, what's booked, and money.
   widget.addSpacer(10);
-  objectiveBlock(widget, objective, { quest: 15, title: 34, lines: 2, detail: 13, bar: 150 });
+  objectiveBlock(widget, focus, { quest: 15, title: 34, lines: 2, detail: 13, bar: 150 });
+  if (aside) asideRow(widget, aside, 13);
   // The large widget has room for about seven rows below the objective; share them out so nothing gets squeezed off.
   const coming = data.up_next || [];
   // Money gets its own footer only when nothing is booked; otherwise it's the quiet figure in the header.
   const hasMoney = yearCents(data) > 0 && !coming.length;
-  const steps = ((objective && objective.steps) || []).slice(0, coming.length ? 1 : hasMoney ? 2 : 3);
+  const showingObjective = objective && focus && focus.mission_id && focus.mission_id === objective.mission_id;
+  const steps = (showingObjective ? objective.steps || [] : []).slice(0, aside ? 1 : coming.length ? 1 : hasMoney ? 2 : 3);
   const comingShown = coming.slice(0, 2);
-  const missionRoom = Math.max(2, 5 - steps.length - (comingShown.length ? comingShown.length + 1 : 0) - (hasMoney ? 1 : 0) - (objective && objective.steps_total ? 1 : 0));
+  const missionRoom = Math.max(2, 5 - steps.length - (comingShown.length ? comingShown.length + 1 : 0) - (hasMoney ? 1 : 0) - (focus && focus.steps_total ? 1 : 0) - (aside ? 2 : 0));
   if (steps.length) {
     widget.addSpacer(8);
     steps.forEach((step, index) => {
@@ -327,10 +356,10 @@ function build(result, family) {
   widget.addSpacer(12);
   divider(widget);
   widget.addSpacer(10);
-  if (missions.length) {
+  if (listed.length) {
     kicker(widget, "Next up");
     widget.addSpacer(6);
-    missions.slice(0, missionRoom).forEach((mission, index) => { if (index) widget.addSpacer(8); missionRow(widget, mission, { title: 15, quest: 11, dotTop: 6 }); });
+    listed.slice(0, missionRoom).forEach((mission, index) => { if (index) widget.addSpacer(8); missionRow(widget, mission, { title: 15, quest: 11, dotTop: 6 }); });
   }
   if (comingShown.length) {
     widget.addSpacer(12);
