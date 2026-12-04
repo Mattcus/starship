@@ -33,7 +33,7 @@ The app caches every screen's last response in SwiftData and always renders from
 The 13 rooms, their order, on/off state, crew assignment and module layout are stored in a `room` table on the server, so they can be reordered, switched off and customised without an app update.
 
 ### D9 — 2026-12-04 · Existing crew carries over
-Eleanor, Clara and Maya keep their names, personalities and chat history. Proposed seats (to confirm with Marcus):
+Eleanor, Clara and Maya keep their names, personalities and chat history. Seats (confirmed by Marcus 2026-12-04):
 - Eleanor (execution & project planning) → **Project Lead**, Studio
 - Clara (publicity & marketing) → **Comms Officer**, Comms
 - Maya (wellbeing, capacity, career alignment) → **Wellbeing Officer**, Observatory (roams)
