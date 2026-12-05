@@ -9,7 +9,18 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class Project(SQLModel, table=True):
+class Placed(SQLModel):
+    """Shared Starship 2.0 fields: which room a record lives in, its track, and who owns it.
+
+    An empty room means "not placed yet": rooms.place() derives it with the data-model §4 rules.
+    """
+    room: str = Field(default="", index=True)
+    track: str = "life"  # day_job, creative or life
+    owner: str = "marcus"
+    sharing: str = "private"  # private or shared:<person>
+
+
+class Project(Placed, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str = Field(index=True, min_length=1, max_length=160)
     description: str = ""
@@ -44,9 +55,10 @@ class Project(SQLModel, table=True):
     target_period: str = "total"  # total or monthly
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
-class Goal(SQLModel, table=True):
+class Goal(Placed, table=True):
     """A life or career outcome that projects, income and check-ins roll up to."""
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str = Field(min_length=1, max_length=200)
@@ -62,9 +74,11 @@ class Goal(SQLModel, table=True):
     quest_id: Optional[int] = None  # The main quest this goal became.
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
-class Commitment(SQLModel, table=True):
+class Commitment(Placed, table=True):
     """Something Marcus said he would do on a given day, for crew accountability."""
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str = Field(min_length=1, max_length=240)
@@ -76,9 +90,11 @@ class Commitment(SQLModel, table=True):
     note: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
-class Invoice(SQLModel, table=True):
+class Invoice(Placed, table=True):
     """Money that is owed or expected, separate from payments actually received."""
     id: Optional[int] = Field(default=None, primary_key=True)
     project_id: int = Field(foreign_key="project.id", index=True)
@@ -92,9 +108,11 @@ class Invoice(SQLModel, table=True):
     note: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
-class ProjectTask(SQLModel, table=True):
+class ProjectTask(Placed, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     project_id: int = Field(foreign_key="project.id", index=True)
     title: str = Field(min_length=1, max_length=240)
@@ -113,6 +131,7 @@ class ProjectTask(SQLModel, table=True):
     source: str = "user"
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
 
 
 class MissionStep(SQLModel, table=True):
@@ -125,7 +144,7 @@ class MissionStep(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
 
 
-class Contact(SQLModel, table=True):
+class Contact(Placed, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True, min_length=1, max_length=160)
     organisation: str = ""
@@ -139,9 +158,11 @@ class Contact(SQLModel, table=True):
     relationship_status: str = "new"
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
-class Opportunity(SQLModel, table=True):
+class Opportunity(Placed, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     opportunity_type: str = "other"
     title: str = Field(index=True, min_length=1, max_length=240)
@@ -194,6 +215,8 @@ class Opportunity(SQLModel, table=True):
     task_id: Optional[int] = None  # The mission made when Marcus activated it.
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
 class Credit(SQLModel, table=True):
@@ -304,11 +327,17 @@ class CrewMember(SQLModel, table=True):
     check_in_frequency: str = "daily"
     quiet_hours: str = "22:00-08:00"
     permissions: str = "projects.read,projects.write,calendar.read,calendar.write"
+    # Starship 2.0 seat on the ship, e.g. project_lead, and the room they live in.
+    seat: str = ""
+    home_room: str = ""
+    roams: bool = False
+    avatar_spec: str = "{}"  # JSON: vector bust customiser settings
+    avatar_upload: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
 
-class Memory(SQLModel, table=True):
+class Memory(Placed, table=True):
     """Durable context imported from the legacy assistant or saved in Starship."""
     id: Optional[int] = Field(default=None, primary_key=True)
     category: str = Field(default="context", index=True)
@@ -318,6 +347,8 @@ class Memory(SQLModel, table=True):
     source_key: Optional[str] = Field(default=None, unique=True, index=True)
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
 class ChatThread(SQLModel, table=True):
@@ -393,7 +424,7 @@ class Meeting(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
 
 
-class CalendarEvent(SQLModel, table=True):
+class CalendarEvent(Placed, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     external_key: str = Field(unique=True, index=True)
     uid: str = Field(index=True)
@@ -406,6 +437,8 @@ class CalendarEvent(SQLModel, table=True):
     end_at: datetime
     all_day: bool = False
     synced_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "calendar"
 
 
 class CalendarRole(SQLModel, table=True):
@@ -453,7 +486,7 @@ class CalendarSyncStatus(SQLModel, table=True):
     event_count: int = 0
 
 
-class ProposedBlock(SQLModel, table=True):
+class ProposedBlock(Placed, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str = Field(max_length=240)
     start_at: datetime = Field(index=True)
@@ -467,9 +500,11 @@ class ProposedBlock(SQLModel, table=True):
     external_uid: str = ""
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
-class Nudge(SQLModel, table=True):
+class Nudge(Placed, table=True):
     """An in-app reminder or meeting result, optionally delivered by Web Push."""
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str
@@ -481,6 +516,8 @@ class Nudge(SQLModel, table=True):
     snoozed_until: Optional[datetime] = None
     push_sent_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=now_utc, index=True)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
 
 
 class WeeklyReview(SQLModel, table=True):
@@ -539,7 +576,7 @@ class FinancialProfile(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
 
 
-class ReceivedIncome(SQLModel, table=True):
+class ReceivedIncome(Placed, table=True):
     """A dated payment actually received and linked to one creative project."""
     id: Optional[int] = Field(default=None, primary_key=True)
     project_id: int = Field(foreign_key="project.id", index=True)
@@ -549,3 +586,30 @@ class ReceivedIncome(SQLModel, table=True):
     receipt_type: str = "payment"
     note: str = ""
     created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
+
+
+class Room(SQLModel, table=True):
+    """One room on the carousel. Rooms are data, not code (decision D8)."""
+    key: str = Field(primary_key=True)
+    name: str
+    position: int = Field(default=0, index=True)
+    state: str = "on"  # on, dimmed or off. The Bridge is always on.
+    crew_seat: Optional[str] = None
+    crew_member_id: Optional[int] = Field(default=None, foreign_key="crewmember.id")
+    theme: str = "{}"  # JSON: colours and art set for the diorama
+    modules: str = "[]"  # JSON: ordered module ids shown inside the room
+    setup_status: str = "not_started"  # not_started, in_progress or done
+    glance: str = "{}"  # JSON: cached quick-glance line, written by rules
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Device(SQLModel, table=True):
+    """A paired phone (decision D6). Only a hash of its token is kept."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(default="iPhone", max_length=120)
+    token_hash: str = Field(unique=True, index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    last_seen_at: Optional[datetime] = None
+    revoked: bool = False
