@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-05: Phase 0 section B (server) merged and live
+
+- Marcus approved the dry-run counts and D11; PR Mattcus/starship#2 merged to `main`.
+- Live folder pulled `main` and the service restarted cleanly: 13 rooms seeded, Eleanor/Clara/Maya seated.
+- Backups before each step: `starship-before-phase0-restart-20261205-115505.db` and `starship-before-room-backfill-20261205-115513.db`.
+- Backfill applied to the live database. Counts matched the dry run exactly. Every table's row count matches the pre-migration backup; project and task titles and statuses are identical.
+
+**Next:** Phase 0 section C (iPhone app) on branch `phase-0/ios`.
+
 ## 2026-12-05: Phase 0 section B (server) in review
 
 **Done (Claude Code, branch `phase-0/server`):**
