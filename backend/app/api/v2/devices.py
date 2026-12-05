@@ -2,6 +2,7 @@
 import hmac
 import os
 import time
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -25,9 +26,14 @@ class PairRequest(BaseModel):
     name: str = Field(default="iPhone", min_length=1, max_length=120)
 
 
+def _utc(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    return (value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)).isoformat()
+
+
 def _device_json(device: Device, current: Device | None = None) -> dict:
-    return {"id": device.id, "name": device.name, "created_at": device.created_at.isoformat(),
-            "last_seen_at": device.last_seen_at.isoformat() if device.last_seen_at else None,
+    return {"id": device.id, "name": device.name, "created_at": _utc(device.created_at), "last_seen_at": _utc(device.last_seen_at),
             "revoked": device.revoked, "this_device": bool(current and current.id == device.id)}
 
 
