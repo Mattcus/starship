@@ -20,7 +20,6 @@ struct BridgeView: View {
             }
             .padding(Theme.Space.m)
         }
-        .background(Theme.Palette.background.ignoresSafeArea())
         .navigationTitle("Bridge")
         .toolbarTitleDisplayMode(.large)
         .task { await loader.load(using: app) }

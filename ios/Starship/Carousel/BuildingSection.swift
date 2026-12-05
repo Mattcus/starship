@@ -7,6 +7,7 @@ struct BuildingSection: View {
     let dayPart: DayPart
     let parallax: CGFloat
     let isFront: Bool
+    var zoom: Namespace.ID? = nil
 
     private var colour: Color { Color(hex: room.theme?.colour) }
     private var lit: Bool { room.state == .on }
@@ -31,6 +32,7 @@ struct BuildingSection: View {
                                 .padding(3)
                         )
                         .overlay(alignment: .topTrailing) { Badge(count: room.glance?.badge ?? 0).padding(Theme.Space.s + 2) }
+                        .zoomSource(id: room.key, in: zoom)
                     Divider().frame(width: divider)
                 }
                 .background(Theme.Palette.hull)
@@ -99,6 +101,17 @@ private struct Nameplate: View {
             .padding(.horizontal, Theme.Space.m).padding(.vertical, Theme.Space.xs + 1)
             .background(Theme.Palette.hullShade, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.Palette.hullEdge, lineWidth: 1))
+        }
+    }
+}
+
+private extension View {
+    /// Where the zoom into a room starts from, when the carousel gives us a namespace.
+    @ViewBuilder func zoomSource(id: String, in namespace: Namespace.ID?) -> some View {
+        if let namespace {
+            matchedTransitionSource(id: id, in: namespace) { $0.clipShape(RoundedRectangle(cornerRadius: Theme.Radius.window, style: .continuous)) }
+        } else {
+            self
         }
     }
 }

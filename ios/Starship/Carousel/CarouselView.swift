@@ -10,6 +10,7 @@ struct CarouselView: View {
     @State private var path: [String] = []
     @State private var editing = false
     @State private var showingSettings = false
+    @Namespace private var zoom
 
     private var rooms: [RoomSummary] {
         (loader.value?.rooms ?? []).filter { $0.state != .off }.sorted { $0.position < $1.position }
@@ -36,7 +37,10 @@ struct CarouselView: View {
             }
             .background(Theme.Palette.background.ignoresSafeArea())
             .navigationDestination(for: String.self) { key in
-                if key == "bridge" { BridgeView() } else { RoomView(key: key) }
+                RoomStage(room: rooms.first { $0.key == key }) {
+                    if key == "bridge" { BridgeView() } else { RoomView(key: key) }
+                }
+                .navigationTransition(.zoom(sourceID: key, in: zoom))
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $editing) {
@@ -134,7 +138,7 @@ struct CarouselView: View {
                     if facing > 0.12 {
                         let scale = camera / (camera + radius * (1 - facing))
                         BuildingSection(room: room, dayPart: dayPart, parallax: CGFloat(clamped(offsetFromFront(index))),
-                                        isFront: index == frontIndex)
+                                        isFront: index == frontIndex, zoom: zoom)
                             .frame(width: face.width, height: face.height)
                             .rotation3DEffect(.radians(-angle), axis: (x: 0, y: 1, z: 0), perspective: 0.35)
                             .scaleEffect(scale)
