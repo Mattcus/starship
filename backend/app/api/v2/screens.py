@@ -1,0 +1,273 @@
+"""Screen-shaped endpoints for the iPhone app: one request per screen, rules only, no AI (core principle 1)."""
+import json
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlmodel import Session, select
+
+from ... import crew_life, daily_briefings, money_view, notifications, now as now_view, quests, rooms, schedule, tools
+from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, Invoice, Nudge, Opportunity, Project,
+                       ProjectTask, ReceivedIncome, Room)
+from ..common import session_dep
+from ..progress import goal_json
+from ..today import CREW_KINDS, _pending_approvals
+from .auth import require_device
+
+router = APIRouter(dependencies=[Depends(require_device)])
+
+
+# ---------------------------------------------------------------- helpers
+
+def _utc(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    return (value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)).isoformat()
+
+
+def _json(text: str, fallback):
+    try:
+        return json.loads(text) if text else fallback
+    except (TypeError, json.JSONDecodeError):
+        return fallback
+
+
+def _zone(session: Session) -> ZoneInfo:
+    try:
+        return ZoneInfo(notifications.settings_for(session).timezone)
+    except Exception:
+        return ZoneInfo("Australia/Melbourne")
+
+
+def _money(cents: int) -> str:
+    return f"${cents / 100:,.0f}"
+
+
+def _member_json(member: CrewMember | None) -> dict | None:
+    if member is None:
+        return None
+    return {"id": member.id, "name": member.name, "role": member.role, "seat": member.seat, "color": member.color,
+            "avatar": member.avatar, "avatar_spec": _json(member.avatar_spec, {}), "roams": member.roams}
+
+
+def _ordered_rooms(session: Session) -> list[Room]:
+    return list(session.exec(select(Room).order_by(Room.position, Room.key)).all())
+
+
+def _room_json(room: Room, members: dict[int, CrewMember]) -> dict:
+    return {"key": room.key, "name": room.name, "position": room.position, "state": room.state, "crew_seat": room.crew_seat,
+            "crew": _member_json(members.get(room.crew_member_id)), "theme": _json(room.theme, {}),
+            "modules": _json(room.modules, []), "setup_status": room.setup_status, "updated_at": _utc(room.updated_at)}
+
+
+def _day_events(session: Session, day: date, zone: ZoneInfo) -> list[CalendarEvent]:
+    start = datetime.combine(day, time.min, zone).astimezone(timezone.utc)
+    end = datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(timezone.utc)
+    return list(session.exec(select(CalendarEvent).where(CalendarEvent.start_at < end, CalendarEvent.end_at > start)
+                             .order_by(CalendarEvent.all_day.desc(), CalendarEvent.start_at)).all())
+
+
+def _event_json(event: CalendarEvent, placer: rooms.Placer) -> dict:
+    room, track = placer.place(event)
+    return {"id": event.id, "title": event.title, "calendar": event.calendar_name, "color": event.calendar_color,
+            "start_at": _utc(event.start_at), "end_at": _utc(event.end_at), "all_day": event.all_day, "room": room, "track": track}
+
+
+def _open_opportunities(session: Session, today: date) -> list[Opportunity]:
+    rows = [row for row in session.exec(select(Opportunity).where(Opportunity.pipeline_stage.in_(daily_briefings.OPEN_OPPORTUNITY_STAGES))).all()
+            if not row.deadline or row.deadline >= today]
+    return sorted(rows, key=lambda row: (daily_briefings.opportunity_priority(row, today), row.opportunity_fit_score or 0), reverse=True)
+
+
+def _studio_quest_ids(session: Session, placer: rooms.Placer) -> set[int]:
+    return {project.id for project in placer.projects.values() if placer.place(project)[0] == "studio"}
+
+
+# ---------------------------------------------------------------- glances (one line + badge per room)
+
+def _glance(room: Room, session: Session, today: date, zone: ZoneInfo, placer: rooms.Placer) -> dict:
+    key = room.key
+    if key == "bridge":
+        context = now_view.context(session)
+        primary = context.get("primary") or {}
+        return {"line": context.get("headline") or "All clear", "detail": primary.get("title", ""),
+                "badge": _pending_approvals(session)}
+    if key == "navigation":
+        events = _day_events(session, today, zone)
+        now = datetime.now(timezone.utc)
+        upcoming = [event for event in events if not event.all_day and schedule.aware(event.start_at) > now]
+        line = f"{len(events)} event{'s' if len(events) != 1 else ''} today" if events else "Nothing booked today"
+        detail = ""
+        if upcoming:
+            at = schedule.aware(upcoming[0].start_at).astimezone(zone)
+            detail = f"Next: {upcoming[0].title} at {at.strftime('%-I:%M %p').lower().replace(':00 ', ' ')}"
+        return {"line": line, "detail": detail, "badge": 0}
+    if key == "studio":
+        hero = quests.board(session, today).get("hero")
+        studio = _studio_quest_ids(session, placer)
+        overdue = session.exec(select(ProjectTask.id).where(ProjectTask.status != "done", ProjectTask.due_date < today,
+                                                            ProjectTask.project_id.in_(studio))).all() if studio else []
+        return {"line": f"Next: {hero['title']}" if hero else "No objective set", "detail": hero.get("quest_title", "") if hero else "",
+                "badge": len(overdue)}
+    if key == "vault":
+        month = sum(row.amount_cents for row in session.exec(select(ReceivedIncome).where(ReceivedIncome.received_on >= today.replace(day=1))).all())
+        overdue = [row for row in session.exec(select(Invoice).where(Invoice.status == "sent")).all() if row.due_on and row.due_on < today]
+        return {"line": f"{_money(month)} in this month", "detail": f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''} overdue" if overdue else "",
+                "badge": len(overdue)}
+    if key == "shuttle":
+        rows = _open_opportunities(session, today)
+        new = sum(row.pipeline_stage == "new" for row in rows)
+        return {"line": f"{new} new opportunit{'ies' if new != 1 else 'y'}" if new else f"{len(rows)} open",
+                "detail": f"Top: {rows[0].title}" if rows else "", "badge": new}
+    if room.setup_status != "done":
+        return {"line": "Set up this room", "detail": "Coming soon", "badge": 0}
+    return {"line": "", "detail": "", "badge": 0}
+
+
+# ---------------------------------------------------------------- modules
+
+def _bridge(session: Session) -> dict:
+    today = crew_life.local_today(session)
+    moment = datetime.now(timezone.utc)
+    try:
+        free_minutes = schedule.Availability(session, moment, today).free_minutes(today)
+    except Exception:  # a calendar quirk must never stop the Bridge loading
+        free_minutes = None
+    commitments = session.exec(select(Commitment).where(
+        (Commitment.for_date == today) | ((Commitment.for_date < today) & (Commitment.for_date >= today - timedelta(days=3)) & (Commitment.status == "open"))
+    ).order_by(Commitment.for_date, Commitment.id)).all()
+    projects = list(session.exec(select(Project)).all())
+    goals = [goal_json(session, goal, projects, today) for goal in session.exec(select(Goal).where(Goal.status == "active")).all()]
+    # Crew notes come from today's saved briefing; the Bridge never asks the AI for them.
+    briefing = session.exec(select(DailyBriefing).where(DailyBriefing.date_key == today.isoformat())).first()
+    notes = daily_briefings.briefing_json(briefing)["content"].get("crew_notes", []) if briefing else []
+    members = {member.id: member for member in session.exec(select(CrewMember)).all()}
+    since = moment - timedelta(hours=48)
+    activity = [{"id": nudge.id, "kind": nudge.kind, "title": nudge.title, "message": nudge.message[:400],
+                 "member": _member_json(members.get(nudge.crew_member_id)), "status": nudge.status, "created_at": _utc(nudge.created_at)}
+                for nudge in session.exec(select(Nudge).where(Nudge.kind.in_(CREW_KINDS), Nudge.created_at >= since)
+                                          .order_by(Nudge.created_at.desc()).limit(6)).all()]
+    return {
+        "date": today.isoformat(),
+        "now": now_view.context(session, moment),
+        "free_minutes_today": free_minutes,
+        "commitments": [item.model_dump(mode="json") for item in commitments],
+        "goals": goals,
+        "crew_notes": notes,
+        "crew_activity": activity,
+        "approvals_pending": _pending_approvals(session),
+        "generated_at": moment.isoformat(),
+    }
+
+
+def _module(module_id: str, session: Session, today: date, zone: ZoneInfo, placer: rooms.Placer):
+    if module_id == "bridge":
+        return _bridge(session)
+    if module_id == "events":
+        return {"today": [_event_json(row, placer) for row in _day_events(session, today, zone)],
+                "tomorrow": [_event_json(row, placer) for row in _day_events(session, today + timedelta(days=1), zone)]}
+    if module_id == "quests":
+        studio = _studio_quest_ids(session, placer)
+        return [row for row in quests.summary(session) if row["id"] in studio and row["status"] not in quests.FINISHED]
+    if module_id == "missions":
+        studio = _studio_quest_ids(session, placer)
+        titles = {pid: placer.projects[pid].title for pid in studio}
+        grouped = tools.tasks_by_project(session)
+        tasks = [task for pid in studio for task in grouped.get(pid, []) if task.status != "done"]
+        tasks.sort(key=lambda task: (task.due_date or date.max, task.id))
+        return [{"id": task.id, "title": task.title, "status": task.status, "section": task.section, "kind": task.kind,
+                 "due_date": task.due_date.isoformat() if task.due_date else None, "estimate_minutes": task.estimate_minutes,
+                 "quest_id": task.project_id, "quest_title": titles.get(task.project_id, "")} for task in tasks]
+    if module_id == "money_tally":
+        return money_view.tally(session)
+    if module_id == "opportunities":
+        return [{**tools.opportunity_brief(row), "priority": daily_briefings.opportunity_priority(row, today)}
+                for row in _open_opportunities(session, today)[:10]]
+    return {"title": "Set up this room", "detail": "Coming soon"}
+
+
+# ---------------------------------------------------------------- routes
+
+@router.get("/api/v2/carousel")
+def carousel(session: Session = Depends(session_dep)) -> dict:
+    today, zone, placer = crew_life.local_today(session), _zone(session), rooms.Placer(session)
+    members = {member.id: member for member in session.exec(select(CrewMember)).all()}
+    result = []
+    for room in _ordered_rooms(session):
+        try:
+            glance = _glance(room, session, today, zone, placer)
+        except Exception:  # one room's rule failing must not blank the whole carousel
+            glance = {"line": "", "detail": "", "badge": 0}
+        result.append({**_room_json(room, members), "glance": glance})
+    return {"rooms": result, "generated_at": datetime.now(timezone.utc).isoformat()}
+
+
+@router.get("/api/v2/bridge")
+def bridge(session: Session = Depends(session_dep)) -> dict:
+    return _bridge(session)
+
+
+def _room_or_404(session: Session, key: str) -> Room:
+    room = session.get(Room, key)
+    if room is None:
+        raise HTTPException(404, "Room not found")
+    return room
+
+
+@router.get("/api/v2/rooms/{key}")
+def room_detail(key: str, session: Session = Depends(session_dep)) -> dict:
+    room = _room_or_404(session, key)
+    today, zone, placer = crew_life.local_today(session), _zone(session), rooms.Placer(session)
+    members = {member.id: member for member in session.exec(select(CrewMember)).all()}
+    modules = [{"id": module_id, "data": _module(module_id, session, today, zone, placer)} for module_id in _json(room.modules, [])]
+    return {**_room_json(room, members), "modules": modules, "generated_at": datetime.now(timezone.utc).isoformat()}
+
+
+class RoomChange(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    position: int | None = Field(default=None, ge=0)
+    state: str | None = None
+
+
+@router.patch("/api/v2/rooms/{key}")
+def edit_room(key: str, body: RoomChange, session: Session = Depends(session_dep)) -> dict:
+    room = _room_or_404(session, key)
+    now = datetime.now(timezone.utc)
+    if body.state is not None:
+        if body.state not in rooms.STATES:
+            raise HTTPException(422, "State must be on, dimmed or off")
+        if room.key == "bridge" and body.state != "on":
+            raise HTTPException(422, "The Bridge is home and can't be switched off")
+        room.state = body.state
+    if body.name is not None:
+        room.name = body.name.strip()
+    if body.position is not None:
+        if room.key == "bridge" and body.position != 0:
+            raise HTTPException(422, "The Bridge always stays at home")
+        ordered = [row for row in _ordered_rooms(session) if row.key != room.key]
+        bridge_first = [row for row in ordered if row.key == "bridge"]
+        others = [row for row in ordered if row.key != "bridge"]
+        if room.key != "bridge":
+            index = max(0, min(body.position - len(bridge_first), len(others)))
+            others.insert(index, room)
+            for position, row in enumerate(bridge_first + others):
+                if row.position != position:
+                    row.position, row.updated_at = position, now
+                    session.add(row)
+    room.updated_at = now
+    session.add(room)
+    session.commit()
+    members = {member.id: member for member in session.exec(select(CrewMember)).all()}
+    return _room_json(session.get(Room, key), members)
+
+
+@router.post("/api/v2/tasks/{task_id}/done")
+def tick_mission(task_id: int, session: Session = Depends(session_dep)) -> dict:
+    """Tick a mission. Safe to repeat: the phone's offline queue may send it more than once."""
+    task = session.get(ProjectTask, task_id)
+    if task is None:
+        raise HTTPException(404, "Mission not found")
+    if task.status != "done":
+        task = tools.update_project_task(session, task_id, {"status": "done"})
+    return {"id": task.id, "title": task.title, "status": task.status, "quest_id": task.project_id, "updated_at": _utc(task.updated_at)}

@@ -23,6 +23,19 @@ def _date_window(day, timezone_name: str):
     return start, end
 
 
+OPEN_OPPORTUNITY_STAGES = ("new", "interested", "drafting", "follow_up")
+
+
+def opportunity_priority(item: Opportunity, day) -> int:
+    """How pressing an open opportunity is today: fit, plus urgency as its deadline nears."""
+    fit = item.opportunity_fit_score
+    if fit is None:
+        return item.action_priority_score
+    days = (item.deadline - day).days if item.deadline else None
+    urgency = 25 if days is not None and 0 <= days <= 3 else 18 if days is not None and 0 <= days <= 7 else 10 if days is not None and 0 <= days <= 14 else 0
+    return min(100, round(fit * 0.75 + urgency))
+
+
 def _snapshot(session: Session, day, timezone_name: str) -> dict:
     projects = tools.list_projects(session)
     project_rows = []
@@ -55,12 +68,7 @@ def _snapshot(session: Session, day, timezone_name: str) -> dict:
     expired_opportunities = [item for item in open_opportunities if item.deadline and item.deadline < day]
     opportunities = [item for item in open_opportunities if not item.deadline or item.deadline >= day]
     def priority(item):
-        fit = item.opportunity_fit_score
-        if fit is None:
-            return item.action_priority_score
-        days = (item.deadline - day).days if item.deadline else None
-        urgency = 25 if days is not None and 0 <= days <= 3 else 18 if days is not None and 0 <= days <= 7 else 10 if days is not None and 0 <= days <= 14 else 0
-        return min(100, round(fit * 0.75 + urgency))
+        return opportunity_priority(item, day)
     opportunities.sort(key=lambda item: (priority(item), item.opportunity_fit_score or 0), reverse=True)
     new_opportunities = sum(1 for item in opportunities if item.pipeline_stage == "new")
     opportunities = opportunities[:12]
