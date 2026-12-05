@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-05: Phase 0 section B (server) in review
+
+**Done (Claude Code, branch `phase-0/server`):**
+- Live database backed up before any change: `~/Documents/FLAMMINGTON STARSHIP/backend/backups/starship-before-phase0-server-20261205-114611.db` (integrity check ok; named so the nightly 14-backup rotation won't delete it). Counts at backup: 7 projects, 87 tasks, 271 calendar events, 126 chat messages, 94 team chat messages, 317 nudges.
+- Shared fields, `room` and `device` tables, crew seats (migration `0017_rooms_and_tracks`; the live server also adds them itself on startup, as it always has: the live database has never used Alembic).
+- Room/track backfill script `backend/scripts/backfill_rooms.py` with `--dry-run` (runs on a temporary copy, never touches the file it is given). Dry run on the backup shown to Marcus; **not applied anywhere yet.**
+- `/api/v2`: device pairing + Bearer tokens, carousel, bridge, rooms (GET/PATCH), tick a mission. Tests in `backend/tests/test_v2.py`.
+- Two existing tests fail on `main` too (date-dependent: `test_scheduler_generates_deduplicated_reminders_with_daily_limit` on Fridays, and `test_the_example_update_end_to_end`). Not caused by this branch.
+
+**Next:** Marcus reviews the pull request and the dry-run counts. After merge: restart the live service, then run the backfill for real on the live database (after a fresh backup). Then section C (iPhone app) on `phase-0/ios`.
+
 ## 2026-12-05: handoff from Claude chat to Claude Code
 
 **Done (in Claude chat):**
@@ -10,7 +21,7 @@ Where things stand, so any Claude session can pick up without the earlier chats.
 - Repo pushed to GitHub (`Mattcus/starship`). Specs added: `CLAUDE.md`, `docs/decisions.md`, `docs/data-model.md`, `docs/phase-0.md`.
 - Decisions made: extend the existing server (D2); crew seats confirmed (D9).
 
-**Not started:** all of Phase 0 sections B (server) and C (iPhone app).
+**Not started (at handoff):** all of Phase 0 sections B (server) and C (iPhone app).
 
 **Next:** Phase 0 section B on branch `phase-0/server`. Back up the database, show Marcus the room/track dry-run counts before applying, open a pull request. Then section C.
 

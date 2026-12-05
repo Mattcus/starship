@@ -41,3 +41,11 @@ The other crew seats start empty and are filled during each room's setup.
 
 ### D10 — 2026-12-04 · Phase 0 diorama art is placeholder
 Phase 0 uses simple layered placeholder dioramas (flat shapes + parallax) so the carousel mechanics can be tested. Final 2.5D art and Rive animation come in a later phase.
+
+### D11 — 2026-12-05 · Phase 0 server details (proposed in the `phase-0/server` pull request)
+- **Starting room states:** Bridge, Navigation, Studio, Shuttle and Vault start **on** (they have real data in Phase 0). The other eight start **dimmed**, so they show faded on the carousel until each is set up. Marcus can change any of them from the phone.
+- **Empty room = not placed yet.** New records get `room = ""` and are placed by the data-model §4 rules when read. The backfill only fills empty rooms and never moves a record that already has one.
+- **Goal areas `financial`/`finance` → Vault**, alongside `money`/`income` (Marcus's income goal uses `financial`).
+- **Shared fields** go on the twelve tables listed in data-model §1. `projecttask.source` already existed (default `user`) and is left as it is; calendar events default to `source = calendar`.
+- **Pairing without a server password** is refused, except in the private preview (port 8090), so the debug build can pair there.
+- **Revoking a device** marks it revoked rather than deleting it, so the list keeps a record.
