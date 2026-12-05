@@ -1,0 +1,91 @@
+import SwiftUI
+
+/// A rounded card on the dark base.
+struct Card<Content: View>: View {
+    var tint: Color = Theme.Palette.surface
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.Space.m)
+            .background(tint, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+    }
+}
+
+struct SectionTitle: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(Theme.Font.caption)
+            .tracking(1.2)
+            .foregroundStyle(Theme.Palette.textFaint)
+    }
+}
+
+/// The crew member's bubble: their initial in their colour, or a dashed empty seat.
+struct CrewBubble: View {
+    let crew: CrewInfo?
+    var size: CGFloat = 44
+
+    var body: some View {
+        ZStack {
+            if let crew {
+                Circle().fill(Color(hex: crew.color))
+                Text(String(crew.name.prefix(1)))
+                    .font(.system(size: size * 0.45, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Theme.Palette.background)
+            } else {
+                Circle().strokeBorder(Theme.Palette.emptySeat, style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                Image(systemName: "person.fill").font(.system(size: size * 0.4)).foregroundStyle(Theme.Palette.emptySeat)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(crew.map { "\($0.name), \($0.role)" } ?? "Empty crew seat")
+    }
+}
+
+struct Badge: View {
+    let count: Int
+    var body: some View {
+        if count > 0 {
+            Text("\(count)")
+                .font(Theme.Font.badge)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Theme.Palette.badge, in: Capsule())
+                .accessibilityLabel("\(count) need attention")
+        }
+    }
+}
+
+/// "Updated 08:12": every screen shows when its data was last fetched.
+struct UpdatedStamp: View {
+    let date: Date?
+    var body: some View {
+        if let date {
+            Text("Updated \(date.formatted(date: .omitted, time: .shortened))")
+                .font(Theme.Font.caption)
+                .foregroundStyle(Theme.Palette.textFaint)
+        }
+    }
+}
+
+/// The calm banner when the Mac can't be reached.
+struct OfflineBanner: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if app.isOffline {
+            HStack(spacing: Theme.Space.s) {
+                Image(systemName: "antenna.radiowaves.left.and.right.slash")
+                Text(app.pendingWrites > 0 ? "Can't reach the ship. \(app.pendingWrites) change\(app.pendingWrites == 1 ? "" : "s") will sync later." : "Can't reach the ship. Showing what I last knew.")
+            }
+            .font(Theme.Font.caption)
+            .foregroundStyle(Theme.Palette.textSecondary)
+            .padding(.horizontal, Theme.Space.m).padding(.vertical, Theme.Space.s)
+            .background(Theme.Palette.surfaceRaised, in: Capsule())
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
