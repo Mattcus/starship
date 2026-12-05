@@ -9,7 +9,10 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.Space.m)
-            .background(tint, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            // Frosted, so the room behind shows through a little
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            .background(tint.opacity(0.55), in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.Palette.displayEdge, lineWidth: 1))
     }
 }
 

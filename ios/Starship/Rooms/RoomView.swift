@@ -32,6 +32,7 @@ struct RoomView: View {
                         }
                 }
                 .environment(\.editMode, .constant(.active))
+                .scrollContentBackground(.hidden)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -57,7 +58,6 @@ struct RoomView: View {
                 .refreshable { await loader.refresh(using: app) }
             }
         }
-        .background(Theme.Palette.background.ignoresSafeArea())
         .navigationTitle(loader.value?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
