@@ -10,8 +10,14 @@ struct StarshipApp: App {
     init() {
         let container = try! ModelContainer(for: CachedScreen.self, PendingWrite.self)
         self.container = container
-        // UI tests and screenshots can skip Face ID with -skipLock.
-        _app = State(initialValue: AppModel(container: container, requireUnlock: !ProcessInfo.processInfo.arguments.contains("-skipLock")))
+        // The simulator never asks for Face ID (its Face ID is awkward to drive), and
+        // UI tests can skip it with -skipLock. A real iPhone always asks.
+        #if targetEnvironment(simulator)
+        let requireUnlock = false
+        #else
+        let requireUnlock = !ProcessInfo.processInfo.arguments.contains("-skipLock")
+        #endif
+        _app = State(initialValue: AppModel(container: container, requireUnlock: requireUnlock))
     }
 
     var body: some Scene {
