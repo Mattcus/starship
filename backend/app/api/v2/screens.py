@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import crew_life, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, tools
-from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, Invoice, Nudge, Opportunity, Project,
+from ... import bridge_plan, crew_life, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, tools
+from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Invoice, Nudge, Opportunity, Project,
                        ProjectTask, ReceivedIncome, Room)
 from ..common import session_dep
 from ..progress import goal_json
@@ -194,10 +194,24 @@ def _bridge(session: Session) -> dict:
                  "member": _member_json(members.get(nudge.crew_member_id)), "status": nudge.status, "created_at": _utc(nudge.created_at)}
                 for nudge in session.exec(select(Nudge).where(Nudge.kind.in_(CREW_KINDS), Nudge.created_at >= since)
                                           .order_by(Nudge.created_at.desc()).limit(6)).all()]
+    context = _day_context(session, moment)
+    now = now_view.context(session, moment)
+    try:
+        top = bridge_plan.top_three(session, context, today, moment)
+    except Exception:  # a rule failing must never stop the Bridge loading
+        top = []
+    shown = {row["mission_id"] for row in top if row.get("mission_id")}
+    titles = {project.id: project.title for project in projects}
     return {
         "date": today.isoformat(),
-        "context": _day_context(session, moment),
-        "now": now_view.context(session, moment),
+        "context": context,
+        "now": now,
+        "top_three": top,
+        "up_next": bridge_plan.up_next(session, today, shown),
+        "brief": bridge_plan.morning_brief(session, today),
+        "inbox": [bridge_plan.inbox_json(item, titles) for item in bridge_plan.open_inbox(session, limit=8)],
+        "inbox_open": len(session.exec(select(InboxItem.id).where(InboxItem.status == "open")).all()),
+        "projects": [{"id": project.id, "title": project.title} for project in projects if project.status in ("active", "blocked", "idea")],
         "free_minutes_today": free_minutes,
         "commitments": [item.model_dump(mode="json") for item in commitments],
         "goals": goals,

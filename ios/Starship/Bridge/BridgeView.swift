@@ -9,10 +9,9 @@ struct BridgeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 OfflineBanner()
+                QuickCaptureBar { Task { await afterWrite() } }
                 if let bridge = loader.value {
-                    BridgeContent(bridge: bridge) { option in
-                        Task { await setDayType(option, date: bridge.context?.date ?? bridge.date) }
-                    }
+                    BridgeContent(bridge: bridge, pendingCaptures: app.pendingCaptures, actions: actions(for: bridge))
                 } else if let message = loader.errorMessage {
                     Card { Text(message).foregroundStyle(Theme.Palette.textSecondary) }
                 } else {
@@ -28,22 +27,53 @@ struct BridgeView: View {
         .refreshable { await loader.refresh(using: app) }
     }
 
-    /// Shows the choice at once, sends it (or queues it if offline), then reloads so every panel re-plans.
-    private func setDayType(_ option: DayOverrideOption?, date: String) async {
-        loader.update { $0.context?.choose(option) }
-        await app.setDayType(option?.key, for: date)
+    /// Every change shows at once, is sent (or queued if offline), then the Bridge reloads so every panel re-plans.
+    private func afterWrite() async {
         if app.pendingWrites == 0 { await loader.refresh(using: app) }
     }
+
+    private func actions(for bridge: BridgeResponse) -> BridgeActions {
+        BridgeActions(
+            chooseDayType: { option in
+                loader.update { $0.context?.choose(option) }
+                Task { await app.setDayType(option?.key, for: bridge.context?.date ?? bridge.date); await afterWrite() }
+            },
+            answer: { item, response in
+                withAnimation(.snappy) { loader.update { $0.topThree?.removeAll { $0.key == item.key } } }
+                Task { await app.answer(item, response); await afterWrite() }
+            },
+            tickInbox: { entry in
+                withAnimation(.snappy) { loader.update { $0.inbox?.removeAll { $0.id == entry.id } } }
+                Task { await app.changeInbox(entry.id, status: "done"); await afterWrite() }
+            },
+            moveInbox: { entry, room in
+                withAnimation(.snappy) { loader.update { $0.inbox?.removeAll { $0.id == entry.id } } }
+                Task { await app.changeInbox(entry.id, room: room); await afterWrite() }
+            },
+            inboxToMission: { entry, project in
+                withAnimation(.snappy) { loader.update { $0.inbox?.removeAll { $0.id == entry.id } } }
+                Task { await app.inboxToMission(entry.id, projectId: project.id); await afterWrite() }
+            })
+    }
+}
+
+struct BridgeActions {
+    var chooseDayType: (DayOverrideOption?) -> Void = { _ in }
+    var answer: (TopItem, String) -> Void = { _, _ in }
+    var tickInbox: (InboxEntry) -> Void = { _ in }
+    var moveInbox: (InboxEntry, String) -> Void = { _, _ in }
+    var inboxToMission: (InboxEntry, ProjectRef) -> Void = { _, _ in }
 }
 
 struct BridgeContent: View {
     let bridge: BridgeResponse
-    var chooseDayType: (DayOverrideOption?) -> Void = { _ in }
+    var pendingCaptures: [String] = []
+    var actions = BridgeActions()
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             if let context = bridge.context, context.isToday() {
-                DayCard(context: context, choose: chooseDayType)
+                DayCard(context: context, choose: actions.chooseDayType)
             }
 
             Card(tint: Theme.Palette.surfaceRaised) {
@@ -57,6 +87,24 @@ struct BridgeContent: View {
                     Divider().overlay(Theme.Palette.textFaint)
                     nowRow(secondary, prominent: false)
                 }
+            }
+
+            if let top = bridge.topThree {
+                TopThreeCard(items: top, answer: actions.answer)
+            }
+
+            if bridge.now.nextEvent != nil || !(bridge.upNext ?? []).isEmpty {
+                UpNextCard(nextEvent: bridge.now.nextEvent, items: bridge.upNext ?? [])
+            }
+
+            if let inbox = bridge.inbox {
+                InboxCard(items: inbox, openCount: max(bridge.inboxOpen ?? inbox.count, inbox.count) + pendingCaptures.count,
+                          pending: pendingCaptures, projects: bridge.projects ?? [], tick: actions.tickInbox,
+                          move: actions.moveInbox, makeMission: actions.inboxToMission)
+            }
+
+            if let brief = bridge.brief {
+                BriefCard(brief: brief)
             }
 
             HStack(spacing: Theme.Space.m) {
@@ -77,14 +125,26 @@ struct BridgeContent: View {
 
             if !bridge.goals.isEmpty {
                 Card {
-                    SectionTitle(text: "Goals")
+                    SectionTitle(text: "Goals and quests")
                     ForEach(bridge.goals) { goal in
-                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                            Text(goal.title).font(Theme.Font.bodyStrong)
-                            if let percent = goal.progressPercent {
-                                ProgressView(value: Double(percent), total: 100).tint(Theme.Palette.accent)
+                        NavigationLink(value: goal.room.flatMap { $0.isEmpty ? nil : $0 } ?? "bridge") {
+                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                HStack {
+                                    Text(goal.title).font(Theme.Font.bodyStrong)
+                                    Spacer()
+                                    if let percent = goal.progressPercent {
+                                        Text("\(percent)%").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                                    }
+                                    if let room = goal.room, !room.isEmpty, room != "bridge" {
+                                        Image(systemName: RoomArt.symbol(for: room)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent)
+                                    }
+                                }
+                                ProgressView(value: Double(goal.progressPercent ?? 0), total: 100).tint(Theme.Palette.accent)
                             }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .disabled((goal.room ?? "bridge").isEmpty || goal.room == "bridge")
                     }
                 }
             }

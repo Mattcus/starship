@@ -2,6 +2,13 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice B (the Bridge in full) built
+
+- Marcus said to merge slices A–G himself as each passes ("Automatically merge and continue on for steps A-G"). Slice A merged (PR #10) after a live backup.
+- **Tailscale was found stopped on the Mac mini** (2026-12-06, about 1:45 am). Marcus told; not changed by Claude.
+- Slice B: `backend/app/bridge_plan.py` (rules only) gives a top three scored by track level, urgency and past answers; up next; the morning brief; and the quick-capture inbox with room guessing. Routes in `backend/app/api/v2/plan.py`: `/api/v2/inbox` (GET, POST, PATCH, `/mission`) and `/api/v2/suggestions/answer`. New tables `inboxitem`, `suggestionfeedback` (migration 0019, additive).
+- iPhone: capture bar at the top of the Bridge (queued offline, shows "waiting to send"), top three with Done/Later/Skip, up next, inbox with tick / move to room / make it a mission, morning brief (folds after midday), goals open their room.
+
 ## 2026-12-06: Phase 1 slice A (context engine) built
 
 - Marcus approved the Phase 1 plan (PR Mattcus/starship#9 merged; live folder pulled and restarted).

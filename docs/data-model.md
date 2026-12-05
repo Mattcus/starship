@@ -65,6 +65,12 @@ For decision D6. `id`, `name` ("Marcus's iPhone"), `token_hash`, `created_at`, `
 ### `dayoverride` (Phase 1, slice A)
 Marcus's one-tap word on what kind of day it is. `date_key` (YYYY-MM-DD, Melbourne; primary key), `day_type` (`day_off`, `low_energy`, `sick`, `family`, `deep_work`), `set_at`, `source` (`marcus`). It wins over the calendar for that date; deleting the row goes back to the calendar. `schedulesettings` also gains `commute_minutes` (default 45, each way on office days).
 
+### `inboxitem` (Phase 1, slice B)
+Quick capture. `id`, `text`, `status` (`open`, `done`, `filed`), `project_id?`, `task_id?` (set when it became a mission), `client_id` (the phone's id, so a resent offline capture is saved once), `created_at`, `updated_at`, plus the shared fields. Rules guess `room` from project names and plain words ("$84" → vault, "email" → comms); empty means the inbox.
+
+### `suggestionfeedback` (Phase 1, slice B)
+How Marcus answered a Bridge suggestion: `key`, `kind` (`mission`, `day_job`, `commitment`, `inbox`, `warning`), `response` (`done`, `later`, `skip`), `created_at`. The last 30 days lift kinds he does and sink kinds he skips.
+
 ### `habit` (Phase 2+, shape now)
 `id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:3`…), `time_segment` (`morning`, `midday`, `evening`, `any`), `streak`, `best_streak`, `last_done_on`, plus the shared fields.
 
