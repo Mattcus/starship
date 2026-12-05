@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-05: iPhone install on hold until the paid developer account
+
+- Marcus signed into Xcode and picked his team (`P82J7C59P8`). The Release build signs fine and points at the Tailscale address.
+- Installing failed: the free team has reached its iPhone limit. Its profile already holds 5 devices: Marcus's iPad (added today) and 4 old devices from when the account was used about 10 years ago. A free team can't see or remove them.
+- The Apple ID still carries his dad's name (from when it was set up); Marcus has asked Apple to change it.
+- **Decision:** wait for the paid Apple Developer Program on Marcus's own Apple ID, after the name change. No throwaway Apple ID.
+- Developer Mode is already on on his iPhone 17 Pro Max.
+
+**Next (Marcus):** name change goes through → enrol in the paid program → tell Claude. **Then (Claude):** switch the app to the paid team (change the bundle id if Apple won't move `com.flammington.starship` across), build Release, install on the iPhone, Marcus pairs and ticks the checklist in `docs/phase-0.md`.
+
 ## 2026-12-05: Phase 0 section C (iPhone app) merged; server live
 
 - Marcus approved; PR Mattcus/starship#3 merged to `main`.
