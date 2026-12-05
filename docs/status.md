@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice C (drafts and the bio library) built
+
+- **Bio library on the phone** (the book button in the Shuttle): name, short bio, skills, projects and ventures, and how you sound, which is the same profile the web app edits. Plus past credits: add, edit, or hide one from pitches with the eye button (it's kept, just left out of drafts).
+- **Drafts on each opportunity:** "Write a pitch" / "Write a cover letter" asks the crew (Claude within the caps, or the home model), then Edit, Copy, Share or Rewrite (asks before replacing). "Write it myself" opens an empty editor. Edits save offline. Writing a draft moves something Found or Shortlisted to Drafting. Nothing is ever sent by the app.
+- The draft writer now writes as Marcus, to the people running the opportunity (a test draft had opened "Hi Marcus"). This also improves drafts from the web app.
+- Server: `backend/app/bio.py`, `backend/app/api/v2/bio.py`, draft routes in `backend/app/api/v2/shuttle.py`; migration 0025 adds `credit.client_id`. Phone: `ios/Starship/Rooms/Shuttle/BioView.swift`, `BioModels.swift`.
+- Tests: backend 293 pass (the same 2 known date failures); iPhone 44 pass. Checked in the simulator on a copy of the live data: added a credit and hid it, the home model wrote a real pitch, wrote a cover letter by hand, both saved.
+
+**Next:** slice D (the Scout) on branch `phase-2/scout`.
+
 ## 2026-12-06: Phase 2 slice B (the contact book) built
 
 - **Contacts on the phone:** opened from the Shuttle (the people button). A list with search, each person's role, organisation and when you were last in touch; add by hand, or bring people in from the iPhone's Contacts with Apple's picker (only the people picked are shared, no Contacts permission; bringing the same person in twice saves them once). Nothing is written back to Apple Contacts.

@@ -59,6 +59,8 @@ struct CarouselView: View {
                     ContactsView()
                 } else if let contact = ContactRoute.id(from: key) {
                     ContactDetailView(id: contact)
+                } else if key == BioRoute.value {
+                    BioView()
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {

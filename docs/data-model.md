@@ -93,6 +93,9 @@ The phone's id for an opportunity Marcus adds himself, so a resent offline add i
 ### `contact.client_id` (Phase 2, slice B)
 The phone's id for a contact it adds, so a resent offline add is saved once (migration 0024). People brought in from Apple Contacts use `apple:<Apple's id>`, so picking the same person again doesn't make a second row, and get `source = import:apple`. "In touch today" sets `last_contacted` and moves `relationship_status` from `new` to `in_touch`. Linking a contact to an opportunity sets `opportunity.contact_id` and fills the opportunity's organisation if it was empty. See `backend/app/contacts.py`.
 
+### `credit.client_id` (Phase 2, slice C)
+The phone's id for a past credit added offline, so a resend is saved once (migration 0025). `use_in_pitches = false` hides a credit from drafts without deleting it. Drafts stay in `opportunity.pitch_draft` and `cover_letter_draft`; the bio library is the existing `userprofile` row. See `backend/app/bio.py`.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

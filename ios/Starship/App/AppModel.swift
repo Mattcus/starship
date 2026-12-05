@@ -452,6 +452,48 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Drafts and the bio library (Phase 2, slice C)
+
+    /// The crew writes a pitch or cover letter. Needs the ship and the AI (within its caps), so it isn't queued.
+    func writeDraft(_ id: Int, kind: DraftKind) async throws -> OpportunityDetail {
+        guard let api, id > 0 else { throw APIError.unauthorized }
+        struct Body: Encodable { let kind: String }
+        let data = try await api.data("api/v2/shuttle/opportunities/\(id)/draft", method: "POST",
+                                      rawBody: Self.encode(Body(kind: kind.rawValue)), timeout: 90)
+        return try APIClient.decoder.decode(OpportunityDetail.self, from: data)
+    }
+
+    /// Marcus's own edits to a draft. Queued, so it works offline.
+    func saveDraft(_ id: Int, kind: DraftKind, text: String) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let kind: String; let text: String }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/shuttle/opportunities/\(id)/draft", body: Self.encode(Body(kind: kind.rawValue, text: text))))
+        await flushQueue()
+    }
+
+    func editBio(_ change: BioChange) async {
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/bio", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    func addCredit(_ new: NewCredit) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/bio/credits", body: Self.encode(new)))
+        await flushQueue()
+    }
+
+    func editCredit(_ id: Int, _ edited: NewCredit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/bio/credits/\(id)", body: Self.encode(edited)))
+        await flushQueue()
+    }
+
+    func useCreditInPitches(_ id: Int, _ use: Bool) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let useInPitches: Bool }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/bio/credits/\(id)", body: Self.encode(Body(useInPitches: use))))
+        await flushQueue()
+    }
+
     private struct Order: Encodable { let ids: [Int] }
     private struct NewStep: Encodable { let title: String; let clientId: String }
 

@@ -238,6 +238,7 @@ class Credit(SQLModel, table=True):
     paid_cents: Optional[int] = None
     use_in_pitches: bool = True
     project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+    client_id: str = Field(default="", index=True)  # the phone's id, so a resent offline add is saved once
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 

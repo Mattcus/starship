@@ -28,6 +28,7 @@ struct ShuttleRoomView: View {
         .toolbarTitleDisplayMode(.large)
         .toolbar {
             NavigationLink(value: ContactRoute.list) { Label("Contacts", systemImage: "person.2") }
+            NavigationLink(value: BioRoute.value) { Label("Bio library", systemImage: "text.book.closed") }
             Button("Add", systemImage: "plus") { adding = true }
         }
         .sheet(isPresented: $adding) {
