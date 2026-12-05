@@ -38,10 +38,11 @@ nonisolated struct APIClient: Sendable {
     }
 
     /// The raw body, so screens can cache exactly what the server sent.
-    func data(_ path: String, method: String = "GET", body: Encodable? = nil, rawBody: Data? = nil) async throws -> Data {
+    func data(_ path: String, method: String = "GET", body: Encodable? = nil, rawBody: Data? = nil,
+              timeout: TimeInterval = 12) async throws -> Data {
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = method
-        request.timeoutInterval = 12
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {

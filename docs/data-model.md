@@ -71,6 +71,9 @@ Quick capture. `id`, `text`, `status` (`open`, `done`, `filed`), `project_id?`, 
 ### `suggestionfeedback` (Phase 1, slice B)
 How Marcus answered a Bridge suggestion: `key`, `kind` (`mission`, `day_job`, `commitment`, `inbox`, `warning`), `response` (`done`, `later`, `skip`), `created_at`. The last 30 days lift kinds he does and sink kinds he skips.
 
+### `chatmessage.client_id`, `teamchatmessage.client_id` (Phase 1, slice C)
+New column, empty by default (migration 0020, additive). The phone's id for a message Marcus typed, so a message resent after a dropped connection is answered once, not twice.
+
 ### `habit` (Phase 2+, shape now)
 `id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:3`…), `time_segment` (`morning`, `midday`, `evening`, `any`), `streak`, `best_streak`, `last_done_on`, plus the shared fields.
 

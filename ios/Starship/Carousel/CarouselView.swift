@@ -37,10 +37,16 @@ struct CarouselView: View {
             }
             .background(Theme.Palette.background.ignoresSafeArea())
             .navigationDestination(for: String.self) { key in
-                RoomStage(room: rooms.first { $0.key == key }) {
-                    if key == "bridge" { BridgeView() } else { RoomView(key: key) }
+                if key == ChatRoute.list {
+                    CrewListView()
+                } else if let chat = ChatRoute.key(from: key) {
+                    ChatView(key: chat)
+                } else {
+                    RoomStage(room: rooms.first { $0.key == key }) {
+                        if key == "bridge" { BridgeView() } else { RoomView(key: key) }
+                    }
+                    .navigationTransition(.zoom(sourceID: key, in: zoom))
                 }
-                .navigationTransition(.zoom(sourceID: key, in: zoom))
             }
             .sheet(isPresented: $showingSettings) { SettingsView() }
             .sheet(isPresented: $editing) {
@@ -81,6 +87,8 @@ struct CarouselView: View {
                         Image(systemName: loader.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
                     }
                     .accessibilityLabel("Refresh")
+                    Button { path.append(ChatRoute.list) } label: { Image(systemName: "bubble.left.and.bubble.right") }
+                        .accessibilityLabel("Crew")
                     Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Arrange rooms")
                     Button { showingSettings = true } label: { Image(systemName: "gearshape") }

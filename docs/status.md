@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice C (crew chat on the phone) built
+
+- Slice B merged (PR #11) after a live backup.
+- Slice C: the crew chat routes are in `backend/app/api/v2/crew.py` and reuse the web app's chat code. `GET /api/v2/crew`, `GET`/`POST /api/v2/chat/{main|member id}`, `POST /api/v2/chat/{key}/approvals/{id}`. `backend/app/crew_view.py` turns a proposed change into a plain card ("Change Bravado Score · Date → Sun 20 Dec") and gives each room its latest crew note (a nudge from the last 24 h, otherwise today's briefing).
+- New column `client_id` on `chatmessage` and `teamchatmessage` (migration 0020, additive). A resent message is answered once, including while the first send is still waiting on the model.
+- iPhone: a crew button in the carousel header opens the crew list (Everyone plus each member, with unread counts). A chat shows messages, approval cards with Approve / Decline, and "… is replying". Messages typed offline queue and send later. Crew faces on the Bridge and room headers open their chat. Rooms show the crew member's latest note as a speech bubble.
+- Checked in the simulator against the preview copy: the list, Eleanor's history and approval cards, and a sent message answered by the local model (Claude is off in preview).
+- Tests: backend 252 pass (only the 2 known failures); iOS 15 pass.
+
 ## 2026-12-06: Phase 1 slice B (the Bridge in full) built
 
 - Marcus said to merge slices A–G himself as each passes ("Automatically merge and continue on for steps A-G"). Slice A merged (PR #10) after a live backup.

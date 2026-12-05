@@ -212,6 +212,31 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// Send a crew message. Queued, so it goes when the ship is reachable; the server answers each one once.
+    func sendChat(_ text: String, to key: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/chat/\(key)", body: Self.encode(ChatSend(content: trimmed, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    /// Messages to this conversation still waiting to go (or waiting for the crew's reply).
+    func pendingChat(_ key: String) -> [String] {
+        _ = pendingWrites
+        let writes = (try? context.fetch(FetchDescriptor<PendingWrite>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return writes.filter { $0.path == "api/v2/chat/\(key)" }
+            .compactMap { $0.body.flatMap { try? decoder.decode(ChatSend.self, from: $0) }?.content }
+    }
+
+    /// Approve or decline what a crew member proposed.
+    func answerProposal(_ messageId: Int, in key: String, approved: Bool) async {
+        struct Body: Encodable { let approved: Bool }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/chat/\(key)/approvals/\(messageId)", body: Self.encode(Body(approved: approved))))
+        await flushQueue()
+    }
+
     /// Say what kind of day it is (or nil to go back to the calendar). Queued, so it works offline too.
     func setDayType(_ key: String?, for date: String) async {
         let encoder = JSONEncoder()
@@ -233,7 +258,9 @@ final class AppModel {
         let descriptor = FetchDescriptor<PendingWrite>(sortBy: [SortDescriptor(\.createdAt)])
         for write in (try? context.fetch(descriptor)) ?? [] {
             do {
-                _ = try await api.data(write.path, method: write.method, rawBody: write.body)
+                // A crew reply can take a while (Claude); everything else should be quick.
+                let timeout: TimeInterval = write.path.hasPrefix("api/v2/chat/") ? 120 : 12
+                _ = try await api.data(write.path, method: write.method, rawBody: write.body, timeout: timeout)
                 context.delete(write)
                 try? context.save()
                 isOffline = false
