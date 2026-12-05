@@ -1,12 +1,12 @@
 # CLAUDE.md — Starship
 
-Guide for any Claude (Claude Code on the Mac mini, or Claude in chat) working in this repo. Read this first, then `docs/decisions.md` and the current phase spec in `docs/`.
+Guide for any Claude (Claude Code on the Mac mini, or Claude in chat) working in this repo. Read this first, then `docs/status.md`, `docs/decisions.md` and the current phase spec in `docs/`.
 
 ## What Starship is
 
 Marcus's personal life-management app. A native iPhone app (SwiftUI) backed by the existing Starship server that runs on his Mac mini. The home screen is a side-on rotating carousel of rooms, each room drawn as a diorama, with an AI crew that lives in the rooms. Marcus is the captain; there is no AI captain.
 
-Master design doc: "Flammington Life App — Master Design Doc" (claude.ai artifact). When this file and the design doc disagree, the decisions log wins, then this file, then the design doc.
+Master design doc: `docs/design.md` (a copy of the "Flammington Life App — Master Design Doc" on claude.ai). Current state and next step: `docs/status.md`. When this file and the design doc disagree, the decisions log wins, then this file, then the design doc.
 
 ## Core principles (do not break these)
 
@@ -35,7 +35,7 @@ docs/        Specs, decisions log, data model.
 - Live server: runs from the menu bar app on the Mac mini, port 8080, reached on the phone through Tailscale Serve. **Do not develop against it.**
 - Development server: `backend/scripts/preview.sh` → port 8090 on a database snapshot, with scheduler, push, Claude calls and iCloud writes off. Point the iOS debug build at this.
 - Tests: `cd backend && source .venv/bin/activate && pytest -q`.
-- iOS: open `ios/Starship.xcodeproj`, scheme "Starship", run on Marcus's iPhone 17 Pro Max (team: Marcus's paid Apple Developer account).
+- iOS: open `ios/Starship.xcodeproj`, scheme "Starship", run on Marcus's iPhone 17 Pro Max (team: Marcus's Personal Team for now; paid account before Phase 1).
 
 ## Git workflow
 
