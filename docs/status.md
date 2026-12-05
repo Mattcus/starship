@@ -2,6 +2,13 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-05: Carousel redesign merged; Phase 1 spec written
+
+- Merged PR Mattcus/starship#7 (sleek ship carousel: enclosed rooms, drawn furniture, a still info display per room) and #8 (tapping a room zooms into it, with the room behind its information). Live service restarted; it answers on the web, the API and Tailscale.
+- Marcus wants to keep building while the paid developer account is pending. Wrote `docs/phase-1.md`, split into slices A–H. Everything except H (install, push, Reminders on the phone) can be built and checked in the simulator.
+
+**Next:** Marcus approves the Phase 1 spec. Then slice A (context engine) on branch `phase-1/context`.
+
 ## 2026-12-05: iPhone install on hold until the paid developer account
 
 - Marcus signed into Xcode and picked his team (`P82J7C59P8`). The Release build signs fine and points at the Tailscale address.
