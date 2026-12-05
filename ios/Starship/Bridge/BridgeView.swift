@@ -160,7 +160,7 @@ struct BridgeContent: View {
                     }
                     ForEach(bridge.crewActivity) { item in
                         HStack(alignment: .top, spacing: Theme.Space.s) {
-                            CrewBubble(crew: item.member, size: 28)
+                            CrewChatLink(crew: item.member) { CrewBubble(crew: item.member, size: 28) }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title).font(Theme.Font.bodyStrong)
                                 Text(item.message).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(3)

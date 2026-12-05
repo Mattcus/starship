@@ -372,6 +372,7 @@ class ChatMessage(SQLModel, table=True):
     # chat, check_in, follow_up or handoff: crew-initiated messages are labelled.
     kind: str = "chat"
     created_at: datetime = Field(default_factory=now_utc, index=True)
+    client_id: str = ""  # the phone's id for a message Marcus sent, so a resent one isn't answered twice
 
 
 class CheckInFeedback(SQLModel, table=True):
@@ -393,6 +394,7 @@ class TeamChatMessage(SQLModel, table=True):
     approval_status: str = ""
     kind: str = "chat"
     created_at: datetime = Field(default_factory=now_utc, index=True)
+    client_id: str = ""
 
 
 class ClaudeUsage(SQLModel, table=True):

@@ -54,8 +54,14 @@ nonisolated struct RoomSummary: Codable, Hashable, Identifiable, Sendable {
     let theme: RoomTheme?
     let setupStatus: String?
     let glance: Glance?
+    var note: RoomNote? = nil  // the crew member's latest word, shown as a speech bubble in the room
 
     var id: String { key }
+}
+
+nonisolated struct RoomNote: Codable, Hashable, Sendable {
+    let text: String
+    let at: Date?
 }
 
 /// What's on right now: at work, at an event, free time and so on. `until` is when it ends.
@@ -271,6 +277,47 @@ nonisolated struct DayContext: Codable, Hashable, Sendable {
 nonisolated struct DayTypeChange: Codable, Sendable {
     let dayType: String?
     let forDate: String
+}
+
+// MARK: Crew chat
+
+nonisolated struct CrewConversation: Codable, Hashable, Identifiable, Sendable {
+    let key: String          // "main" or the crew member's id
+    let title: String
+    let member: CrewInfo?
+    let unread: Int
+    let lastMessage: String?
+    let lastAt: Date?
+    var id: String { key }
+}
+
+nonisolated struct Proposal: Codable, Hashable, Sendable {
+    let tool: String?
+    let title: String?
+    let lines: [String]?
+    let status: String
+    let pending: Bool
+}
+
+nonisolated struct ChatLine: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let role: String
+    let speaker: String
+    let content: String
+    let kind: String?
+    let createdAt: Date?
+    var approval: Proposal?
+    var isMine: Bool { role == "user" }
+}
+
+nonisolated struct ChatPage: Codable, Hashable, Sendable {
+    var messages: [ChatLine]
+    let hasMore: Bool
+}
+
+nonisolated struct ChatSend: Codable, Sendable {
+    let content: String
+    let clientId: String
 }
 
 // MARK: Room modules

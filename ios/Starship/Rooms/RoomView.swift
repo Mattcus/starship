@@ -79,7 +79,7 @@ struct RoomView: View {
                     .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             }
             Spacer()
-            CrewBubble(crew: loader.value?.crew, size: 52)
+            CrewChatLink(crew: loader.value?.crew) { CrewBubble(crew: loader.value?.crew, size: 52) }
         }
     }
 }

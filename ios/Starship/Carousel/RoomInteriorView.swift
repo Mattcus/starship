@@ -26,6 +26,11 @@ struct RoomInteriorView: View {
                 }
                 CrewSpot(crew: room.crew, size: size.width * 0.14)
                     .position(x: size.width * 0.82 + parallax * size.width * 0.04, y: size.height * 0.85)
+                if showsData, room.crew != nil, let note = room.note {
+                    NoteBubble(text: note.text, tint: colour)
+                        .frame(width: size.width * 0.62, alignment: .trailing)
+                        .position(x: size.width * 0.6 + parallax * size.width * 0.04, y: size.height * 0.72)
+                }
                 if room.state != .on {
                     Theme.Palette.roomShadow.opacity(0.4)
                 }
@@ -206,6 +211,29 @@ nonisolated enum WallPattern {
 }
 
 /// Where the crew member stands: their bubble for now, their character once crew customisation lands.
+/// The crew member's latest word, as a speech bubble pointing down at them.
+private struct NoteBubble: View {
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        Text(text)
+            .font(Theme.Font.displayValue)
+            .foregroundStyle(Theme.Palette.textPrimary)
+            .lineLimit(3)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Theme.Palette.display, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.7), lineWidth: 1))
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "arrowtriangle.down.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.Palette.display)
+                    .offset(x: -18, y: 8)
+            }
+            .accessibilityLabel("Crew note: \(text)")
+    }
+}
+
 private struct CrewSpot: View {
     let crew: CrewInfo?
     let size: CGFloat

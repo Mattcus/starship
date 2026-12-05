@@ -92,3 +92,20 @@ struct OfflineBanner: View {
         }
     }
 }
+
+
+/// Wraps a crew bubble (or anything) so tapping it opens that crew member's chat.
+struct CrewChatLink<Label: View>: View {
+    let crew: CrewInfo?
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        if let crew {
+            NavigationLink(value: ChatRoute.value(for: String(crew.id))) { label }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens your chat with \(crew.name)")
+        } else {
+            label
+        }
+    }
+}

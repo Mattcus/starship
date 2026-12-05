@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, tools
+from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, tools
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Invoice, Nudge, Opportunity, Project,
                        ProjectTask, ReceivedIncome, Room)
 from ..common import session_dep
@@ -258,13 +258,17 @@ def carousel(session: Session = Depends(session_dep)) -> dict:
         context = now_view.context(session)
     except Exception:  # the "what's on now" strip is a nice-to-have; the rooms still load without it
         context = None
+    try:
+        notes = crew_view.room_notes(session, today)
+    except Exception:  # crew notes are a nice-to-have
+        notes = {}
     result = []
     for room in _ordered_rooms(session):
         try:
             glance = _glance(room, session, today, zone, placer, context)
         except Exception:  # one room's rule failing must not blank the whole carousel
             glance = {"line": "", "detail": "", "badge": 0, "highlights": []}
-        result.append({**_room_json(room, members), "glance": glance})
+        result.append({**_room_json(room, members), "glance": glance, "note": notes.get(room.crew_member_id)})
     now = {key: context.get(key) for key in ("mode", "headline", "until")} if context else None
     return {"rooms": result, "now": now, "context": _day_context(session), "generated_at": datetime.now(timezone.utc).isoformat()}
 
