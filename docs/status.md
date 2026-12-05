@@ -11,7 +11,7 @@ Where things stand, so any Claude session can pick up without the earlier chats.
 - Also: an empty crew chat now shows the crew member's name as its title (it said "Crew").
 - No schema change: the Scout is a `crewmember` row (seat `scout`, home room `shuttle`) and the Shuttle room's `crew_member_id` points at it.
 - Server: `backend/app/scout.py`, `backend/app/api/v2/scout.py`, `move_opportunity` in `backend/app/crew_actions.py`. Phone: `ios/Starship/Rooms/Shuttle/ScoutCard.swift`, `ScoutModels.swift`.
-- Tests: backend 299 pass (the same 2 known date failures); iPhone 46 pass.
+- Tests: backend 300 pass (the same 2 known date failures); iPhone 46 pass.
 
 **Next:** slice E (Comms, with channels Marcus can add, change and hide) on branch `phase-2/comms`.
 
