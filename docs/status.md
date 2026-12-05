@@ -2,6 +2,23 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice F (search, habits and routines) built
+
+- Slice E merged (PR #14) after a live backup.
+- Habits and routines: four new tables (migration 0022, additive; see `docs/data-model.md`). Rules only in `backend/app/habits.py`: when each is due, whether it fits the current part of the day, and streaks (daily; weekdays skip weekends; "x a week" counts whole weeks).
+- Routes in `backend/app/api/v2/habits.py`:
+  - `GET /api/v2/habits`: every active habit and routine, with today's state and the last 7 days
+  - `POST /api/v2/habits`, `PATCH /api/v2/habits/{id}`, `PUT /api/v2/habits/{id}/days/{date}` (`{done}`)
+  - `POST /api/v2/routines`, `PATCH /api/v2/routines/{id}`, `PUT /api/v2/routines/{id}/days/{date}` (`{done, minutes}`)
+  - Adds carry the phone's `client_id`; a tick sets a day to done or not done. Both are safe to resend.
+  - `GET /api/v2/search?q=`: the web search plus calendar events, habits and routines, grouped, each with where to open it on the phone.
+- The Bridge gets `habits`: habits for this part of the day (none while asleep or in quiet hours), how many are left later today, and the routine to run now.
+- iPhone: a search button on the Bridge; a Habits screen (tick, see the week, add, edit, put away); a routine player (one step at a time with a countdown, then logs the run); a habits card on the Bridge, or a small "Habits and routines" link when nothing fits now. All changes show at once, are cached and queued.
+- Checked in the simulator against the preview copy: search for "bravado", add a habit and tick it, add and edit a routine, run it to the end, then tick and untick on the Bridge (quiet hours moved in the preview copy only).
+- Tests: backend 277 pass (only the 2 known failures); iOS 27 pass.
+
+**Next:** slice G (avatar builder; crew shown in their rooms).
+
 ## 2026-12-06: Phase 1 slice E (Studio) built
 
 - Slice D merged (PR #13) after a live backup. No schema change.

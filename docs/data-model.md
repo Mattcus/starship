@@ -77,8 +77,12 @@ New column, empty by default (migration 0020, additive). The phone's id for a me
 ### `projecttask.position`, `projecttask.client_id`, `missionstep.client_id` (Phase 1, slice E)
 New columns (migration 0021, additive). `position` is Marcus's mission order within a project, 0 by default; lists sort by `position`, then creation, so untouched projects keep their old order. `client_id` is the phone's id for a mission or step added offline, so a resend is saved once.
 
-### `habit` (Phase 2+, shape now)
-`id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:3`…), `time_segment` (`morning`, `midday`, `evening`, `any`), `streak`, `best_streak`, `last_done_on`, plus the shared fields.
+### `habit`, `habitcheck`, `routine`, `routinerun` (Phase 1, slice F)
+New tables (migration 0022, additive; each made only if missing).
+- `habit`: `id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:1`–`7`), `time_segment` (`morning`, `midday`, `evening`, `wind_down`, `any`), `streak`, `best_streak`, `last_done_on`, `active` (false = put away), `position`, `client_id`, plus the shared fields.
+- `habitcheck`: one row per habit per day done (`habit_id`, `done_on`). Unticking deletes the row; streaks are worked out from these rows.
+- `routine`: like `habit`, plus `steps` (json text: `[{title, minutes}]`). Defaults to `morning`.
+- `routinerun`: one row per routine per day run (`routine_id`, `done_on`, `minutes`).
 
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").

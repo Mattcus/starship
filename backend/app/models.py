@@ -651,3 +651,57 @@ class SuggestionFeedback(SQLModel, table=True):
     kind: str = Field(index=True)  # mission, day_job, commitment, inbox, warning, ...
     response: str  # done, later or skip
     created_at: datetime = Field(default_factory=now_utc)
+
+
+class Habit(Placed, table=True):
+    """A simple repeating tick with a streak (Phase 1 slice F). Rules decide when it's due; no AI."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=160)
+    cadence: str = "daily"  # daily, weekdays or x_per_week:N
+    time_segment: str = "any"  # morning, midday, evening, wind_down or any
+    streak: int = 0
+    best_streak: int = 0
+    last_done_on: Optional[date] = None
+    active: bool = Field(default=True, index=True)
+    position: int = 0
+    client_id: str = Field(default="", index=True)  # the phone's id, so a resent offline add is saved once
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class HabitCheck(SQLModel, table=True):
+    """One day a habit was done. At most one per habit per day."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    habit_id: int = Field(foreign_key="habit.id", index=True)
+    done_on: date = Field(index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class Routine(Placed, table=True):
+    """A timed list of steps, like a morning or wind-down routine (Phase 1 slice F)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=160)
+    cadence: str = "daily"
+    time_segment: str = "morning"
+    steps: str = "[]"  # JSON list of {"title", "minutes"}, in order
+    streak: int = 0
+    best_streak: int = 0
+    last_done_on: Optional[date] = None
+    active: bool = Field(default=True, index=True)
+    position: int = 0
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class RoutineRun(SQLModel, table=True):
+    """One day a routine was finished, and how long it took."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    routine_id: int = Field(foreign_key="routine.id", index=True)
+    done_on: date = Field(index=True)
+    minutes: Optional[int] = None
+    created_at: datetime = Field(default_factory=now_utc)
