@@ -160,6 +160,7 @@ class Contact(Placed, table=True):
     notes: str = ""
     last_contacted: Optional[datetime] = None
     relationship_status: str = "new"
+    client_id: str = Field(default="", index=True)  # the phone's id (or "apple:<id>" for one brought in from Contacts), so it's saved once
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""

@@ -15,6 +15,7 @@ struct OpportunityDetailView: View {
     @State private var winning = false
     @State private var losing = false
     @State private var parking = false
+    @State private var choosingContact = false
 
     init(id: Int) {
         self.id = id
@@ -47,6 +48,9 @@ struct OpportunityDetailView: View {
         }
         .sheet(isPresented: $parking) {
             ParkSheet { day, reason in park(until: day, reason: reason) }.presentationDetents([.medium])
+        }
+        .sheet(isPresented: $choosingContact) {
+            ContactChooser(current: loader.value?.contact?.id) { row in linkContact(row) }
         }
         .confirmationDialog("How did it go?", isPresented: $losing, titleVisibility: .visible) {
             ForEach(Pipeline.lostReasons, id: \.key) { reason in
@@ -108,7 +112,16 @@ struct OpportunityDetailView: View {
             if let place = nonEmpty(item.where) { Label(place, systemImage: "mappin.and.ellipse") }
             if let time = item.time, let line = Self.timeLine(time) { Label(line, systemImage: "clock") }
             if let contact = item.contact {
-                Label([contact.name, contact.organisation].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "), systemImage: "person.crop.circle")
+                HStack {
+                    NavigationLink(value: ContactRoute.value(contact.id)) {
+                        Label([contact.name, contact.organisation].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                              systemImage: "person.crop.circle")
+                    }
+                    Button("Change") { choosingContact = true }.foregroundStyle(Theme.Palette.accent)
+                }
+            } else {
+                Button { choosingContact = true } label: { Label("Who's it with?", systemImage: "person.crop.circle.badge.plus") }
+                    .foregroundStyle(Theme.Palette.accent)
             }
             if let quest = item.quest {
                 NavigationLink(value: ProjectRoute.value(for: quest.id)) { Label(quest.title, systemImage: "flag.fill") }
@@ -246,6 +259,14 @@ struct OpportunityDetailView: View {
             item.daysWaiting = nil
         }
         Task { await app.parkOpportunity(id, until: day.map(NavCalendar.key), reason: reason); await settle() }
+    }
+
+    private func linkContact(_ row: ContactRow?) {
+        show { item in
+            item.contact = row.map { LinkedContact(id: $0.id, name: $0.name, organisation: $0.organisation) }
+            if let organisation = row?.organisation, !organisation.isEmpty, (item.organisation ?? "").isEmpty { item.organisation = organisation }
+        }
+        Task { await app.linkContact(row?.id, to: id); await settle() }
     }
 
     private func reopen() {

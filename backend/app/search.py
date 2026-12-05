@@ -31,6 +31,8 @@ def _route(row: dict) -> str | None:
         return "habits"
     if kind == "opportunity":
         return f"opportunity:{row['id']}"
+    if kind == "contact":
+        return f"contact:{row['id']}"
     return None
 
 

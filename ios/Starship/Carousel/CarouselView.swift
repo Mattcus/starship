@@ -55,6 +55,10 @@ struct CarouselView: View {
                     SearchView()
                 } else if let opportunity = OpportunityRoute.id(from: key) {
                     OpportunityDetailView(id: opportunity)
+                } else if key == ContactRoute.list {
+                    ContactsView()
+                } else if let contact = ContactRoute.id(from: key) {
+                    ContactDetailView(id: contact)
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {

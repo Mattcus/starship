@@ -417,6 +417,41 @@ final class AppModel {
         return try APIClient.decoder.decode(ExtractedOpportunity.self, from: data)
     }
 
+    // MARK: Contacts (Phase 2, slice B): all safe to queue offline
+
+    func addContact(_ new: NewContact) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/contacts", body: Self.encode(new)))
+        await flushQueue()
+    }
+
+    func editContact(_ id: Int, _ change: ContactEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/contacts/\(id)", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    /// "Contacted today": the time is the phone's, so a late sync still records the right day.
+    func markContacted(_ id: Int, at date: Date = .now) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let at: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/contacts/\(id)/contacted",
+                             body: Self.encode(Body(at: date.formatted(.iso8601)))))
+        await flushQueue()
+    }
+
+    /// Who an opportunity is with; nil unlinks.
+    func linkContact(_ contactId: Int?, to opportunityId: Int) async {
+        guard opportunityId > 0, (contactId ?? 1) > 0 else { return }
+        struct Body: Encodable { let contactId: Int? }
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.outputFormatting = []
+        // Encode an explicit null when unlinking.
+        let body = contactId.map { try? encoder.encode(Body(contactId: $0)) } ?? Data(#"{"contact_id":null}"#.utf8)
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/shuttle/opportunities/\(opportunityId)/contact", body: body))
+        await flushQueue()
+    }
+
     private struct Order: Encodable { let ids: [Int] }
     private struct NewStep: Encodable { let title: String; let clientId: String }
 
