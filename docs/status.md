@@ -2,6 +2,14 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-05: Phase 0 section C (iPhone app) merged; server live
+
+- Marcus approved; PR Mattcus/starship#3 merged to `main`.
+- Backup first: `starship-before-phase0-ios-20261205-121515.db` (integrity ok; 7 projects, 87 tasks, 271 events, 13 rooms).
+- Live folder pulled `main` and the service restarted. Counts unchanged; web app and Tailscale address answer; `/api/v2` refuses requests without a token.
+
+**Next (section D, needs Marcus):** sign into Xcode with his Apple ID and pick his Personal Team on the Starship target. Then install the Release build on his iPhone (it points at the Tailscale address), pair with the app password, and tick the acceptance checklist in `docs/phase-0.md`.
+
 ## 2026-12-05: Phase 0 section C (iPhone app) in review
 
 **Done (Claude Code, branch `phase-0/ios`):** items 10–18 of `docs/phase-0.md`.
