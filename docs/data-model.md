@@ -62,6 +62,9 @@ Seeded with 13 rows in design-doc order. Seeding never overwrites a row that exi
 ### `device`
 For decision D6. `id`, `name` ("Marcus's iPhone"), `token_hash`, `created_at`, `last_seen_at`, `revoked` (bool). Only the hash is stored.
 
+### `dayoverride` (Phase 1, slice A)
+Marcus's one-tap word on what kind of day it is. `date_key` (YYYY-MM-DD, Melbourne; primary key), `day_type` (`day_off`, `low_energy`, `sick`, `family`, `deep_work`), `set_at`, `source` (`marcus`). It wins over the calendar for that date; deleting the row goes back to the calendar. `schedulesettings` also gains `commute_minutes` (default 45, each way on office days).
+
 ### `habit` (Phase 2+, shape now)
 `id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:3`…), `time_segment` (`morning`, `midday`, `evening`, `any`), `streak`, `best_streak`, `last_done_on`, plus the shared fields.
 
@@ -84,8 +87,8 @@ Run once as a migration (dry run first, prints counts, writes nothing):
 - `goal` → by `area`: `career`/`creative` → studio, `money`/`income` → vault, `health` → gym, `family` → quarters, `wellbeing` → observatory; else bridge
 - everything else → `room=bridge`, `track=life`
 
-## 5. Context engine inputs (reference)
+## 5. Context engine (built in Phase 1 slice A: `backend/app/day_context.py`, `GET /api/v2/context`)
 
-- **Day type:** `work_office`, `work_home`, `day_off`, `holiday`, from calendar roles + schedule settings.
-- **Time segment:** `early`, `morning`, `midday`, `afternoon`, `evening`, `late`, from local time (Australia/Melbourne).
-- **Track weighting:** `day_off` boosts `creative`; work hours mute `creative` prompts except quick captures.
+- **Day type:** `office`, `wfh`, `show`, `day_off`, `family`, `deep_work`, `low_energy`, `sick`. A `dayoverride` row wins. Otherwise, from the calendar: a "sick" event → `sick`; a show, rehearsal or fixed show date on a project → `show`; a day-job shift (calendar role `day_job`) with no "off work" marker → `office` (or `wfh` when every shift title starts "WFH"); a family occasion on a personal calendar (birthday, party, Christmas…, or three hours or more) → `family`; anything else → `day_off`.
+- **Segments:** `sleep`, `morning`, `commute`, `work`, `lunch`, `after_work` on working days; `sleep`, `morning`, `day`, `evening` otherwise; then `wind_down` (the hour before quiet hours) and `sleep`. Wake and sleep come from quiet hours; commute from `schedulesettings.commute_minutes` (none when working from home); lunch is 12:30–1:30 inside a long shift.
+- **Tracks:** `day_job`, `creative`, `life`, each `off`, `low`, `on` or `boost`. The day job is only on in work hours. Creative is boosted on days off, deep-work days and show days. Family days and a family event happening now boost life over anything flexible. Sick and low-energy days quieten creative work. Quiet hours turn everything off.

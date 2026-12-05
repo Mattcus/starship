@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import crew_life, daily_briefings, money_view, notifications, now as now_view, quests, rooms, schedule, tools
+from ... import crew_life, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, tools
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, Invoice, Nudge, Opportunity, Project,
                        ProjectTask, ReceivedIncome, Room)
 from ..common import session_dep
@@ -164,6 +164,13 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
     return {"line": "", "detail": "", "badge": 0}
 
 
+def _day_context(session: Session, moment: datetime | None = None) -> dict | None:
+    try:
+        return day_context.context(session, moment)
+    except Exception:  # a calendar quirk must never stop a screen loading
+        return None
+
+
 # ---------------------------------------------------------------- modules
 
 def _bridge(session: Session) -> dict:
@@ -189,6 +196,7 @@ def _bridge(session: Session) -> dict:
                                           .order_by(Nudge.created_at.desc()).limit(6)).all()]
     return {
         "date": today.isoformat(),
+        "context": _day_context(session, moment),
         "now": now_view.context(session, moment),
         "free_minutes_today": free_minutes,
         "commitments": [item.model_dump(mode="json") for item in commitments],
@@ -244,7 +252,27 @@ def carousel(session: Session = Depends(session_dep)) -> dict:
             glance = {"line": "", "detail": "", "badge": 0, "highlights": []}
         result.append({**_room_json(room, members), "glance": glance})
     now = {key: context.get(key) for key in ("mode", "headline", "until")} if context else None
-    return {"rooms": result, "now": now, "generated_at": datetime.now(timezone.utc).isoformat()}
+    return {"rooms": result, "now": now, "context": _day_context(session), "generated_at": datetime.now(timezone.utc).isoformat()}
+
+
+class DayTypeChange(BaseModel):
+    day_type: str | None = Field(default=None, description="One of the offered overrides, or null to go back to the calendar")
+    for_date: date | None = None
+
+
+@router.get("/api/v2/context")
+def get_context(session: Session = Depends(session_dep)) -> dict:
+    return day_context.context(session)
+
+
+@router.put("/api/v2/context/override")
+def change_day_type(body: DayTypeChange, session: Session = Depends(session_dep)) -> dict:
+    day = body.for_date or crew_life.local_today(session)
+    try:
+        day_context.set_override(session, day, body.day_type)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    return day_context.context(session)
 
 
 @router.get("/api/v2/bridge")

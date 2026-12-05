@@ -68,6 +68,7 @@ nonisolated struct NowStrip: Codable, Hashable, Sendable {
 nonisolated struct CarouselResponse: Codable, Sendable {
     var rooms: [RoomSummary]
     var now: NowStrip?
+    var context: DayContext?
 }
 
 // MARK: Bridge
@@ -124,6 +125,7 @@ nonisolated struct CrewActivity: Codable, Hashable, Identifiable, Sendable {
 
 nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     let date: String
+    var context: DayContext?
     let now: NowContext
     let freeMinutesToday: Int?
     let commitments: [Commitment]
@@ -131,6 +133,72 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     let crewNotes: [CrewNote]
     let crewActivity: [CrewActivity]
     let approvalsPending: Int
+}
+
+// MARK: Day context (what kind of day, what part of it, which tracks are awake)
+
+nonisolated struct DayTypeInfo: Codable, Hashable, Sendable {
+    var key: String
+    var label: String
+    var source: String   // calendar or override
+    var reason: String
+}
+
+nonisolated struct DaySegment: Codable, Hashable, Sendable {
+    let key: String
+    let label: String
+    let start: Date
+    let end: Date
+}
+
+nonisolated struct DayOverrideOption: Codable, Hashable, Identifiable, Sendable {
+    let key: String
+    let label: String
+    var active: Bool
+    var id: String { key }
+}
+
+nonisolated struct DayContext: Codable, Hashable, Sendable {
+    let date: String
+    var dayType: DayTypeInfo
+    let segment: DaySegment?
+    let nextSegment: DaySegment?
+    let quiet: Bool
+    let tracks: [String: String]
+    var overrides: [DayOverrideOption]
+
+    /// Only today's context describes now; a cached one from yesterday doesn't.
+    func isToday(at date: Date = .now) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Australia/Melbourne") ?? .current
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return self.date == String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// The segment that holds `date`, if the cached one is still current.
+    func segment(at date: Date) -> DaySegment? {
+        guard let segment, segment.start <= date, date < segment.end else {
+            if let nextSegment, nextSegment.start <= date, date < nextSegment.end { return nextSegment }
+            return nil
+        }
+        return segment
+    }
+
+    /// Shows a one-tap choice straight away, before the server answers.
+    mutating func choose(_ option: DayOverrideOption?) {
+        for index in overrides.indices { overrides[index].active = overrides[index].key == option?.key }
+        if let option {
+            dayType = DayTypeInfo(key: option.key, label: option.label, source: "override", reason: "You said: \(option.label)")
+        } else {
+            dayType.source = "calendar"
+            dayType.reason = "Back to the calendar"
+        }
+    }
+}
+
+nonisolated struct DayTypeChange: Codable, Sendable {
+    let dayType: String?
+    let forDate: String
 }
 
 // MARK: Room modules

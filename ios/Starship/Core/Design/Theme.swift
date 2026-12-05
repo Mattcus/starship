@@ -35,6 +35,10 @@ nonisolated enum Theme {
         static let displayEdge = Color.white.opacity(0.16)
         static let track = Color.white.opacity(0.12)
         static let leaf = Color(red: 0.36, green: 0.72, blue: 0.48)
+        // Tracks: the day job, creative work and the rest of life
+        static let trackDayJob = Color(red: 0.45, green: 0.66, blue: 0.98)
+        static let trackCreative = Color(red: 0.96, green: 0.72, blue: 0.24)
+        static let trackLife = Color(red: 0.36, green: 0.86, blue: 0.56)
     }
 
     enum Font {
