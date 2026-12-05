@@ -133,6 +133,78 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     let crewNotes: [CrewNote]
     let crewActivity: [CrewActivity]
     let approvalsPending: Int
+    // Phase 1 slice B. Optional, so a Bridge cached by an older build still opens.
+    var topThree: [TopItem]?
+    var upNext: [UpNextItem]?
+    var brief: MorningBrief?
+    var inbox: [InboxEntry]?
+    var inboxOpen: Int?
+    var projects: [ProjectRef]?
+}
+
+/// One of the Bridge's top three: what to do now, scored by rules on the server.
+nonisolated struct TopItem: Codable, Hashable, Identifiable, Sendable {
+    let key: String
+    let kind: String
+    let track: String
+    let title: String
+    let detail: String?
+    let room: String?
+    let missionId: Int?
+    let questId: Int?
+    let commitmentId: Int?
+    let inboxId: Int?
+    var id: String { key }
+}
+
+nonisolated struct UpNextItem: Codable, Hashable, Identifiable, Sendable {
+    let missionId: Int
+    let title: String
+    let quest: String
+    let detail: String?
+    let room: String?
+    var id: Int { missionId }
+}
+
+nonisolated struct BriefEvent: Codable, Hashable, Sendable {
+    let title: String
+    let startAt: Date?
+}
+
+nonisolated struct MorningBrief: Codable, Hashable, Sendable {
+    let date: String
+    let summary: String
+    let crewNotes: [CrewNote]
+    let eventsToday: [BriefEvent]
+}
+
+nonisolated struct InboxEntry: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let text: String
+    var status: String
+    var room: String
+    let project: String?
+    let createdAt: Date?
+}
+
+nonisolated struct ProjectRef: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+}
+
+/// What the phone sends; also read back from the offline queue to show captures that haven't gone yet.
+nonisolated struct CaptureBody: Codable, Sendable {
+    let text: String
+    let clientId: String
+}
+
+nonisolated struct SuggestionAnswer: Codable, Sendable {
+    let key: String
+    let kind: String
+    let response: String
+    let missionId: Int?
+    let commitmentId: Int?
+    let inboxId: Int?
 }
 
 // MARK: Day context (what kind of day, what part of it, which tracks are awake)

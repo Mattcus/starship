@@ -165,6 +165,53 @@ final class AppModel {
         await flushQueue()
     }
 
+    private static func encode<T: Encodable>(_ value: T) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return try? encoder.encode(value)
+    }
+
+    /// Quick capture: lands in the inbox now, or as soon as the ship is reachable. Never lost, never sent twice.
+    func capture(_ text: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/inbox", body: Self.encode(CaptureBody(text: trimmed, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    /// Captures still waiting in the offline queue, oldest first.
+    var pendingCaptures: [String] {
+        _ = pendingWrites  // re-read when the queue changes
+        let writes = (try? context.fetch(FetchDescriptor<PendingWrite>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return writes.filter { $0.path == "api/v2/inbox" && $0.method == "POST" }
+            .compactMap { $0.body.flatMap { try? decoder.decode(CaptureBody.self, from: $0) }?.text }
+    }
+
+    /// Done, later or skip on one of the top three.
+    func answer(_ item: TopItem, _ response: String) async {
+        let body = SuggestionAnswer(key: item.key, kind: item.kind, response: response, missionId: item.missionId,
+                                    commitmentId: item.commitmentId, inboxId: item.inboxId)
+        enqueue(PendingWrite(method: "POST", path: "api/v2/suggestions/answer", body: Self.encode(body),
+                             missionId: response == "done" ? item.missionId : nil))
+        await flushQueue()
+    }
+
+    /// Tick off an inbox item, or sort it into a room.
+    func changeInbox(_ id: Int, status: String? = nil, room: String? = nil) async {
+        struct Change: Encodable { let status: String?; let room: String? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/inbox/\(id)", body: Self.encode(Change(status: status, room: room))))
+        await flushQueue()
+    }
+
+    /// Turn an inbox item into a mission in a project.
+    func inboxToMission(_ id: Int, projectId: Int) async {
+        struct Body: Encodable { let projectId: Int }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/inbox/\(id)/mission", body: Self.encode(Body(projectId: projectId))))
+        await flushQueue()
+    }
+
     /// Say what kind of day it is (or nil to go back to the calendar). Queued, so it works offline too.
     func setDayType(_ key: String?, for date: String) async {
         let encoder = JSONEncoder()

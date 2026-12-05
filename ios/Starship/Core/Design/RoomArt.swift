@@ -20,4 +20,12 @@ enum RoomArt {
         default: "square.dashed"
         }
     }
+
+    /// Every room, in the ship's usual order, for "move to room" menus. Names can be changed in the room itself.
+    static let keys = ["bridge", "navigation", "studio", "comms", "shuttle", "vault", "gym", "kitchen", "wardrobe",
+                       "quarters", "rec", "observatory", "library"]
+
+    static func name(for key: String) -> String {
+        key == "rec" ? "Rec Room" : key.prefix(1).uppercased() + key.dropFirst()
+    }
 }

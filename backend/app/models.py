@@ -622,3 +622,26 @@ class DayOverride(SQLModel, table=True):
     day_type: str  # day_off, low_energy, sick, family or deep_work
     set_at: datetime = Field(default_factory=now_utc)
     source: str = "marcus"
+
+
+class InboxItem(Placed, table=True):
+    """Anything Marcus types into quick capture. Rules guess a room; he can sort it or tick it off."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    text: str = Field(min_length=1, max_length=2000)
+    status: str = Field(default="open", index=True)  # open, done or filed
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+    task_id: Optional[int] = Field(default=None, foreign_key="projecttask.id")  # set when it became a mission
+    client_id: str = Field(default="", index=True)  # the phone's id for it, so a resent offline capture isn't saved twice
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "capture"
+
+
+class SuggestionFeedback(SQLModel, table=True):
+    """How Marcus answered a Bridge suggestion, so similar ones rise or sink next time."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(index=True)
+    kind: str = Field(index=True)  # mission, day_job, commitment, inbox, warning, ...
+    response: str  # done, later or skip
+    created_at: datetime = Field(default_factory=now_utc)
