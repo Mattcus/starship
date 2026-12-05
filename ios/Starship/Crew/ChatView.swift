@@ -59,7 +59,7 @@ struct ChatView: View {
 
     private var title: String {
         if key == "main" { return "Everyone" }
-        return loader.value?.messages.last { !$0.isMine }?.speaker ?? "Crew"
+        return loader.value?.name ?? loader.value?.messages.last { !$0.isMine }?.speaker ?? "Crew"
     }
 
     // MARK: Bubbles

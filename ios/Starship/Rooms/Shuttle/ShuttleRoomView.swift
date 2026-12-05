@@ -4,6 +4,7 @@ import SwiftUI
 struct ShuttleRoomView: View {
     @Environment(AppModel.self) private var app
     @State private var loader = ScreenLoader<ShuttleBoard>(key: "shuttle", path: "api/v2/shuttle")
+    @State private var scout = ScreenLoader<ScoutDigest>(key: "scout", path: "api/v2/scout")
     @State private var stage: String?
     @State private var adding = false
 
@@ -12,6 +13,12 @@ struct ShuttleRoomView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 OfflineBanner()
                 if let refusal = app.refusal { RefusalCard(text: refusal) { app.refusal = nil } }
+                if let digest = scout.value {
+                    ScoutCard(digest: digest) { crew in
+                        withAnimation(.snappy) { scout.update { $0.scout = crew } }
+                        Task { await scout.refresh(using: app) }
+                    }
+                }
                 if let board = loader.value {
                     content(board)
                 } else if let message = loader.errorMessage {
@@ -23,7 +30,11 @@ struct ShuttleRoomView: View {
             }
             .padding(Theme.Space.m)
         }
-        .refreshable { await loader.refresh(using: app) }
+        .refreshable {
+            async let board: Void = loader.refresh(using: app)
+            async let picks: Void = scout.refresh(using: app)
+            _ = await (board, picks)
+        }
         .navigationTitle("Shuttle")
         .toolbarTitleDisplayMode(.large)
         .toolbar {
@@ -38,11 +49,18 @@ struct ShuttleRoomView: View {
                 Task { await app.addOpportunity(new); await settle() }
             }
         }
-        .task { await loader.load(using: app) }
+        .task {
+            async let board: Void = loader.load(using: app)
+            async let picks: Void = scout.load(using: app)
+            _ = await (board, picks)
+        }
     }
 
     private func settle() async {
-        if app.pendingWrites == 0 { await loader.refresh(using: app) }
+        if app.pendingWrites == 0 {
+            await loader.refresh(using: app)
+            await scout.refresh(using: app)
+        }
     }
 
     /// The stage on show: Marcus's pick, else the first open stage with anything in it.

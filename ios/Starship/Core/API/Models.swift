@@ -318,6 +318,7 @@ nonisolated struct ChatLine: Codable, Hashable, Identifiable, Sendable {
 nonisolated struct ChatPage: Codable, Hashable, Sendable {
     var messages: [ChatLine]
     let hasMore: Bool
+    var name: String? = nil  // who the thread is with, so an empty chat still has a title
 }
 
 nonisolated struct ChatSend: Codable, Sendable {
