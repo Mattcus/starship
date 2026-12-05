@@ -1,0 +1,202 @@
+import Foundation
+import LocalAuthentication
+import SwiftData
+import SwiftUI
+import UIKit
+
+/// App-wide state: pairing, the Face ID lock, reachability, the screen cache and the offline write queue.
+@Observable
+final class AppModel {
+    enum Phase: Equatable { case pairing, locked, ready }
+
+    static let lockAfter: TimeInterval = 5 * 60
+    private static let tokenAccount = "device-token"
+    private static let serverKey = "serverURL"
+
+    private(set) var phase: Phase
+    private(set) var isOffline = false
+    private(set) var pendingWrites = 0
+    private(set) var pendingMissionIds: Set<Int> = []
+    private(set) var serverURL: URL?
+    private var token: String?
+    private var backgroundedAt: Date?
+    private var isFlushing = false
+    private let context: ModelContext
+
+    static var defaultServer: String {
+        (Bundle.main.object(forInfoDictionaryKey: "StarshipDefaultServer") as? String) ?? "http://127.0.0.1:8090"
+    }
+
+    init(container: ModelContainer, requireUnlock: Bool = true) {
+        context = container.mainContext
+        let token = Keychain.read(Self.tokenAccount)
+        let serverURL = UserDefaults.standard.string(forKey: Self.serverKey).flatMap(URL.init(string:))
+        self.token = token
+        self.serverURL = serverURL
+        phase = (token == nil || serverURL == nil) ? .pairing : (requireUnlock ? .locked : .ready)
+        refreshPendingState()
+    }
+
+    var api: APIClient? {
+        guard let serverURL else { return nil }
+        return APIClient(baseURL: serverURL, token: token)
+    }
+
+    // MARK: Pairing
+
+    func pair(server: String, password: String) async throws {
+        let trimmed = server.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: trimmed), url.scheme == "http" || url.scheme == "https", url.host() != nil else {
+            throw APIError.server(0, "That doesn't look like a server address.")
+        }
+        let response = try await APIClient(baseURL: url, token: nil).pair(password: password, deviceName: UIDevice.current.name)
+        Keychain.save(response.token, for: Self.tokenAccount)
+        UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
+        token = response.token
+        serverURL = url
+        isOffline = false
+        phase = .ready  // they've just proved who they are with the password
+        Task { await flushQueue() }
+    }
+
+    /// Back to the pairing screen. Cached screens and unsent changes are kept: once the phone is paired
+    /// again they show and sync as before, so a tick made in flight mode is never lost to a revoked token.
+    func unpair() {
+        Keychain.delete(Self.tokenAccount)
+        token = nil
+        phase = .pairing
+    }
+
+    var serverAddress: String { serverURL?.absoluteString ?? Self.defaultServer }
+
+    func devices() async throws -> [PairedDevice] {
+        guard let api else { throw APIError.unauthorized }
+        return try await api.get("api/v2/devices")
+    }
+
+    func revoke(_ device: PairedDevice) async throws {
+        guard let api else { throw APIError.unauthorized }
+        _ = try await api.data("api/v2/devices/\(device.id)", method: "DELETE")
+        if device.thisDevice { unpair() }
+    }
+
+    // MARK: Face ID lock
+
+    func unlock() async {
+        let context = LAContext()
+        context.localizedCancelTitle = "Not now"
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            // No passcode on this device (e.g. a fresh simulator): there is nothing to unlock with.
+            if (error as? LAError)?.code == .passcodeNotSet { phase = .ready }
+            return
+        }
+        if (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Starship")) == true {
+            phase = .ready
+        }
+    }
+
+    func scenePhaseChanged(_ scenePhase: ScenePhase) {
+        switch scenePhase {
+        case .background:
+            backgroundedAt = .now
+        case .active:
+            if phase == .ready, let backgroundedAt, Date.now.timeIntervalSince(backgroundedAt) > Self.lockAfter {
+                phase = .locked
+            }
+            backgroundedAt = nil
+            Task { await flushQueue() }
+        default:
+            break
+        }
+    }
+
+    // MARK: Network + cache
+
+    func fetch(_ path: String) async throws -> Data {
+        guard let api else { throw APIError.unauthorized }
+        do {
+            let data = try await api.data(path)
+            markReachable()
+            return data
+        } catch APIError.unreachable {
+            isOffline = true
+            throw APIError.unreachable
+        } catch APIError.unauthorized {
+            unpair()
+            throw APIError.unauthorized
+        }
+    }
+
+    private func markReachable() {
+        let wasOffline = isOffline
+        isOffline = false
+        if wasOffline || pendingWrites > 0 { Task { await flushQueue() } }
+    }
+
+    func cached(_ key: String) -> CachedScreen? {
+        try? context.fetch(FetchDescriptor<CachedScreen>(predicate: #Predicate { $0.key == key })).first
+    }
+
+    func store(_ key: String, body: Data) {
+        if let row = cached(key) {
+            row.body = body
+            row.updatedAt = .now
+        } else {
+            context.insert(CachedScreen(key: key, body: body))
+        }
+        try? context.save()
+    }
+
+    // MARK: Offline write queue (decision D7)
+
+    /// Tick a mission: shows as done at once, and syncs now or whenever the ship is next reachable.
+    func tickMission(_ id: Int) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/tasks/\(id)/done", missionId: id))
+        await flushQueue()
+    }
+
+    func updateRoom(_ key: String, _ change: RoomChange) async {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/rooms/\(key)", body: try? encoder.encode(change)))
+        await flushQueue()
+    }
+
+    private func enqueue(_ write: PendingWrite) {
+        context.insert(write)
+        try? context.save()
+        refreshPendingState()
+    }
+
+    func flushQueue() async {
+        guard !isFlushing, let api else { return }
+        isFlushing = true
+        defer { isFlushing = false; refreshPendingState() }
+        let descriptor = FetchDescriptor<PendingWrite>(sortBy: [SortDescriptor(\.createdAt)])
+        for write in (try? context.fetch(descriptor)) ?? [] {
+            do {
+                _ = try await api.data(write.path, method: write.method, rawBody: write.body)
+                context.delete(write)
+                try? context.save()
+                isOffline = false
+            } catch APIError.unreachable {
+                isOffline = true
+                return  // keep it, and everything after it, for later
+            } catch APIError.unauthorized {
+                unpair()
+                return
+            } catch {
+                // The server refused it (e.g. the mission was deleted on the web): drop it rather than retry forever.
+                context.delete(write)
+                try? context.save()
+            }
+        }
+    }
+
+    private func refreshPendingState() {
+        let writes = (try? context.fetch(FetchDescriptor<PendingWrite>())) ?? []
+        pendingWrites = writes.count
+        pendingMissionIds = Set(writes.compactMap(\.missionId))
+    }
+}

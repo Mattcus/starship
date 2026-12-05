@@ -1,0 +1,261 @@
+import Foundation
+
+// Shapes of the /api/v2 responses. Decoded with snake_case → camelCase.
+// Optional fields keep the app working when the server adds or drops something.
+
+nonisolated struct CrewInfo: Codable, Hashable, Sendable {
+    let id: Int
+    let name: String
+    let role: String
+    let seat: String?
+    let color: String?
+}
+
+nonisolated struct Glance: Codable, Hashable, Sendable {
+    let line: String
+    let detail: String?
+    let badge: Int
+}
+
+nonisolated struct RoomTheme: Codable, Hashable, Sendable {
+    let colour: String?
+    let art: String?
+}
+
+nonisolated enum RoomState: String, Codable, CaseIterable, Sendable {
+    case on, dimmed, off
+
+    var label: String {
+        switch self {
+        case .on: "On"
+        case .dimmed: "Dimmed"
+        case .off: "Off"
+        }
+    }
+}
+
+nonisolated struct RoomSummary: Codable, Hashable, Identifiable, Sendable {
+    let key: String
+    var name: String
+    var position: Int
+    var state: RoomState
+    let crewSeat: String?
+    let crew: CrewInfo?
+    let theme: RoomTheme?
+    let setupStatus: String?
+    let glance: Glance?
+
+    var id: String { key }
+}
+
+nonisolated struct CarouselResponse: Codable, Sendable {
+    var rooms: [RoomSummary]
+}
+
+// MARK: Bridge
+
+nonisolated struct NowItem: Codable, Hashable, Sendable {
+    let kind: String?
+    let label: String?
+    let title: String
+    let quest: String?
+    let detail: String?
+    let missionId: Int?
+}
+
+nonisolated struct NextEvent: Codable, Hashable, Sendable {
+    let title: String
+    let when: String?
+}
+
+nonisolated struct NowContext: Codable, Hashable, Sendable {
+    let mode: String
+    let headline: String
+    let primary: NowItem?
+    let secondary: NowItem?
+    let nextEvent: NextEvent?
+}
+
+nonisolated struct Commitment: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let forDate: String
+    let status: String
+}
+
+nonisolated struct GoalHighlight: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let area: String?
+    let progressPercent: Int?
+    let room: String?
+}
+
+nonisolated struct CrewNote: Codable, Hashable, Sendable {
+    let speaker: String
+    let role: String?
+    let message: String
+}
+
+nonisolated struct CrewActivity: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let message: String
+    let member: CrewInfo?
+}
+
+nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
+    let date: String
+    let now: NowContext
+    let freeMinutesToday: Int?
+    let commitments: [Commitment]
+    let goals: [GoalHighlight]
+    let crewNotes: [CrewNote]
+    let crewActivity: [CrewActivity]
+    let approvalsPending: Int
+}
+
+// MARK: Room modules
+
+nonisolated struct QuestCard: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let status: String
+    let questType: String?
+    let progressInside: Int?
+    let missionsOpen: Int?
+}
+
+nonisolated struct Mission: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    var status: String
+    let dueDate: String?
+    let questId: Int
+    let questTitle: String?
+}
+
+nonisolated struct CalendarItem: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let calendar: String?
+    let color: String?
+    let startAt: Date
+    let endAt: Date
+    let allDay: Bool
+}
+
+nonisolated struct EventsModule: Codable, Hashable, Sendable {
+    let today: [CalendarItem]
+    let tomorrow: [CalendarItem]
+}
+
+nonisolated struct QuestEarning: Codable, Hashable, Sendable {
+    let title: String
+    let yearCents: Int?
+}
+
+nonisolated struct Owed: Codable, Hashable, Sendable {
+    let cents: Int
+    let count: Int
+    let overdueCents: Int
+}
+
+nonisolated struct MoneyTally: Codable, Hashable, Sendable {
+    let totalCents: Int
+    let thisMonthCents: Int
+    let averageCents: Int
+    let byQuest: [QuestEarning]?
+    let owed: Owed?
+}
+
+nonisolated struct OpportunityCard: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let organisation: String?
+    let stage: String?
+    let deadline: String?
+    let nextAction: String?
+    let priority: Int?
+}
+
+nonisolated struct SetupModule: Codable, Hashable, Sendable {
+    let title: String
+    let detail: String
+}
+
+nonisolated enum RoomModule: Hashable, Identifiable, Sendable {
+    case bridge(BridgeResponse)
+    case quests([QuestCard])
+    case missions([Mission])
+    case events(EventsModule)
+    case money(MoneyTally)
+    case opportunities([OpportunityCard])
+    case setup(SetupModule)
+
+    var id: String {
+        switch self {
+        case .bridge: "bridge"
+        case .quests: "quests"
+        case .missions: "missions"
+        case .events: "events"
+        case .money: "money_tally"
+        case .opportunities: "opportunities"
+        case .setup: "setup"
+        }
+    }
+}
+
+nonisolated struct RoomDetail: Decodable, Sendable {
+    let key: String
+    let name: String
+    let state: RoomState
+    let crew: CrewInfo?
+    let theme: RoomTheme?
+    var modules: [RoomModule]
+
+    private enum CodingKeys: String, CodingKey { case key, name, state, crew, theme, modules }
+    private enum ModuleKeys: String, CodingKey { case id, data }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        key = try container.decode(String.self, forKey: .key)
+        name = try container.decode(String.self, forKey: .name)
+        state = try container.decode(RoomState.self, forKey: .state)
+        crew = try container.decodeIfPresent(CrewInfo.self, forKey: .crew)
+        theme = try container.decodeIfPresent(RoomTheme.self, forKey: .theme)
+        var list = try container.nestedUnkeyedContainer(forKey: .modules)
+        var modules: [RoomModule] = []
+        while !list.isAtEnd {
+            let module = try list.nestedContainer(keyedBy: ModuleKeys.self)
+            switch try module.decode(String.self, forKey: .id) {
+            case "bridge": modules.append(.bridge(try module.decode(BridgeResponse.self, forKey: .data)))
+            case "quests": modules.append(.quests(try module.decode([QuestCard].self, forKey: .data)))
+            case "missions": modules.append(.missions(try module.decode([Mission].self, forKey: .data)))
+            case "events": modules.append(.events(try module.decode(EventsModule.self, forKey: .data)))
+            case "money_tally": modules.append(.money(try module.decode(MoneyTally.self, forKey: .data)))
+            case "opportunities": modules.append(.opportunities(try module.decode([OpportunityCard].self, forKey: .data)))
+            default:
+                let setup = try? module.decode(SetupModule.self, forKey: .data)
+                modules.append(.setup(setup ?? SetupModule(title: "Set up this room", detail: "Coming soon")))
+            }
+        }
+        self.modules = modules
+    }
+}
+
+// MARK: Pairing
+
+nonisolated struct PairedDevice: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let createdAt: Date
+    let lastSeenAt: Date?
+    let revoked: Bool
+    let thisDevice: Bool
+}
+
+nonisolated struct PairResponse: Codable, Sendable {
+    let token: String
+    let device: PairedDevice
+}
