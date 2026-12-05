@@ -313,6 +313,55 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Habits and routines (slice F): queued, keyed by the phone's own date so a late sync lands on the right day
+
+    func setHabitDay(_ id: Int, done: Bool, on day: String = NavCalendar.key(.now)) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let done: Bool }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/habits/\(id)/days/\(day)", body: Self.encode(Body(done: done))))
+        await flushQueue()
+    }
+
+    func addHabit(_ habit: HabitEdit) async {
+        var body = habit
+        body.clientId = UUID().uuidString
+        enqueue(PendingWrite(method: "POST", path: "api/v2/habits", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func editHabit(_ id: Int, _ change: HabitEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/habits/\(id)", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    func addRoutine(_ routine: HabitEdit) async {
+        var body = routine
+        body.clientId = UUID().uuidString
+        enqueue(PendingWrite(method: "POST", path: "api/v2/routines", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func editRoutine(_ id: Int, _ change: HabitEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/routines/\(id)", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    func setRoutineDay(_ id: Int, done: Bool, minutes: Int? = nil, on day: String = NavCalendar.key(.now)) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let done: Bool; let minutes: Int? }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/routines/\(id)/days/\(day)", body: Self.encode(Body(done: done, minutes: minutes))))
+        await flushQueue()
+    }
+
+    /// Search needs the ship (it isn't daily use), so it isn't cached or queued.
+    func search(_ query: String) async throws -> SearchResponse {
+        guard let api else { throw APIError.unauthorized }
+        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+=?"))) ?? ""
+        return try await api.get("api/v2/search?q=\(encoded)")
+    }
+
     private struct Order: Encodable { let ids: [Int] }
     private struct NewStep: Encodable { let title: String; let clientId: String }
 

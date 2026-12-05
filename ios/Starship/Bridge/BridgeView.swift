@@ -23,6 +23,10 @@ struct BridgeView: View {
         }
         .navigationTitle("Bridge")
         .toolbarTitleDisplayMode(.large)
+        .toolbar {
+            NavigationLink(value: SearchView.route) { Image(systemName: "magnifyingglass") }
+                .accessibilityLabel("Search")
+        }
         .task { await loader.load(using: app) }
         .refreshable { await loader.refresh(using: app) }
     }
@@ -53,6 +57,15 @@ struct BridgeView: View {
             inboxToMission: { entry, project in
                 withAnimation(.snappy) { loader.update { $0.inbox?.removeAll { $0.id == entry.id } } }
                 Task { await app.inboxToMission(entry.id, projectId: project.id); await afterWrite() }
+            },
+            tickHabit: { habit in
+                let done = !habit.doneToday
+                if done { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+                loader.update { bridge in
+                    guard let index = bridge.habits?.habits.firstIndex(where: { $0.id == habit.id }) else { return }
+                    bridge.habits?.habits[index].setToday(done)
+                }
+                Task { await app.setHabitDay(habit.id, done: done); await afterWrite() }
             })
     }
 }
@@ -63,6 +76,7 @@ struct BridgeActions {
     var tickInbox: (InboxEntry) -> Void = { _ in }
     var moveInbox: (InboxEntry, String) -> Void = { _, _ in }
     var inboxToMission: (InboxEntry, ProjectRef) -> Void = { _, _ in }
+    var tickHabit: (HabitRow) -> Void = { _ in }
 }
 
 struct BridgeContent: View {
@@ -91,6 +105,22 @@ struct BridgeContent: View {
 
             if let top = bridge.topThree {
                 TopThreeCard(items: top, answer: actions.answer)
+            }
+
+            if let habits = bridge.habits, !habits.habits.isEmpty || habits.routine != nil {
+                HabitsNowCard(habits: habits, tick: actions.tickHabit)
+            } else if bridge.habits != nil {
+                NavigationLink(value: HabitRoute.list) {
+                    Card {
+                        HStack {
+                            Label("Habits and routines", systemImage: "checkmark.circle").font(Theme.Font.body)
+                                .foregroundStyle(Theme.Palette.textSecondary)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.Palette.textFaint)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
 
             if bridge.now.nextEvent != nil || !(bridge.upNext ?? []).isEmpty {
@@ -197,5 +227,44 @@ struct BridgeContent: View {
 
     static func duration(_ minutes: Int) -> String {
         minutes >= 60 ? "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m" : "\(minutes) min"
+    }
+}
+
+/// The habits and routine that fit this part of the day.
+struct HabitsNowCard: View {
+    let habits: BridgeHabits
+    let tick: (HabitRow) -> Void
+
+    var body: some View {
+        Card {
+            HStack {
+                SectionTitle(text: "Habits · \(HabitWords.slot(habits.slot ?? "any"))")
+                Spacer()
+                NavigationLink(value: HabitRoute.list) {
+                    Text("All").font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent)
+                }
+            }
+            if let routine = habits.routine {
+                NavigationLink(value: HabitRoute.routine(routine.id)) {
+                    HStack(spacing: Theme.Space.m) {
+                        Image(systemName: "play.circle.fill").font(.system(size: 26)).foregroundStyle(Theme.Palette.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(routine.title).font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
+                            Text("\(routine.steps.count) steps · \(routine.minutes) min").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.Palette.textFaint)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            ForEach(habits.habits) { habit in
+                HabitTickRow(habit: habit) { tick(habit) }
+            }
+            if habits.laterToday > 0 {
+                Text("\(habits.laterToday) more later today").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+            }
+        }
     }
 }

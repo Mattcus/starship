@@ -146,6 +146,8 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     var inbox: [InboxEntry]?
     var inboxOpen: Int?
     var projects: [ProjectRef]?
+    // Phase 1 slice F: habits and the routine that fit this part of the day.
+    var habits: BridgeHabits?
 }
 
 /// One of the Bridge's top three: what to do now, scored by rules on the server.
@@ -637,4 +639,103 @@ nonisolated struct MissionEdit: Codable, Hashable, Sendable {
     var status: String?
     var dueDate: String?
     var clearDueDate: Bool?
+}
+
+// MARK: Habits, routines and search (slice F)
+
+nonisolated struct HabitRow: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var title: String
+    var cadence: String
+    var timeSegment: String
+    var room: String?
+    var active: Bool
+    var streak: Int
+    var bestStreak: Int
+    var doneToday: Bool
+    var dueToday: Bool
+    var scheduledToday: Bool
+    var fitsNow: Bool
+    var week: [Bool]
+
+    var isLocal: Bool { id < 0 }
+
+    /// Tick or untick today on the phone before the ship confirms it.
+    mutating func setToday(_ done: Bool) {
+        guard done != doneToday else { return }
+        doneToday = done
+        streak = max(0, streak + (done ? 1 : -1))
+        bestStreak = max(bestStreak, streak)
+        if !week.isEmpty { week[week.count - 1] = done }
+        if cadence == "daily" || cadence == "weekdays" { dueToday = !done }
+    }
+}
+
+nonisolated struct RoutineStep: Codable, Hashable, Sendable {
+    var title: String
+    var minutes: Int
+}
+
+nonisolated struct RoutineRow: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var title: String
+    var cadence: String
+    var timeSegment: String
+    var room: String?
+    var active: Bool
+    var steps: [RoutineStep]
+    var minutes: Int
+    var streak: Int
+    var bestStreak: Int
+    var doneToday: Bool
+    var dueToday: Bool
+    var scheduledToday: Bool
+    var fitsNow: Bool
+
+    var isLocal: Bool { id < 0 }
+}
+
+nonisolated struct HabitBoard: Codable, Hashable, Sendable {
+    let date: String
+    let slot: String?
+    var habits: [HabitRow]
+    var routines: [RoutineRow]
+}
+
+nonisolated struct BridgeHabits: Codable, Hashable, Sendable {
+    let slot: String?
+    var habits: [HabitRow]
+    let laterToday: Int
+    var routine: RoutineRow?
+}
+
+/// A new habit or routine, or changes to one. Nil fields are left alone.
+nonisolated struct HabitEdit: Codable, Hashable, Sendable {
+    var title: String?
+    var cadence: String?
+    var timeSegment: String?
+    var active: Bool?
+    var steps: [RoutineStep]?
+    var clientId: String?
+}
+
+nonisolated struct SearchResponse: Codable, Hashable, Sendable {
+    let query: String
+    let groups: [SearchGroup]
+}
+
+nonisolated struct SearchGroup: Codable, Hashable, Identifiable, Sendable {
+    let key: String
+    let title: String
+    let results: [SearchHit]
+    var id: String { key }
+}
+
+nonisolated struct SearchHit: Codable, Hashable, Identifiable, Sendable {
+    let kind: String
+    let id: Int
+    let title: String
+    let detail: String
+    let route: String?
+    var key: String { "\(kind)-\(id)" }
 }

@@ -45,6 +45,12 @@ struct CarouselView: View {
                     EventDetailView(id: event)
                 } else if let project = ProjectRoute.id(from: key) {
                     ProjectDetailView(id: project)
+                } else if key == HabitRoute.list {
+                    HabitsView()
+                } else if let routine = HabitRoute.routineId(from: key) {
+                    RoutinePlayerView(id: routine)
+                } else if key == SearchView.route {
+                    SearchView()
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {

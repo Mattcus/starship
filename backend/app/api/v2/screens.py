@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, studio, tools
+from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, quests, rooms, schedule, studio, tools
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Invoice, Nudge, Opportunity, Project,
                        ProjectTask, ReceivedIncome, Room)
 from ..common import session_dep
@@ -218,8 +218,16 @@ def _bridge(session: Session) -> dict:
         "crew_notes": notes,
         "crew_activity": activity,
         "approvals_pending": _pending_approvals(session),
+        "habits": _habits_now(session, moment),
         "generated_at": moment.isoformat(),
     }
+
+
+def _habits_now(session: Session, moment: datetime) -> dict | None:
+    try:
+        return habits.for_bridge(session, moment)
+    except Exception:  # a habit rule failing must never stop the Bridge loading
+        return None
 
 
 def _module(module_id: str, session: Session, today: date, zone: ZoneInfo, placer: rooms.Placer):
