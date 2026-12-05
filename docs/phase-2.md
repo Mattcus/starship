@@ -41,7 +41,7 @@
 11. **Bio library on the phone.** Edit the bio, skills, tone and portfolio links, and add, edit or hide past credits from pitches.
 
 ### D. The Scout
-12. **A new crew member in the Shuttle seat**, with a name and look Marcus chooses (the Phase 1 avatar builder). The Scout runs the existing source checks; it does not get new sources or scanners in this phase.
+12. **A new crew member in the Shuttle seat**, with a name and look Marcus chooses (the Phase 1 avatar builder). The Scout starts fresh: the old Telegram system is not part of Starship any more (decision D12), so nothing moves over from it. The Scout runs the existing source checks; it does not get new sources or scanners in this phase.
 13. **Ranking.** Anchor-income opportunities first, then creative fit, then effort, using the existing scoring weights.
 14. **Weekly digest.** The best new opportunities are gathered into the Sunday planning session rather than drip-fed through the week. Only a deadline closer than the next Sunday comes through earlier, inside the suggestion budget.
 15. **Chat with the Scout** like the rest of the crew. Its proposals (shortlist this, park that) need Marcus's approval.
@@ -54,7 +54,7 @@
 20. **Visibility excursions.** Networking, press, interviews, podcasts and showcases from the shared pipeline show in Comms, each with a reason to go, someone to talk to and a topic.
 
 ### F. Vault: income streams and invoices
-21. **Income streams.** The Day Job (BRX salary), Aspect Visuals hours, freelance, Flammington, and game and creative earnings. Each has a kind (salary, hourly, commission, other), a track and an expected monthly amount. Any stream can be edited, paused or removed, the Day Job included.
+21. **Income streams.** The Day Job (BRX salary), Aspect Visuals hours, freelance, Flammington, and game and creative earnings. Each has a kind (salary, hourly, commission, other), a track and an expected monthly amount. The streams start with no amounts; Marcus fills in the amounts and the Aspect Visuals rate himself on the phone, and screens show "not set yet" until he does. Any stream can be edited, paused or removed, the Day Job included.
 22. **Income received** is logged against a stream (and a project, when there is one). It feeds the existing money tally.
 23. **Invoices** shown as sent, due, paid and overdue. An overdue invoice brings a chase suggestion through the budget. Marking one paid records the income.
 24. **Tax set-aside.** A percentage Marcus sets. Each payment shows how much to put aside, and the Vault shows the running total.
@@ -77,9 +77,7 @@
 - The Scout is a new `crewmember` row in the Shuttle seat.
 - The live database is backed up before each merge, and `docs/data-model.md` documents every change. Nothing is renamed or dropped.
 
-## Questions for Marcus (before the slice that needs each answer)
-- **The Telegram Scout (slice D):** does a Scout already run on Telegram today, and where does it live? This repo has no Telegram code. If there is one, its sources and history should move over; if not, the Scout starts fresh from the existing sources.
-- **Income streams (slice F):** the expected monthly amount for each stream, and the Aspect Visuals hourly rate. These can be filled in on the phone later.
+## Question for Marcus (before slice E)
 - **Channels (slice E):** confirm the channel list: Flammington, YouTube, personal, and any others.
 
 ## Acceptance checklist (Marcus ticks these on his phone)

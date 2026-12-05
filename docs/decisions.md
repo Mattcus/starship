@@ -49,3 +49,6 @@ Phase 0 uses simple layered placeholder dioramas (flat shapes + parallax) so the
 - **Shared fields** go on the twelve tables listed in data-model §1. `projecttask.source` already existed (default `user`) and is left as it is; calendar events default to `source = calendar`.
 - **Pairing without a server password** is refused, except in the private preview (port 8090), so the debug build can pair there.
 - **Revoking a device** marks it revoked rather than deleting it, so the list keeps a record.
+
+### D12 — 2026-12-06 · The Telegram system is retired
+The old Telegram crew is not part of Starship any more. Don't plan around it, move anything from it, or keep it as a channel. The Scout starts fresh in the Shuttle. This overrides the Telegram mentions in `docs/design.md` (sections 2, 9, 11 and 12).
