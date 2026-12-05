@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, select
 
-from . import calendar_service, notifications, quests, schedule
+from . import calendar_service, day_context, notifications, quests, schedule
 from .models import CalendarEvent, Project
 
 SOON = timedelta(minutes=20)       # an event this close is what's next, not a work window
@@ -93,6 +93,8 @@ def context(session: Session, now: datetime | None = None) -> dict:
     result = {"mode": "free", "headline": "", "until": None, "primary": None, "secondary": None, "next_event": next_info,
               "local_time": local.isoformat(), "day_job_quest_id": day_job.id if day_job else None}
 
+    if not day_context.works(session, today):  # Marcus said he isn't working today: shifts are just time, not work
+        current = [event for event in current if classifier.role(event) != "day_job"]
     work = [event for event in current if classifier.role(event) == "day_job"]
     if work:
         shift = max(work, key=lambda event: schedule.aware(event.end_at))

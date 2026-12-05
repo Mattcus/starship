@@ -64,7 +64,13 @@ struct CarouselView: View {
                     Text(date.formatted(.dateTime.weekday(.wide))).font(Theme.Font.date).foregroundStyle(Theme.Palette.textPrimary)
                     HStack(spacing: Theme.Space.s) {
                         Text(date.formatted(.dateTime.day().month(.wide)))
-                        Label(part.label, systemImage: part.symbol).foregroundStyle(Theme.Palette.accent)
+                        if let day = loader.value?.context, day.isToday(at: date) {
+                            Label(day.dayType.label, systemImage: DayCard.symbol(for: day.dayType.key))
+                                .foregroundStyle(Theme.Palette.accent)
+                                .lineLimit(1)
+                        } else {
+                            Label(part.label, systemImage: part.symbol).foregroundStyle(Theme.Palette.accent)
+                        }
                     }
                     .font(Theme.Font.bodyStrong)
                     .foregroundStyle(Theme.Palette.textSecondary)

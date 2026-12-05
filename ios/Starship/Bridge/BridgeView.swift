@@ -10,7 +10,9 @@ struct BridgeView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 OfflineBanner()
                 if let bridge = loader.value {
-                    BridgeContent(bridge: bridge)
+                    BridgeContent(bridge: bridge) { option in
+                        Task { await setDayType(option, date: bridge.context?.date ?? bridge.date) }
+                    }
                 } else if let message = loader.errorMessage {
                     Card { Text(message).foregroundStyle(Theme.Palette.textSecondary) }
                 } else {
@@ -25,13 +27,25 @@ struct BridgeView: View {
         .task { await loader.load(using: app) }
         .refreshable { await loader.refresh(using: app) }
     }
+
+    /// Shows the choice at once, sends it (or queues it if offline), then reloads so every panel re-plans.
+    private func setDayType(_ option: DayOverrideOption?, date: String) async {
+        loader.update { $0.context?.choose(option) }
+        await app.setDayType(option?.key, for: date)
+        if app.pendingWrites == 0 { await loader.refresh(using: app) }
+    }
 }
 
 struct BridgeContent: View {
     let bridge: BridgeResponse
+    var chooseDayType: (DayOverrideOption?) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
+            if let context = bridge.context, context.isToday() {
+                DayCard(context: context, choose: chooseDayType)
+            }
+
             Card(tint: Theme.Palette.surfaceRaised) {
                 SectionTitle(text: bridge.now.headline)
                 if let primary = bridge.now.primary {

@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice A (context engine) built
+
+- Marcus approved the Phase 1 plan (PR Mattcus/starship#9 merged; live folder pulled and restarted).
+- Branch `phase-1/context`: `backend/app/day_context.py` works out the day type, the part of the day and which tracks may speak, by rules only. `GET /api/v2/context`, `PUT /api/v2/context/override`; the Bridge and carousel responses carry `context`. A "not working today" style override also stops the Now card saying "At work".
+- New table `dayoverride` and column `schedulesettings.commute_minutes` (migration 0018; the server's startup adds them too). Additive only. **Back up the live database before merging.**
+- iPhone app: a day card at the top of the Bridge (day type, reason, current segment, three track meters, one-tap override chips, queued so it works offline). The carousel header shows the day type.
+- Checked against the real calendar snapshot: weekdays are office days, Wednesdays work from home, "Marcus Off Work" Thursdays are days off, family parties are family days.
+- Tests: 26 new backend tests pass (only the 2 known date-dependent failures elsewhere); 8 iOS tests pass.
+
+**Next:** Marcus reviews and approves the slice A pull request. Then slice B (the Bridge in full).
+
 ## 2026-12-05: Carousel redesign merged; Phase 1 spec written
 
 - Merged PR Mattcus/starship#7 (sleek ship carousel: enclosed rooms, drawn furniture, a still info display per room) and #8 (tapping a room zooms into it, with the room behind its information). Live service restarted; it answers on the web, the API and Tailscale.

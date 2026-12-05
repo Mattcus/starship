@@ -165,6 +165,14 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// Say what kind of day it is (or nil to go back to the calendar). Queued, so it works offline too.
+    func setDayType(_ key: String?, for date: String) async {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/context/override", body: try? encoder.encode(DayTypeChange(dayType: key, forDate: date))))
+        await flushQueue()
+    }
+
     private func enqueue(_ write: PendingWrite) {
         context.insert(write)
         try? context.save()

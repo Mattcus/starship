@@ -474,6 +474,7 @@ class ScheduleSettings(SQLModel, table=True):
     weekend_end: str = "18:00"
     daily_focus_minutes: int = 240
     focus_period_minutes: int = 120  # The daily limit on other work while a project is the main focus.
+    commute_minutes: int = 45  # Each way, on office days. The app treats this as train time.
     # Calendars Starship reads, as a JSON list of names, chosen in the app. Empty means backend/.env decides.
     read_calendars: str = ""
 
@@ -613,3 +614,11 @@ class Device(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     last_seen_at: Optional[datetime] = None
     revoked: bool = False
+
+
+class DayOverride(SQLModel, table=True):
+    """Marcus's one-tap word on what kind of day it is. It wins over the calendar for that date."""
+    date_key: str = Field(primary_key=True)  # YYYY-MM-DD, Melbourne time
+    day_type: str  # day_off, low_energy, sick, family or deep_work
+    set_at: datetime = Field(default_factory=now_utc)
+    source: str = "marcus"
