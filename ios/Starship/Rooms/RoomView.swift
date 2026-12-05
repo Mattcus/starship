@@ -45,6 +45,8 @@ struct RoomView: View {
                                 ProgressView().tint(Theme.Palette.accent).frame(maxWidth: .infinity)
                             }
                         }
+                        if let refusal = app.refusal { RefusalCard(text: refusal) { app.refusal = nil } }
+                        if let nudge = loader.value?.nudge { NudgeCard(nudge: nudge, tint: colour) }
                         ForEach(modules) { module in
                             ModuleView(module: module, tint: colour) { missionId in
                                 loader.update { detail in detail = detail.markingDone(missionId) }
@@ -97,5 +99,36 @@ extension RoomDetail {
             })
         }
         return copy
+    }
+}
+
+/// "Nothing scheduled today": on a creative day with no studio work booked, the next mission to pick up.
+struct NudgeCard: View {
+    let nudge: StudioNudge
+    let tint: Color
+
+    var body: some View {
+        NavigationLink(value: ProjectRoute.value(for: nudge.projectId)) {
+            Card(tint: Theme.Palette.surfaceRaised) {
+                HStack(spacing: Theme.Space.s) {
+                    Image(systemName: "sparkles").foregroundStyle(tint)
+                    Text(nudge.title).font(Theme.Font.heading)
+                    Spacer()
+                    if let minutes = nudge.freeMinutes, minutes >= 30 {
+                        Text(Self.free(minutes)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                    }
+                }
+                Text(nudge.message).font(Theme.Font.body).foregroundStyle(Theme.Palette.textPrimary)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Label("Open \(nudge.quest)", systemImage: "arrow.right.circle.fill")
+                    .font(Theme.Font.bodyStrong).foregroundStyle(tint)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    static func free(_ minutes: Int) -> String {
+        let hours = Double(minutes) / 60
+        return hours >= 1 ? "\(hours.formatted(.number.precision(.fractionLength(0...1)))) h free" : "\(minutes) min free"
     }
 }

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, tools
+from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, money_view, notifications, now as now_view, quests, rooms, schedule, studio, tools
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Invoice, Nudge, Opportunity, Project,
                        ProjectTask, ReceivedIncome, Room)
 from ..common import session_dep
@@ -311,7 +311,13 @@ def room_detail(key: str, session: Session = Depends(session_dep)) -> dict:
     today, zone, placer = crew_life.local_today(session), _zone(session), rooms.Placer(session)
     members = {member.id: member for member in session.exec(select(CrewMember)).all()}
     modules = [{"id": module_id, "data": _module(module_id, session, today, zone, placer)} for module_id in _json(room.modules, [])]
-    return {**_room_json(room, members), "modules": modules, "generated_at": datetime.now(timezone.utc).isoformat()}
+    extra = {}
+    if room.key == "studio":
+        try:
+            extra["nudge"] = studio.nothing_scheduled(session)
+        except Exception:  # a suggestion card must never stop the room opening
+            extra["nudge"] = None
+    return {**_room_json(room, members), "modules": modules, **extra, "generated_at": datetime.now(timezone.utc).isoformat()}
 
 
 class RoomChange(BaseModel):

@@ -74,6 +74,9 @@ How Marcus answered a Bridge suggestion: `key`, `kind` (`mission`, `day_job`, `c
 ### `chatmessage.client_id`, `teamchatmessage.client_id` (Phase 1, slice C)
 New column, empty by default (migration 0020, additive). The phone's id for a message Marcus typed, so a message resent after a dropped connection is answered once, not twice.
 
+### `projecttask.position`, `projecttask.client_id`, `missionstep.client_id` (Phase 1, slice E)
+New columns (migration 0021, additive). `position` is Marcus's mission order within a project, 0 by default; lists sort by `position`, then creation, so untouched projects keep their old order. `client_id` is the phone's id for a mission or step added offline, so a resend is saved once.
+
 ### `habit` (Phase 2+, shape now)
 `id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:3`…), `time_segment` (`morning`, `midday`, `evening`, `any`), `streak`, `best_streak`, `last_done_on`, plus the shared fields.
 

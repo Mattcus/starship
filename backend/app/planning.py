@@ -34,7 +34,7 @@ def plan_week(session: Session, *, days: int = 7, now: datetime | None = None) -
 
     tasks = [task for task in work_tasks if task.id not in already_planned and task.id not in covered]
     tasks.sort(key=lambda task: (task.due_date or date.max, PRIORITY.get(projects[task.project_id].priority, 1),
-                                 0 if task.status == "in_progress" else 1, task.id or 0))
+                                 0 if task.status == "in_progress" else 1, task.position, task.id or 0))
 
     planner = session.exec(select(CrewMember).where(CrewMember.name == "Eleanor", CrewMember.active.is_(True))).first()
     batch = uuid4().hex[:12]

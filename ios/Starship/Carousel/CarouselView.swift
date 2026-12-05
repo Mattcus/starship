@@ -43,6 +43,8 @@ struct CarouselView: View {
                     ChatView(key: chat)
                 } else if let event = EventRoute.id(from: key) {
                     EventDetailView(id: event)
+                } else if let project = ProjectRoute.id(from: key) {
+                    ProjectDetailView(id: project)
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {

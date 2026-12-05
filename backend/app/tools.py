@@ -226,7 +226,7 @@ def delete_project(session: Session, project_id: int) -> bool:
 def tasks_by_project(session: Session) -> dict[int, list[ProjectTask]]:
     """Load every task in one query, grouped by project, in display order."""
     grouped: dict[int, list[ProjectTask]] = {}
-    for task in session.exec(select(ProjectTask).order_by(ProjectTask.created_at, ProjectTask.id)).all():
+    for task in session.exec(select(ProjectTask).order_by(ProjectTask.position, ProjectTask.created_at, ProjectTask.id)).all():
         grouped.setdefault(task.project_id, []).append(task)
     return grouped
 
@@ -236,7 +236,7 @@ def all_task_titles(session: Session) -> list[str]:
 
 
 def list_project_tasks(session: Session, project_id: int) -> list[ProjectTask]:
-    return list(session.exec(select(ProjectTask).where(ProjectTask.project_id == project_id).order_by(ProjectTask.created_at, ProjectTask.id)).all())
+    return list(session.exec(select(ProjectTask).where(ProjectTask.project_id == project_id).order_by(ProjectTask.position, ProjectTask.created_at, ProjectTask.id)).all())
 
 
 def list_calendar_events(session: Session, start_date: str, end_date: str) -> list[CalendarEvent]:
@@ -261,6 +261,10 @@ def create_project_task(session: Session, project_id: int, task: ProjectTask, *,
     task.id = None
     task.project_id = project_id
     task.source = source
+    # Once Marcus has put the missions in order, a new one joins at the end rather than jumping to the top.
+    last = session.exec(select(ProjectTask.position).where(ProjectTask.project_id == project_id)
+                        .order_by(ProjectTask.position.desc())).first()
+    task.position = (last or 0) + 1 if last else 0
     task.updated_at = datetime.now(timezone.utc)
     session.add(task)
     session.commit()
