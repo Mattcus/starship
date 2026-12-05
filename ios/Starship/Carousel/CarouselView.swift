@@ -212,7 +212,8 @@ struct CarouselView: View {
     }
 }
 
-/// The striped tent roof over the building. Its stripes slide as the building turns.
+/// The top rim of the ship's hull: smooth dark metal curving round the drum, a fine line of light along
+/// its lower edge, and small vents that slide past as the building turns.
 private struct Roof: View {
     let turn: Double
     let sides: Int
@@ -220,36 +221,33 @@ private struct Roof: View {
     var body: some View {
         Canvas { context, size in
             let w = size.width, h = size.height
-            let peak = CGPoint(x: w / 2, y: -h * 1.6)
             var outline = Path()
-            outline.move(to: CGPoint(x: w * 0.04, y: h))
-            outline.addQuadCurve(to: CGPoint(x: w * 0.96, y: h), control: CGPoint(x: w / 2, y: h * 1.12))
-            outline.addLine(to: CGPoint(x: w * 0.62, y: 0))
-            outline.addLine(to: CGPoint(x: w * 0.38, y: 0))
+            outline.move(to: CGPoint(x: 0, y: 0))
+            outline.addLine(to: CGPoint(x: w, y: 0))
+            outline.addLine(to: CGPoint(x: w, y: h * 0.7))
+            outline.addQuadCurve(to: CGPoint(x: 0, y: h * 0.7), control: CGPoint(x: w / 2, y: h * 1.25))
             outline.closeSubpath()
-            context.fill(outline, with: .color(Theme.Palette.hull))
+            context.fill(outline, with: .linearGradient(Gradient(colors: [Theme.Palette.hullShade, Theme.Palette.hull]),
+                                                        startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
 
-            // Stripes fan out from the peak; one stripe pair per room so they keep pace with the windows.
-            var stripes = context
-            stripes.clip(to: outline)
-            let count = sides * 2
-            let shift = (turn.truncatingRemainder(dividingBy: 1)) * 2
-            for index in -2..<(count + 2) {
-                guard index.isMultiple(of: 2) else { continue }
-                let t0 = (Double(index) - shift) / Double(count), t1 = (Double(index + 1) - shift) / Double(count)
-                // Only the front half of the roof faces us: map 0…1 across a half-turn with a cosine for curvature.
-                let x0 = w / 2 - cos(t0 * .pi) * w * 0.5, x1 = w / 2 - cos(t1 * .pi) * w * 0.5
-                var stripe = Path()
-                stripe.move(to: peak)
-                stripe.addLine(to: CGPoint(x: x0, y: h * 1.2))
-                stripe.addLine(to: CGPoint(x: x1, y: h * 1.2))
-                stripe.closeSubpath()
-                stripes.fill(stripe, with: .color(Theme.Palette.trim.opacity(0.85)))
+            // Vents round the rim, one per room, keeping pace with the rooms below. Only the front half faces us.
+            var vents = context
+            vents.clip(to: outline)
+            let shift = turn.truncatingRemainder(dividingBy: 1)
+            for index in -1...(sides + 1) {
+                let t = (Double(index) + 0.5 - shift) / Double(sides)
+                guard t > 0, t < 1 else { continue }
+                let x = w / 2 - cos(t * .pi) * w * 0.5
+                let depth = sin(t * .pi)                       // 1 at the front, 0 at the edges
+                let y = h * (0.4 + 0.18 * depth)
+                let vent = CGRect(x: x - 9 * depth, y: y, width: 18 * depth, height: 3)
+                vents.fill(Path(roundedRect: vent, cornerRadius: 1.5), with: .color(Theme.Palette.seam))
+                vents.fill(Path(roundedRect: vent.offsetBy(dx: 0, dy: 1), cornerRadius: 1.5), with: .color(Theme.Palette.seamLight))
             }
             var edge = Path()
-            edge.move(to: CGPoint(x: w * 0.04, y: h))
-            edge.addQuadCurve(to: CGPoint(x: w * 0.96, y: h), control: CGPoint(x: w / 2, y: h * 1.12))
-            context.stroke(edge, with: .color(Theme.Palette.hullShade), lineWidth: 3)
+            edge.move(to: CGPoint(x: w, y: h * 0.7))
+            edge.addQuadCurve(to: CGPoint(x: 0, y: h * 0.7), control: CGPoint(x: w / 2, y: h * 1.25))
+            context.stroke(edge, with: .color(Theme.Palette.hullEdge), lineWidth: 1)
         }
         .accessibilityHidden(true)
     }

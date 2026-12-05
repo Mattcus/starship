@@ -290,8 +290,9 @@ def test_carousel(client, auth, ship, no_ai):
     assert [row["value"] for row in shuttle["highlights"]] == ["Game fund"]
     studio = by_key["studio"]["glance"]["highlights"]
     assert [row["value"] for row in studio if row["label"] == "Quest"] == ["JetLance"]
-    assert studio[-1] == {"label": "Overdue", "value": "1 mission", "symbol": "exclamationmark.triangle.fill", "progress": None}
+    assert studio[-1] == {"label": "Overdue", "value": "1 mission", "symbol": "exclamationmark.triangle.fill", "progress": None, "cents": None}
     assert [row["label"] for row in by_key["vault"]["glance"]["highlights"]][:2] == ["This month", "Monthly average"]
+    assert by_key["vault"]["glance"]["highlights"][0]["cents"] == 0
     assert by_key["gym"]["glance"]["highlights"] == []
     assert by_key["navigation"]["glance"]["highlights"][-1]["value"] == "Dinner"  # tomorrow fills a quiet day
     assert all(len(row["glance"]["highlights"]) <= 3 for row in body["rooms"])

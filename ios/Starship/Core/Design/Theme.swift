@@ -15,26 +15,26 @@ nonisolated enum Theme {
         static let badge = Color(red: 0.98, green: 0.33, blue: 0.40)
         static let emptySeat = Color.white.opacity(0.18)
 
-        // The carousel building: its hull, trim and marquee bulbs.
-        static let hull = Color(red: 0.14, green: 0.15, blue: 0.22)
-        static let hullShade = Color(red: 0.08, green: 0.09, blue: 0.14)
-        static let trim = Color(red: 0.96, green: 0.72, blue: 0.24)
-        static let bulbOn = Color(red: 1.0, green: 0.88, blue: 0.55)
-        static let bulbOff = Color(red: 0.45, green: 0.38, blue: 0.25)
+        // The ship: the hull round the rooms, and the materials inside them.
+        static let hull = Color(red: 0.14, green: 0.15, blue: 0.20)
+        static let hullShade = Color(red: 0.07, green: 0.08, blue: 0.11)
+        static let hullEdge = Color.white.opacity(0.14)
         static let roomShadow = Color.black
-        static let holo = Color(red: 0.07, green: 0.08, blue: 0.13).opacity(0.78)
-        static let holoEdge = Color.white.opacity(0.28)
-        static let lamp = Color(red: 1.0, green: 0.92, blue: 0.70)
-
-        /// The sky through each room's back window, by time of day.
-        enum Sky {
-            static let morning = [Color(red: 0.98, green: 0.66, blue: 0.48), Color(red: 0.55, green: 0.70, blue: 0.95)]
-            static let day = [Color(red: 0.42, green: 0.68, blue: 0.98), Color(red: 0.72, green: 0.86, blue: 1.0)]
-            static let evening = [Color(red: 0.36, green: 0.24, blue: 0.55), Color(red: 0.98, green: 0.52, blue: 0.40)]
-            static let night = [Color(red: 0.03, green: 0.04, blue: 0.12), Color(red: 0.12, green: 0.14, blue: 0.32)]
-            static let sun = Color(red: 1.0, green: 0.90, blue: 0.60)
-            static let star = Color.white.opacity(0.85)
-        }
+        static let wall = Color(red: 0.15, green: 0.16, blue: 0.21)
+        static let wallShade = Color(red: 0.09, green: 0.10, blue: 0.14)
+        static let ceiling = Color(red: 0.06, green: 0.07, blue: 0.10)
+        static let floor = Color(red: 0.11, green: 0.12, blue: 0.16)
+        static let seam = Color.black.opacity(0.35)
+        static let seamLight = Color.white.opacity(0.06)
+        static let furniture = Color(red: 0.24, green: 0.25, blue: 0.32)
+        static let furnitureTop = Color(red: 0.36, green: 0.38, blue: 0.46)
+        static let furnitureShade = Color(red: 0.16, green: 0.17, blue: 0.22)
+        static let fabric = Color(red: 0.30, green: 0.31, blue: 0.39)
+        static let metal = Color(red: 0.55, green: 0.58, blue: 0.66)
+        static let display = Color(red: 0.04, green: 0.05, blue: 0.09).opacity(0.86)
+        static let displayEdge = Color.white.opacity(0.16)
+        static let track = Color.white.opacity(0.12)
+        static let leaf = Color(red: 0.36, green: 0.72, blue: 0.48)
     }
 
     enum Font {
@@ -46,9 +46,11 @@ nonisolated enum Theme {
         static let caption = SwiftUI.Font.system(size: 13, weight: .medium, design: .rounded)
         static let badge = SwiftUI.Font.system(size: 13, weight: .heavy, design: .rounded)
         static let date = SwiftUI.Font.system(size: 30, weight: .heavy, design: .rounded)
-        static let holoLabel = SwiftUI.Font.system(size: 10, weight: .bold, design: .rounded)
-        static let holoValue = SwiftUI.Font.system(size: 14, weight: .semibold, design: .rounded)
-        static let plate = SwiftUI.Font.system(size: 11, weight: .heavy, design: .rounded)
+        static let displayLabel = SwiftUI.Font.system(size: 9, weight: .bold, design: .rounded)
+        static let displayValue = SwiftUI.Font.system(size: 13, weight: .semibold, design: .rounded)
+        static let displayBig = SwiftUI.Font.system(size: 24, weight: .heavy, design: .rounded)
+        static let gauge = SwiftUI.Font.system(size: 12, weight: .heavy, design: .rounded)
+        static let plate = SwiftUI.Font.system(size: 12, weight: .heavy, design: .rounded)
     }
 
     enum Space {
@@ -63,8 +65,8 @@ nonisolated enum Theme {
         static let card: CGFloat = 22
         static let chip: CGFloat = 12
         static let diorama: CGFloat = 36
-        static let window: CGFloat = 18
-        static let holo: CGFloat = 12
+        static let window: CGFloat = 22
+        static let display: CGFloat = 10
     }
 }
 

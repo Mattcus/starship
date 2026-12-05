@@ -87,8 +87,9 @@ def _studio_quest_ids(session: Session, placer: rooms.Placer) -> set[int]:
 # ---------------------------------------------------------------- glances (one line + badge per room)
 # Each glance also carries up to three short highlights, shown floating inside the room's window on the carousel.
 
-def _highlight(label: str, value: str, symbol: str = "", progress: int | None = None) -> dict:
-    return {"label": label, "value": value, "symbol": symbol, "progress": progress}
+def _highlight(label: str, value: str, symbol: str = "", progress: int | None = None, cents: int | None = None) -> dict:
+    """`progress` (0-100) drives gauges; `cents` lets money rooms draw meters, not just text."""
+    return {"label": label, "value": value, "symbol": symbol, "progress": progress, "cents": cents}
 
 
 def _time_label(moment: datetime, zone: ZoneInfo) -> str:
@@ -144,8 +145,9 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
         month = sum(row.amount_cents for row in session.exec(select(ReceivedIncome).where(ReceivedIncome.received_on >= today.replace(day=1))).all())
         overdue = [row for row in session.exec(select(Invoice).where(Invoice.status == "sent")).all() if row.due_on and row.due_on < today]
         tally = money_view.tally(session)
-        highlights = [_highlight("This month", _money(month), "arrow.down.circle"),
-                      _highlight("Monthly average", _money(tally.get("average_cents") or 0), "chart.line.uptrend.xyaxis")]
+        average = tally.get("average_cents") or 0
+        highlights = [_highlight("This month", _money(month), "arrow.down.circle", cents=month),
+                      _highlight("Monthly average", _money(average), "chart.line.uptrend.xyaxis", cents=average)]
         if overdue:
             highlights.append(_highlight("Overdue", f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''}", "exclamationmark.triangle.fill"))
         return {"line": f"{_money(month)} in this month", "detail": f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''} overdue" if overdue else "",

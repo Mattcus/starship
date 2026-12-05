@@ -17,6 +17,7 @@ nonisolated struct Highlight: Codable, Hashable, Sendable {
     let value: String
     let symbol: String?
     let progress: Int?
+    let cents: Int?
 }
 
 nonisolated struct Glance: Codable, Hashable, Sendable {

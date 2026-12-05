@@ -31,12 +31,13 @@ nonisolated enum DayPart: String, CaseIterable, Sendable {
         }
     }
 
-    var sky: [Color] {
+    /// How bright the rooms' lighting runs: full in the day, softer into the evening and night.
+    var ambient: Double {
         switch self {
-        case .morning: Theme.Palette.Sky.morning
-        case .day: Theme.Palette.Sky.day
-        case .evening: Theme.Palette.Sky.evening
-        case .night: Theme.Palette.Sky.night
+        case .morning: 0.9
+        case .day: 1
+        case .evening: 0.8
+        case .night: 0.6
         }
     }
 }
