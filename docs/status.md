@@ -2,6 +2,13 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 spec written
+
+- Phase 1 slices A–G are merged and live; slice H waits for the paid developer account (the Apple ID name change is still pending).
+- Marcus asked to keep building meanwhile. Wrote `docs/phase-2.md` (Shuttle, Comms and Vault), split into slices A–H. Everything except H can be built and checked in the simulator.
+
+**Next:** Marcus approves the Phase 2 spec. Then slice A (the Shuttle pipeline) on branch `phase-2/shuttle`.
+
 ## 2026-12-06: Phase 1 slice G (crew look) built
 
 - Slice F merged (PR #15) after a live backup. The four habit and routine tables are live and empty; other row counts match the backup.
