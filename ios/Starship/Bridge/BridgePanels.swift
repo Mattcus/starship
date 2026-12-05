@@ -63,13 +63,21 @@ struct TopThreeCard: View {
                         .foregroundStyle(Self.colour(for: item.track))
                         .frame(width: 26)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(Theme.Font.bodyStrong).fixedSize(horizontal: false, vertical: true)
+                        if let opportunity = item.opportunityId {
+                            NavigationLink(value: OpportunityRoute.value(opportunity)) {
+                                Text(item.title).font(Theme.Font.bodyStrong).fixedSize(horizontal: false, vertical: true)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Text(item.title).font(Theme.Font.bodyStrong).fixedSize(horizontal: false, vertical: true)
+                        }
                         if let detail = item.detail, !detail.isEmpty {
                             Text(detail).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(3)
                         }
                         HStack(spacing: Theme.Space.s) {
                             if item.kind != "warning" {
-                                answerButton("Done", "checkmark", item, "done", prominent: true)
+                                answerButton(item.kind == "follow_up" ? "Followed up" : "Done", "checkmark", item, "done", prominent: true)
                             }
                             answerButton("Later", "clock", item, "later")
                             answerButton("Skip", "xmark", item, "skip")
@@ -100,6 +108,7 @@ struct TopThreeCard: View {
         case "commitment": "hand.raised.fill"
         case "inbox": "tray.fill"
         case "warning": "exclamationmark.triangle.fill"
+        case "follow_up": "arrow.uturn.forward"
         default: "sparkles"
         }
     }

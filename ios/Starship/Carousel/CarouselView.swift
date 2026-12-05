@@ -53,12 +53,16 @@ struct CarouselView: View {
                     RoutinePlayerView(id: routine)
                 } else if key == SearchView.route {
                     SearchView()
+                } else if let opportunity = OpportunityRoute.id(from: key) {
+                    OpportunityDetailView(id: opportunity)
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {
                             BridgeView()
                         } else if key == "navigation" {
                             NavigationRoomView()
+                        } else if key == "shuttle" {
+                            ShuttleRoomView()
                         } else {
                             RoomView(key: key)
                         }
