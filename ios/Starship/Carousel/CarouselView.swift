@@ -45,6 +45,8 @@ struct CarouselView: View {
                     EventDetailView(id: event)
                 } else if let project = ProjectRoute.id(from: key) {
                     ProjectDetailView(id: project)
+                } else if let crewId = LookRoute.id(from: key) {
+                    AvatarBuilderView(id: crewId)
                 } else if key == HabitRoute.list {
                     HabitsView()
                 } else if let routine = HabitRoute.routineId(from: key) {

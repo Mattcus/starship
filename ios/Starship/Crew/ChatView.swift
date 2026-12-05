@@ -47,6 +47,12 @@ struct ChatView: View {
         .background(Theme.Palette.background.ignoresSafeArea())
         .navigationTitle(title)
         .toolbarTitleDisplayMode(.inline)
+        .toolbar {
+            if let crewId = Int(key) {
+                NavigationLink(value: LookRoute.value(crewId)) { Image(systemName: "paintbrush.pointed") }
+                    .accessibilityLabel("Change \(title)'s look")
+            }
+        }
         .task { await loader.load(using: app) }
         .refreshable { await loader.refresh(using: app) }
     }

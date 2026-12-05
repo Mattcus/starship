@@ -9,6 +9,7 @@ nonisolated struct CrewInfo: Codable, Hashable, Sendable {
     let role: String
     let seat: String?
     let color: String?
+    var avatarSpec: AvatarSpec? = nil  // the crew member's look, from the avatar builder
 }
 
 /// A short fact shown floating inside a room's window on the carousel.

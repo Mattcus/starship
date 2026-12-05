@@ -10,6 +10,7 @@ struct CrewListView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 OfflineBanner()
                 if let rows = loader.value {
+                    looks(rows.compactMap(\.member))
                     ForEach(rows) { row in
                         NavigationLink(value: ChatRoute.value(for: row.key)) { conversationRow(row) }
                             .buttonStyle(.plain)
@@ -28,6 +29,29 @@ struct CrewListView: View {
         .toolbarTitleDisplayMode(.large)
         .task { await loader.load(using: app) }
         .refreshable { await loader.refresh(using: app) }
+    }
+
+    /// Each crew member's bust; tap one to change their look.
+    @ViewBuilder private func looks(_ crew: [CrewInfo]) -> some View {
+        if !crew.isEmpty {
+            Card {
+                SectionTitle(text: "Looks")
+                HStack(spacing: Theme.Space.l) {
+                    ForEach(crew, id: \.id) { member in
+                        NavigationLink(value: LookRoute.value(member.id)) {
+                            VStack(spacing: 4) {
+                                CrewBubble(crew: member, size: 64)
+                                Text(member.name).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Change \(member.name)'s look")
+                    }
+                    Spacer(minLength: 0)
+                }
+                Text("Tap someone to change how they look.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+            }
+        }
     }
 
     private func conversationRow(_ row: CrewConversation) -> some View {
