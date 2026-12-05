@@ -1,0 +1,43 @@
+# Starship — decisions log
+
+Newest at the bottom. Each entry: what we decided, why, and what it rules out. Change a decision by adding a new entry that supersedes it, never by editing an old one.
+
+---
+
+### D1 — 2026-12-04 · Name
+The app is **Starship**. "Flammington Ship" / "STARSHIP — Flammington Studios" are earlier names for the same system.
+
+### D2 — 2026-12-04 · Extend the existing server, don't replace it
+The iPhone app talks to the existing Starship server (FastAPI + SQLite on the Mac mini). New features are added alongside existing ones.
+**Why:** it already has the crew, AI routing with Claude spending caps, iCloud calendar sync, push, approvals, backups, Tailscale access and ~33 commits of tested behaviour, plus all of Marcus's real data (7 projects, 87 tasks, 268 calendar events, 315 nudges, chat history).
+**Rules out:** a fresh server and data import.
+
+### D3 — 2026-12-04 · Native SwiftUI iPhone app
+iOS 26+, built for iPhone 17 Pro Max first. Mac app and watchOS companion later. The React PWA stays as-is (maintenance only) until the iPhone app replaces it.
+**Why:** HealthKit, EventKit, widgets, Live Activities, App Intents, Focus filters and Apple Foundation Models all need native.
+
+### D4 — 2026-12-04 · One repo on GitHub
+The existing `FLAMMINGTON STARSHIP` git history becomes the `starship` private repo on GitHub, with a new `ios/` folder. Development happens in a separate clone; the live folder only ever runs `main`.
+
+### D5 — 2026-12-04 · Additive schema only
+New columns get defaults or are nullable; new tables are new. Existing tables and columns are never dropped or renamed while the web app depends on them. Back up the database before every migration (the existing nightly backups stay on).
+
+### D6 — 2026-12-04 · Device token auth for the iPhone app
+The app pairs once (Marcus enters the app password on the phone), gets a long-lived device token stored in the Keychain, and sends it as a Bearer header. Tokens can be revoked from Settings. Face ID unlocks the app locally.
+**Why:** native cookie sessions are fragile; the widget already uses a separate key successfully.
+
+### D7 — 2026-12-04 · Offline-first reads
+The app caches every screen's last response in SwiftData and always renders from cache first, then refreshes. Writes made offline are queued and sent when the server is reachable. Conflicts: server wins for crew-made changes, phone wins for Marcus's own edits made later.
+
+### D8 — 2026-12-04 · Rooms are data, not code
+The 13 rooms, their order, on/off state, crew assignment and module layout are stored in a `room` table on the server, so they can be reordered, switched off and customised without an app update.
+
+### D9 — 2026-12-04 · Existing crew carries over
+Eleanor, Clara and Maya keep their names, personalities and chat history. Seats (confirmed by Marcus 2026-12-04):
+- Eleanor (execution & project planning) → **Project Lead**, Studio
+- Clara (publicity & marketing) → **Comms Officer**, Comms
+- Maya (wellbeing, capacity, career alignment) → **Wellbeing Officer**, Observatory (roams)
+The other crew seats start empty and are filled during each room's setup.
+
+### D10 — 2026-12-04 · Phase 0 diorama art is placeholder
+Phase 0 uses simple layered placeholder dioramas (flat shapes + parallax) so the carousel mechanics can be tested. Final 2.5D art and Rive animation come in a later phase.
