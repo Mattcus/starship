@@ -16,6 +16,10 @@ struct OpportunityDetailView: View {
     @State private var losing = false
     @State private var parking = false
     @State private var choosingContact = false
+    @State private var writing: DraftKind?
+    @State private var rewriting: DraftKind?
+    @State private var editingDraft: DraftEdit?
+    @State private var draftNote: String?
 
     init(id: Int) {
         self.id = id
@@ -51,6 +55,15 @@ struct OpportunityDetailView: View {
         }
         .sheet(isPresented: $choosingContact) {
             ContactChooser(current: loader.value?.contact?.id) { row in linkContact(row) }
+        }
+        .sheet(item: $editingDraft) { edit in
+            DraftEditor(edit: edit) { text in saveDraft(edit.kind, text) }
+        }
+        .confirmationDialog("Replace your draft?", isPresented: Binding(get: { rewriting != nil }, set: { if !$0 { rewriting = nil } }),
+                            titleVisibility: .visible, presenting: rewriting) { kind in
+            Button("Write a new \(kind.label.lowercased())", role: .destructive) { write(kind) }
+        } message: { _ in
+            Text("The crew writes a fresh one from your bio library. Your current draft and edits are replaced.")
         }
         .confirmationDialog("How did it go?", isPresented: $losing, titleVisibility: .visible) {
             ForEach(Pipeline.lostReasons, id: \.key) { reason in
@@ -90,8 +103,9 @@ struct OpportunityDetailView: View {
                 }
             }
         }
-        if let pitch = nonEmpty(item.pitchDraft) { draftCard("Pitch draft", pitch) }
-        if let letter = nonEmpty(item.coverLetterDraft) { draftCard("Cover letter draft", letter) }
+        if Pipeline.openStages.contains(item.phoneStage) || DraftKind.allCases.contains(where: { $0.text(in: item) != nil }) {
+            drafts(item)
+        }
         if let note = nonEmpty(item.outcomeNote) { textCard("Note", note) }
         if let notes = nonEmpty(item.notes) { textCard("Notes", notes) }
     }
@@ -193,19 +207,82 @@ struct OpportunityDetailView: View {
         }
     }
 
-    private func draftCard(_ title: String, _ text: String) -> some View {
+    /// Pitch and cover letter: written by the crew from the bio library, or by Marcus. Never sent by the app.
+    private func drafts(_ item: OpportunityDetail) -> some View {
         Card {
-            HStack {
-                SectionTitle(text: title)
-                Spacer()
-                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
-                    .font(Theme.Font.caption).buttonStyle(.plain).foregroundStyle(Theme.Palette.accent)
+            SectionTitle(text: "Drafts")
+            ForEach(Array(DraftKind.allCases.enumerated()), id: \.element) { index, kind in
+                if index > 0 { Divider().overlay(Theme.Palette.textFaint) }
+                if let text = kind.text(in: item) {
+                    draftRow(kind, text)
+                } else {
+                    emptyDraft(kind)
+                }
             }
-            Text(text).font(Theme.Font.body).foregroundStyle(Theme.Palette.textPrimary).textSelection(.enabled)
-                .lineLimit(12).fixedSize(horizontal: false, vertical: true)
-            Text("A draft only. Nothing is sent for you.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+            if let draftNote {
+                Text(draftNote).font(Theme.Font.caption).foregroundStyle(Theme.Palette.warning)
+            }
+            HStack(spacing: 4) {
+                Text("Drafts only. Nothing is sent for you.")
+                Spacer()
+                NavigationLink(value: BioRoute.value) { Text("Bio library") }.foregroundStyle(Theme.Palette.accent)
+            }
+            .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
         }
     }
+
+    private func draftRow(_ kind: DraftKind, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(kind.label).font(Theme.Font.bodyStrong)
+            Button { editingDraft = DraftEdit(kind: kind, text: text) } label: {
+                Text(text).font(Theme.Font.body).foregroundStyle(Theme.Palette.textPrimary).multilineTextAlignment(.leading)
+                    .lineLimit(8).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if writing == kind {
+                Self.busy("The crew is writing…")
+            } else {
+                HStack(spacing: Theme.Space.m) {
+                    Button("Edit", systemImage: "pencil") { editingDraft = DraftEdit(kind: kind, text: text) }
+                    Button("Copy", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = text
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    ShareLink(item: text) { Label("Share", systemImage: "square.and.arrow.up") }
+                    Spacer()
+                    Button("Rewrite", systemImage: "sparkles") { rewriting = kind }
+                        .disabled(!canWrite).opacity(canWrite ? 1 : 0.4)
+                }
+                .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent).buttonStyle(.plain).labelStyle(.titleAndIcon)
+            }
+        }
+    }
+
+    private func emptyDraft(_ kind: DraftKind) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            if writing == kind {
+                Self.busy("Writing a \(kind.label.lowercased())… this can take a minute")
+            } else {
+                Button(kind.write, systemImage: "sparkles") { write(kind) }
+                    .font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.accent)
+                    .disabled(!canWrite).opacity(canWrite ? 1 : 0.4)
+                Spacer()
+                Button("Write it myself") { editingDraft = DraftEdit(kind: kind, text: "") }
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private static func busy(_ words: String) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            ProgressView().tint(Theme.Palette.accent)
+            Text(words).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+        }
+    }
+
+    private var canWrite: Bool { writing == nil && !app.isOffline && id > 0 }
 
     private func nonEmpty(_ text: String?) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
@@ -267,6 +344,32 @@ struct OpportunityDetailView: View {
             if let organisation = row?.organisation, !organisation.isEmpty, (item.organisation ?? "").isEmpty { item.organisation = organisation }
         }
         Task { await app.linkContact(row?.id, to: id); await settle() }
+    }
+
+    private func write(_ kind: DraftKind) {
+        writing = kind
+        draftNote = nil
+        Task {
+            defer { writing = nil }
+            do {
+                let fresh = try await app.writeDraft(id, kind: kind)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                show { $0 = fresh }
+            } catch let error as APIError {
+                draftNote = error.message
+            } catch {
+                draftNote = "The crew couldn't write this right now. Try again later, or write it yourself."
+            }
+        }
+    }
+
+    private func saveDraft(_ kind: DraftKind, _ text: String) {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        show { item in
+            kind.set(clean, in: &item)
+            if !clean.isEmpty, ["found", "shortlisted"].contains(item.phoneStage) { item.phoneStage = "drafting" }
+        }
+        Task { await app.saveDraft(id, kind: kind, text: clean); await settle() }
     }
 
     private func reopen() {
@@ -354,6 +457,49 @@ private struct FoldingText: View {
                 Button(open ? "Less" : "More") { withAnimation(.snappy) { open.toggle() } }
                     .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent).buttonStyle(.plain)
             }
+        }
+    }
+}
+
+/// A draft being edited.
+struct DraftEdit: Identifiable {
+    let kind: DraftKind
+    var text: String
+    var id: String { kind.rawValue }
+}
+
+/// Edit a pitch or cover letter in full. Saved on the ship; nothing is sent.
+private struct DraftEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let edit: DraftEdit
+    var save: (String) -> Void
+    @State private var text = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .font(Theme.Font.body)
+                .focused($typing)
+                .scrollContentBackground(.hidden)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("Write your \(edit.kind.label.lowercased()) here. It stays a draft; you send it yourself.")
+                            .font(Theme.Font.body).foregroundStyle(Theme.Palette.textFaint)
+                            .padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                    }
+                }
+                .padding(Theme.Space.m)
+                .background(Theme.Palette.background)
+                .navigationTitle(edit.kind.label)
+                .toolbarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { save(text); dismiss() }.disabled(text == edit.text)
+                    }
+                }
+                .onAppear { text = edit.text; typing = edit.text.isEmpty }
         }
     }
 }

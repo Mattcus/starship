@@ -121,6 +121,23 @@ def move(session: Session, item: Opportunity, to: str) -> Opportunity:
     return item
 
 
+DRAFT_FIELDS = {"pitch": "pitch_draft", "cover_letter": "cover_letter_draft"}
+
+
+def save_draft(session: Session, item: Opportunity, kind: str, text: str) -> Opportunity:
+    """Keep a pitch or cover-letter draft. Writing one for something only found or shortlisted moves it to Drafting."""
+    setattr(item, DRAFT_FIELDS[kind], text.strip())
+    if text.strip() and item.pipeline_stage in {"new", "interested"}:
+        if item.pipeline_stage == "new":
+            item.recommendation_feedback = "useful"  # as moving it on by hand does
+        item.pipeline_stage = "drafting"
+    item.updated_at = datetime.now(timezone.utc)
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
+
+
 def add(session: Session, *, title: str, client_id: str = "", **fields) -> Opportunity:
     """Marcus adds one himself. It goes straight to Shortlisted: he chose it. A resent offline add is saved once."""
     if client_id:

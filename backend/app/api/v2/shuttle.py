@@ -1,6 +1,7 @@
 """The Shuttle for the iPhone app: the pipeline board, one opportunity, and moving it along.
 
-Every write is safe to repeat from the offline queue. Only "fill in from a link" uses AI, and it saves nothing.
+Every write is safe to repeat from the offline queue. Only "fill in from a link" and "write a draft" use AI (within the caps).
+Drafts are never sent by the app: Marcus edits, copies or shares them himself.
 """
 import logging
 from datetime import date
@@ -45,6 +46,15 @@ class Outcome(BaseModel):
 class Park(BaseModel):
     revisit_on: date | None = None
     reason: str = Field(default="", max_length=300)
+
+
+class DraftKind(BaseModel):
+    kind: str
+
+
+class DraftText(BaseModel):
+    kind: str
+    text: str = Field(default="", max_length=12000)
 
 
 class Link(BaseModel):
@@ -119,3 +129,28 @@ def reopen(opportunity_id: int, session: Session = Depends(session_dep)):
     if item.pipeline_stage in shuttle.CLOSED_SERVER:  # resending a reopen does nothing
         item = applications.reopen(session, item)
     return shuttle.detail(session, item)
+
+
+@router.post("/api/v2/shuttle/opportunities/{opportunity_id}/draft")
+async def write_draft(opportunity_id: int, body: DraftKind, session: Session = Depends(session_dep)):
+    """The crew writes a pitch or cover letter from the bio library. Replaces the saved draft; the phone asks first."""
+    item = _item(session, opportunity_id)
+    if body.kind not in shuttle.DRAFT_FIELDS:
+        raise HTTPException(422, "Choose pitch or cover_letter")
+    try:
+        text = await opportunity_service.generate_draft(session, item, body.kind)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        log.warning("Shuttle draft failed (%s)", type(exc).__name__)
+        raise HTTPException(502, "The crew couldn't write this right now. Try again later, or write it yourself.") from exc
+    return shuttle.detail(session, shuttle.save_draft(session, item, body.kind, text))
+
+
+@router.put("/api/v2/shuttle/opportunities/{opportunity_id}/draft")
+def save_draft(opportunity_id: int, body: DraftText, session: Session = Depends(session_dep)):
+    """Marcus's own edits. No AI; safe to resend."""
+    item = _item(session, opportunity_id)
+    if body.kind not in shuttle.DRAFT_FIELDS:
+        raise HTTPException(422, "Choose pitch or cover_letter")
+    return shuttle.detail(session, shuttle.save_draft(session, item, body.kind, body.text))
