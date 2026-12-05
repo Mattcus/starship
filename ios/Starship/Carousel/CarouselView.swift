@@ -41,9 +41,17 @@ struct CarouselView: View {
                     CrewListView()
                 } else if let chat = ChatRoute.key(from: key) {
                     ChatView(key: chat)
+                } else if let event = EventRoute.id(from: key) {
+                    EventDetailView(id: event)
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
-                        if key == "bridge" { BridgeView() } else { RoomView(key: key) }
+                        if key == "bridge" {
+                            BridgeView()
+                        } else if key == "navigation" {
+                            NavigationRoomView()
+                        } else {
+                            RoomView(key: key)
+                        }
                     }
                     .navigationTransition(.zoom(sourceID: key, in: zoom))
                 }

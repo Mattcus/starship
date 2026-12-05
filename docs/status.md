@@ -2,6 +2,27 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice D (Navigation) built
+
+- Slice C merged (PR #12) after a live backup. The live `chatmessage` and `teamchatmessage` tables gained `client_id`; row counts were unchanged (127 and 94).
+- Slice D: `backend/app/navigation.py` (rules only) builds the calendar for any run of 1–42 days. Each day has its type, its shaded parts (day and week views only), events with room, track and project, and suggested blocks. Approved blocks already show as events, so they aren't listed twice.
+- Routes in `backend/app/api/v2/navigation.py`:
+  - `GET /api/v2/navigation?start&days`
+  - `GET /api/v2/events/{id}` (prep notes)
+  - `POST /api/v2/blocks/{id}/accept` and `/skip`, both safe to resend
+  - `PATCH /api/v2/blocks/{id}` (move; keeps the block's length and refuses clashes)
+  - `POST /api/v2/blocks/plan` (the existing rules planner)
+- Accepting a block uses the web app's own route, so it is written to Apple Calendar the same way. No schema changes.
+- iPhone: the Navigation room opens a Day / Week / Month calendar.
+  - Week is the next seven days, so a Sunday isn't all in the past.
+  - Day is a timeline with work, commute, evening and sleep shaded, and overlapping events side by side.
+  - Month is a grid with track dots and days off tinted.
+  - Suggested blocks are faded and dashed. Accept, Move (date and time picker) or Skip; all are queued offline.
+  - Event detail shows the room and track, the project, and "before you go" notes.
+  - If the ship refuses a queued change (e.g. iCloud says no), a warning card now says why. Before, it vanished silently.
+- Checked in the simulator against the preview copy: real calendar in all three views, Suggest made 4 blocks, skip, move, accept refused in preview with the message shown, event detail.
+- Tests: backend 259 pass (only the 2 known failures); iOS 19 pass.
+
 ## 2026-12-06: Phase 1 slice C (crew chat on the phone) built
 
 - Slice B merged (PR #11) after a live backup.
