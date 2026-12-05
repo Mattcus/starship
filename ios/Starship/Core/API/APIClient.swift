@@ -37,10 +37,19 @@ nonisolated struct APIClient: Sendable {
         try Self.decoder.decode(T.self, from: try await data(path, method: "GET"))
     }
 
+    /// `appending(path:)` would escape a "?", so a query string is split off and added as a query.
+    static func url(_ base: URL, _ path: String) -> URL {
+        let parts = path.split(separator: "?", maxSplits: 1)
+        let url = base.appending(path: String(parts.first ?? ""))
+        guard parts.count > 1, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.percentEncodedQuery = String(parts[1])
+        return components.url ?? url
+    }
+
     /// The raw body, so screens can cache exactly what the server sent.
     func data(_ path: String, method: String = "GET", body: Encodable? = nil, rawBody: Data? = nil,
               timeout: TimeInterval = 12) async throws -> Data {
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var request = URLRequest(url: Self.url(baseURL, path))
         request.httpMethod = method
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")

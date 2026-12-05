@@ -464,3 +464,97 @@ nonisolated struct PairResponse: Codable, Sendable {
     let token: String
     let device: PairedDevice
 }
+
+// MARK: Navigation
+
+/// The calendar for a run of days, from /api/v2/navigation.
+nonisolated struct AgendaResponse: Codable, Sendable {
+    let start: String
+    var days: [AgendaDay]
+    var ghostsWaiting: Int
+    let calendar: CalendarState?
+}
+
+nonisolated struct CalendarState: Codable, Hashable, Sendable {
+    let configured: Bool
+    let lastSyncedAt: Date?
+}
+
+nonisolated struct AgendaDayType: Codable, Hashable, Sendable {
+    let key: String
+    let label: String
+    let reason: String?
+}
+
+nonisolated struct AgendaDay: Codable, Hashable, Identifiable, Sendable {
+    let date: String
+    let dayType: AgendaDayType
+    let segments: [DaySegment]
+    var events: [AgendaEvent]
+    var blocks: [GhostBlock]
+    var id: String { date }
+
+    var timedEvents: [AgendaEvent] { events.filter { !$0.allDay } }
+    var allDayEvents: [AgendaEvent] { events.filter(\.allDay) }
+}
+
+nonisolated struct AgendaEvent: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let startAt: Date
+    let endAt: Date
+    let allDay: Bool
+    let calendar: String
+    let color: String?
+    let role: String
+    let room: String
+    let track: String
+    let projectId: Int?
+    let project: String?
+    let important: Bool
+}
+
+/// A suggested work block: shown faded until Marcus accepts, moves or skips it.
+nonisolated struct GhostBlock: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    var startAt: Date
+    var endAt: Date
+    var status: String
+    let reason: String?
+    let createdBy: String?
+    let projectId: Int?
+    let project: String?
+    let taskId: Int?
+    let room: String
+    let track: String
+}
+
+nonisolated struct EventDetail: Codable, Hashable, Sendable {
+    let id: Int
+    let title: String
+    let startAt: Date
+    let endAt: Date
+    let allDay: Bool
+    let calendar: String
+    let role: String
+    let room: String
+    let track: String
+    let projectId: Int?
+    let project: String?
+    let important: Bool
+    let description: String?
+    let prep: [String]
+}
+
+nonisolated struct PlanResult: Codable, Sendable {
+    let created: Int
+    let unplaced: Int
+    let heldBack: Int
+    let freeHours: Double
+    let calendarFresh: Bool
+}
+
+nonisolated struct BlockMove: Codable, Sendable {
+    let startAt: Date
+}

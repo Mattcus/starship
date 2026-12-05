@@ -16,6 +16,8 @@ final class AppModel {
     private(set) var phase: Phase
     private(set) var isOffline = false
     private(set) var pendingWrites = 0
+    /// Why the ship last refused a queued change (e.g. iCloud said no), so the screen can say so once.
+    var refusal: String?
     private(set) var pendingMissionIds: Set<Int> = []
     private(set) var serverURL: URL?
     private var token: String?
@@ -237,6 +239,28 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// Accept or skip a suggested work block. Accepting writes it to Apple Calendar on the ship.
+    func answerBlock(_ id: Int, accept: Bool) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/blocks/\(id)/\(accept ? "accept" : "skip")", body: nil))
+        await flushQueue()
+    }
+
+    /// Slide a suggested block to a new start; it keeps its length.
+    func moveBlock(_ id: Int, to start: Date) async {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.dateEncodingStrategy = .iso8601
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/blocks/\(id)", body: try? encoder.encode(BlockMove(startAt: start))))
+        await flushQueue()
+    }
+
+    /// Ask the planner (rules, no AI) for this week's suggested blocks. Needs the ship, so it isn't queued.
+    func suggestBlocks() async throws -> PlanResult {
+        guard let api else { throw APIError.unauthorized }
+        let data = try await api.data("api/v2/blocks/plan", method: "POST", timeout: 30)
+        return try APIClient.decoder.decode(PlanResult.self, from: data)
+    }
+
     /// Say what kind of day it is (or nil to go back to the calendar). Queued, so it works offline too.
     func setDayType(_ key: String?, for date: String) async {
         let encoder = JSONEncoder()
@@ -272,6 +296,7 @@ final class AppModel {
                 return
             } catch {
                 // The server refused it (e.g. the mission was deleted on the web): drop it rather than retry forever.
+                if let error = error as? APIError, case .server = error { refusal = error.message }
                 context.delete(write)
                 try? context.save()
             }
