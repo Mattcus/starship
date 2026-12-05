@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Design tokens. Views use these, never raw colours or sizes (CLAUDE.md: Swift conventions).
-enum Theme {
+nonisolated enum Theme {
     enum Palette {
         static let background = Color(red: 0.05, green: 0.06, blue: 0.10)
         static let surface = Color(red: 0.11, green: 0.12, blue: 0.18)
@@ -14,6 +14,27 @@ enum Theme {
         static let warning = Color(red: 0.98, green: 0.62, blue: 0.27)
         static let badge = Color(red: 0.98, green: 0.33, blue: 0.40)
         static let emptySeat = Color.white.opacity(0.18)
+
+        // The ship: the hull round the rooms, and the materials inside them.
+        static let hull = Color(red: 0.14, green: 0.15, blue: 0.20)
+        static let hullShade = Color(red: 0.07, green: 0.08, blue: 0.11)
+        static let hullEdge = Color.white.opacity(0.14)
+        static let roomShadow = Color.black
+        static let wall = Color(red: 0.15, green: 0.16, blue: 0.21)
+        static let wallShade = Color(red: 0.09, green: 0.10, blue: 0.14)
+        static let ceiling = Color(red: 0.06, green: 0.07, blue: 0.10)
+        static let floor = Color(red: 0.11, green: 0.12, blue: 0.16)
+        static let seam = Color.black.opacity(0.35)
+        static let seamLight = Color.white.opacity(0.06)
+        static let furniture = Color(red: 0.24, green: 0.25, blue: 0.32)
+        static let furnitureTop = Color(red: 0.36, green: 0.38, blue: 0.46)
+        static let furnitureShade = Color(red: 0.16, green: 0.17, blue: 0.22)
+        static let fabric = Color(red: 0.30, green: 0.31, blue: 0.39)
+        static let metal = Color(red: 0.55, green: 0.58, blue: 0.66)
+        static let display = Color(red: 0.04, green: 0.05, blue: 0.09).opacity(0.86)
+        static let displayEdge = Color.white.opacity(0.16)
+        static let track = Color.white.opacity(0.12)
+        static let leaf = Color(red: 0.36, green: 0.72, blue: 0.48)
     }
 
     enum Font {
@@ -24,6 +45,12 @@ enum Theme {
         static let bodyStrong = SwiftUI.Font.system(size: 17, weight: .semibold, design: .rounded)
         static let caption = SwiftUI.Font.system(size: 13, weight: .medium, design: .rounded)
         static let badge = SwiftUI.Font.system(size: 13, weight: .heavy, design: .rounded)
+        static let date = SwiftUI.Font.system(size: 30, weight: .heavy, design: .rounded)
+        static let displayLabel = SwiftUI.Font.system(size: 9, weight: .bold, design: .rounded)
+        static let displayValue = SwiftUI.Font.system(size: 13, weight: .semibold, design: .rounded)
+        static let displayBig = SwiftUI.Font.system(size: 24, weight: .heavy, design: .rounded)
+        static let gauge = SwiftUI.Font.system(size: 12, weight: .heavy, design: .rounded)
+        static let plate = SwiftUI.Font.system(size: 12, weight: .heavy, design: .rounded)
     }
 
     enum Space {
@@ -38,6 +65,8 @@ enum Theme {
         static let card: CGFloat = 22
         static let chip: CGFloat = 12
         static let diorama: CGFloat = 36
+        static let window: CGFloat = 22
+        static let display: CGFloat = 10
     }
 }
 

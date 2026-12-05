@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Home: the rooms on a side-on rotating drum, the Bridge at home position.
+/// Home: the rooms set round a turning fairground building, the Bridge at home position.
+/// Swipe to turn it; each room is a window you look into.
 struct CarouselView: View {
     @Environment(AppModel.self) private var app
     @State private var loader = ScreenLoader<CarouselResponse>(key: "carousel", path: "api/v2/carousel")
@@ -22,13 +23,15 @@ struct CarouselView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
-                header
-                if rooms.isEmpty {
-                    emptyState
-                } else {
-                    drum.frame(maxHeight: .infinity)
-                    caption(for: rooms[frontIndex])
+            TimelineView(.everyMinute) { timeline in
+                VStack(spacing: 0) {
+                    header(at: timeline.date)
+                    if rooms.isEmpty {
+                        emptyState
+                    } else {
+                        drum(dayPart: DayPart(timeline.date)).frame(maxHeight: .infinity)
+                        caption(for: rooms[frontIndex])
+                    }
                 }
             }
             .background(Theme.Palette.background.ignoresSafeArea())
@@ -47,25 +50,48 @@ struct CarouselView: View {
         .refreshable { await loader.refresh(using: app) }
     }
 
-    private var header: some View {
-        VStack(spacing: Theme.Space.s) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Starship").font(Theme.Font.title).foregroundStyle(Theme.Palette.textPrimary)
-                    UpdatedStamp(date: loader.updatedAt)
+    /// The day, the time of day and what's on now, with the refresh, arrange and settings buttons.
+    private func header(at date: Date) -> some View {
+        let part = DayPart(date)
+        let now = loader.value?.now.flatMap { $0.isCurrent(at: date) ? $0 : nil }
+        return VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(date.formatted(.dateTime.weekday(.wide))).font(Theme.Font.date).foregroundStyle(Theme.Palette.textPrimary)
+                    HStack(spacing: Theme.Space.s) {
+                        Text(date.formatted(.dateTime.day().month(.wide)))
+                        Label(part.label, systemImage: part.symbol).foregroundStyle(Theme.Palette.accent)
+                    }
+                    .font(Theme.Font.bodyStrong)
+                    .foregroundStyle(Theme.Palette.textSecondary)
                 }
                 Spacer()
-                Button { Task { await loader.refresh(using: app) } } label: {
-                    Image(systemName: loader.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+                HStack(spacing: Theme.Space.m) {
+                    Button { Task { await loader.refresh(using: app) } } label: {
+                        Image(systemName: loader.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+                    }
+                    .accessibilityLabel("Refresh")
+                    Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .accessibilityLabel("Arrange rooms")
+                    Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
                 }
-                .accessibilityLabel("Refresh")
-                Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
-                    .accessibilityLabel("Arrange rooms")
-                Button { showingSettings = true } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .padding(.top, Theme.Space.s)
             }
-            .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(Theme.Palette.textSecondary)
+            HStack(spacing: Theme.Space.s) {
+                if let now, !now.headline.isEmpty {
+                    Label(now.headline, systemImage: now.symbol)
+                        .font(Theme.Font.caption)
+                        .foregroundStyle(Theme.Palette.textPrimary)
+                        .lineLimit(1)
+                        .padding(.horizontal, Theme.Space.m - 4).padding(.vertical, Theme.Space.xs + 2)
+                        .background(Theme.Palette.surfaceRaised, in: Capsule())
+                }
+                Spacer(minLength: 0)
+                UpdatedStamp(date: loader.updatedAt)
+            }
             OfflineBanner()
         }
         .padding(.horizontal, Theme.Space.l)
@@ -87,31 +113,43 @@ struct CarouselView: View {
         .padding(Theme.Space.l)
     }
 
-    // MARK: The drum
+    // MARK: The building
 
-    private var drum: some View {
+    private func drum(dayPart: DayPart) -> some View {
         GeometryReader { proxy in
-            let size = min(proxy.size.width * 0.66, proxy.size.height * 0.62)
-            let radius = proxy.size.width * 0.52
-            ZStack {
+            let width = proxy.size.width, height = proxy.size.height
+            let roof = height * 0.08
+            let face = CGSize(width: width * 0.8, height: min((height - roof) * 0.97, width * 0.8 * 1.62))
+            // Rooms sit round a circle just big enough for them to touch, like the sides of a polygon.
+            let sides = Double(max(rooms.count, 6))
+            let radius = face.width / 2 / tan(.pi / sides)
+            let camera = face.width * 2.4
+            ZStack(alignment: .top) {
+                Roof(turn: rotation, sides: max(rooms.count, 1))
+                    .frame(width: width * 1.1, height: roof + 6)
+                    .zIndex(-2)
                 ForEach(Array(rooms.enumerated()), id: \.element.key) { index, room in
                     let angle = angleFor(index)
-                    let depth = cos(angle)               // 1 at the front, -1 at the back
-                    let distance = clamped(offsetFromFront(index))
-                    RoomStopView(room: room, parallax: CGFloat(distance), isFront: index == frontIndex)
-                        .frame(width: size, height: size)
-                        .scaleEffect(0.5 + 0.5 * (depth + 1) / 2 + (depth > 0.98 ? 0.06 : 0))
-                        .rotation3DEffect(.radians(angle * 0.55), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-                        .offset(x: sin(angle) * radius, y: -(1 - depth) * size * 0.22)
-                        .opacity(depth < -0.3 ? 0 : depth < 0.3 ? 0.55 : 1)
-                        .zIndex(depth)
-                        .onTapGesture { tapped(index) }
-                        .accessibilityAddTraits(index == frontIndex ? .isButton : [])
+                    let facing = cos(angle)               // 1 at the front, 0 side-on
+                    if facing > 0.12 {
+                        let scale = camera / (camera + radius * (1 - facing))
+                        BuildingSection(room: room, dayPart: dayPart, parallax: CGFloat(clamped(offsetFromFront(index))),
+                                        isFront: index == frontIndex)
+                            .frame(width: face.width, height: face.height)
+                            .rotation3DEffect(.radians(-angle), axis: (x: 0, y: 1, z: 0), perspective: 0.35)
+                            .scaleEffect(scale)
+                            .offset(x: sin(angle) * radius * scale, y: roof)
+                            .brightness(-(1 - facing) * 0.35)
+                            .zIndex(facing)
+                            .onTapGesture { tapped(index) }
+                            .accessibilityAddTraits(index == frontIndex ? .isButton : [])
+                    }
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+            .frame(width: width, height: height, alignment: .top)
+            .clipped()
             .contentShape(Rectangle())
-            .gesture(spin(stepWidth: size * 0.9))
+            .gesture(spin(stepWidth: face.width * 0.9))
             .onLongPressGesture(minimumDuration: 0.6) { editing = true }
         }
     }
@@ -166,26 +204,51 @@ struct CarouselView: View {
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, Theme.Space.l)
-        .padding(.bottom, Theme.Space.xl)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, Theme.Space.m)
         .contentTransition(.opacity)
         .animation(.smooth, value: room.key)
         .onTapGesture { path.append(room.key) }
     }
 }
 
-/// One stop on the drum: the diorama with its badge, faded if the room is dimmed.
-struct RoomStopView: View {
-    let room: RoomSummary
-    let parallax: CGFloat
-    let isFront: Bool
+/// The top rim of the ship's hull: smooth dark metal curving round the drum, a fine line of light along
+/// its lower edge, and small vents that slide past as the building turns.
+private struct Roof: View {
+    let turn: Double
+    let sides: Int
 
     var body: some View {
-        DioramaView(room: room, parallax: parallax)
-            .saturation(room.state == .dimmed ? 0.15 : 1)
-            .opacity(room.state == .dimmed ? 0.55 : 1)
-            .overlay(alignment: .topTrailing) { Badge(count: room.glance?.badge ?? 0).padding(Theme.Space.m) }
-            .shadow(color: .black.opacity(isFront ? 0.5 : 0.2), radius: isFront ? 24 : 8, y: 10)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(room.name). \(room.glance?.line ?? "")")
+        Canvas { context, size in
+            let w = size.width, h = size.height
+            var outline = Path()
+            outline.move(to: CGPoint(x: 0, y: 0))
+            outline.addLine(to: CGPoint(x: w, y: 0))
+            outline.addLine(to: CGPoint(x: w, y: h * 0.7))
+            outline.addQuadCurve(to: CGPoint(x: 0, y: h * 0.7), control: CGPoint(x: w / 2, y: h * 1.25))
+            outline.closeSubpath()
+            context.fill(outline, with: .linearGradient(Gradient(colors: [Theme.Palette.hullShade, Theme.Palette.hull]),
+                                                        startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
+
+            // Vents round the rim, one per room, keeping pace with the rooms below. Only the front half faces us.
+            var vents = context
+            vents.clip(to: outline)
+            let shift = turn.truncatingRemainder(dividingBy: 1)
+            for index in -1...(sides + 1) {
+                let t = (Double(index) + 0.5 - shift) / Double(sides)
+                guard t > 0, t < 1 else { continue }
+                let x = w / 2 - cos(t * .pi) * w * 0.5
+                let depth = sin(t * .pi)                       // 1 at the front, 0 at the edges
+                let y = h * (0.4 + 0.18 * depth)
+                let vent = CGRect(x: x - 9 * depth, y: y, width: 18 * depth, height: 3)
+                vents.fill(Path(roundedRect: vent, cornerRadius: 1.5), with: .color(Theme.Palette.seam))
+                vents.fill(Path(roundedRect: vent.offsetBy(dx: 0, dy: 1), cornerRadius: 1.5), with: .color(Theme.Palette.seamLight))
+            }
+            var edge = Path()
+            edge.move(to: CGPoint(x: w, y: h * 0.7))
+            edge.addQuadCurve(to: CGPoint(x: 0, y: h * 0.7), control: CGPoint(x: w / 2, y: h * 1.25))
+            context.stroke(edge, with: .color(Theme.Palette.hullEdge), lineWidth: 1)
+        }
+        .accessibilityHidden(true)
     }
 }

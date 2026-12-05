@@ -285,7 +285,18 @@ def test_carousel(client, auth, ship, no_ai):
     assert [row["key"] for row in body["rooms"]] == list(rooms.ROOM_KEYS)
     assert by_key["studio"]["crew"]["name"] == "Eleanor" and by_key["studio"]["state"] == "on"
     assert by_key["studio"]["glance"]["badge"] == 1  # "Fix the jump" is overdue; the day job's mission doesn't count
-    assert by_key["shuttle"]["glance"] == {"line": "1 new opportunity", "detail": "Top: Game fund", "badge": 1}
+    shuttle = by_key["shuttle"]["glance"]
+    assert (shuttle["line"], shuttle["detail"], shuttle["badge"]) == ("1 new opportunity", "Top: Game fund", 1)
+    assert [row["value"] for row in shuttle["highlights"]] == ["Game fund"]
+    studio = by_key["studio"]["glance"]["highlights"]
+    assert [row["value"] for row in studio if row["label"] == "Quest"] == ["JetLance"]
+    assert studio[-1] == {"label": "Overdue", "value": "1 mission", "symbol": "exclamationmark.triangle.fill", "progress": None, "cents": None}
+    assert [row["label"] for row in by_key["vault"]["glance"]["highlights"]][:2] == ["This month", "Monthly average"]
+    assert by_key["vault"]["glance"]["highlights"][0]["cents"] == 0
+    assert by_key["gym"]["glance"]["highlights"] == []
+    assert by_key["navigation"]["glance"]["highlights"][-1]["value"] == "Dinner"  # tomorrow fills a quiet day
+    assert all(len(row["glance"]["highlights"]) <= 3 for row in body["rooms"])
+    assert body["now"]["mode"] in {"work", "event", "routine", "rest", "soon", "free"}
     assert by_key["navigation"]["glance"]["line"] == "1 event today"
     assert by_key["gym"]["state"] == "dimmed" and by_key["gym"]["glance"]["line"] == "Set up this room"
     assert by_key["vault"]["glance"]["line"] == "$0 in this month"

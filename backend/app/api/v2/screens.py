@@ -85,41 +85,80 @@ def _studio_quest_ids(session: Session, placer: rooms.Placer) -> set[int]:
 
 
 # ---------------------------------------------------------------- glances (one line + badge per room)
+# Each glance also carries up to three short highlights, shown floating inside the room's window on the carousel.
 
-def _glance(room: Room, session: Session, today: date, zone: ZoneInfo, placer: rooms.Placer) -> dict:
+def _highlight(label: str, value: str, symbol: str = "", progress: int | None = None, cents: int | None = None) -> dict:
+    """`progress` (0-100) drives gauges; `cents` lets money rooms draw meters, not just text."""
+    return {"label": label, "value": value, "symbol": symbol, "progress": progress, "cents": cents}
+
+
+def _time_label(moment: datetime, zone: ZoneInfo) -> str:
+    return schedule.aware(moment).astimezone(zone).strftime("%-I:%M %p").lower().replace(":00 ", " ")
+
+
+def _glance(room: Room, session: Session, today: date, zone: ZoneInfo, placer: rooms.Placer, context: dict | None = None) -> dict:
+    return {"highlights": [], **_glance_for(room, session, today, zone, placer, context)}
+
+
+def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, placer: rooms.Placer, context: dict | None) -> dict:
     key = room.key
     if key == "bridge":
-        context = now_view.context(session)
-        primary = context.get("primary") or {}
+        context = context if context is not None else now_view.context(session)
+        primary, secondary = context.get("primary") or {}, context.get("secondary") or {}
+        approvals = _pending_approvals(session)
+        highlights = []
+        if primary.get("title"):
+            highlights.append(_highlight(primary.get("label") or "Now", primary["title"], "scope"))
+        if secondary.get("title"):
+            highlights.append(_highlight(secondary.get("label") or "Then", secondary["title"], "arrow.turn.down.right"))
+        if approvals:
+            highlights.append(_highlight("Approvals", f"{approvals} waiting", "checkmark.seal"))
         return {"line": context.get("headline") or "All clear", "detail": primary.get("title", ""),
-                "badge": _pending_approvals(session)}
+                "badge": approvals, "highlights": highlights}
     if key == "navigation":
         events = _day_events(session, today, zone)
         now = datetime.now(timezone.utc)
         upcoming = [event for event in events if not event.all_day and schedule.aware(event.start_at) > now]
         line = f"{len(events)} event{'s' if len(events) != 1 else ''} today" if events else "Nothing booked today"
-        detail = ""
-        if upcoming:
-            at = schedule.aware(upcoming[0].start_at).astimezone(zone)
-            detail = f"Next: {upcoming[0].title} at {at.strftime('%-I:%M %p').lower().replace(':00 ', ' ')}"
-        return {"line": line, "detail": detail, "badge": 0}
+        detail = f"Next: {upcoming[0].title} at {_time_label(upcoming[0].start_at, zone)}" if upcoming else ""
+        highlights = [_highlight("All day", event.title, "sun.max") for event in events if event.all_day][:1]
+        highlights += [_highlight(_time_label(event.start_at, zone), event.title, "clock") for event in upcoming]
+        if len(highlights) < 2:  # today is done or quiet: show what's first up tomorrow
+            tomorrow = _day_events(session, today + timedelta(days=1), zone)
+            highlights += [_highlight("Tomorrow" if event.all_day else f"Tomorrow {_time_label(event.start_at, zone)}",
+                                      event.title, "calendar") for event in tomorrow[:2]]
+        return {"line": line, "detail": detail, "badge": 0, "highlights": highlights[:3]}
     if key == "studio":
         hero = quests.board(session, today).get("hero")
         studio = _studio_quest_ids(session, placer)
         overdue = session.exec(select(ProjectTask.id).where(ProjectTask.status != "done", ProjectTask.due_date < today,
                                                             ProjectTask.project_id.in_(studio))).all() if studio else []
+        active = [row for row in quests.summary(session) if row["id"] in studio and row["status"] not in quests.FINISHED]
+        active.sort(key=lambda row: (row.get("quest_type") != "main", -(row.get("progress_inside") or 0)))
+        highlights = [_highlight("Next", hero["title"], "scope")] if hero else []
+        highlights += [_highlight("Quest", row["title"], "flag.fill", row.get("progress_inside") or 0) for row in active[:2]]
+        if overdue:
+            highlights.append(_highlight("Overdue", f"{len(overdue)} mission{'s' if len(overdue) != 1 else ''}", "exclamationmark.triangle.fill"))
         return {"line": f"Next: {hero['title']}" if hero else "No objective set", "detail": hero.get("quest_title", "") if hero else "",
-                "badge": len(overdue)}
+                "badge": len(overdue), "highlights": highlights[:3]}
     if key == "vault":
         month = sum(row.amount_cents for row in session.exec(select(ReceivedIncome).where(ReceivedIncome.received_on >= today.replace(day=1))).all())
         overdue = [row for row in session.exec(select(Invoice).where(Invoice.status == "sent")).all() if row.due_on and row.due_on < today]
+        tally = money_view.tally(session)
+        average = tally.get("average_cents") or 0
+        highlights = [_highlight("This month", _money(month), "arrow.down.circle", cents=month),
+                      _highlight("Monthly average", _money(average), "chart.line.uptrend.xyaxis", cents=average)]
+        if overdue:
+            highlights.append(_highlight("Overdue", f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''}", "exclamationmark.triangle.fill"))
         return {"line": f"{_money(month)} in this month", "detail": f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''} overdue" if overdue else "",
-                "badge": len(overdue)}
+                "badge": len(overdue), "highlights": highlights}
     if key == "shuttle":
         rows = _open_opportunities(session, today)
         new = sum(row.pipeline_stage == "new" for row in rows)
+        highlights = [_highlight(row.deadline.strftime("Due %-d %b") if row.deadline else (row.pipeline_stage or "Open").capitalize(),
+                                 row.title, "briefcase.fill") for row in rows[:3]]
         return {"line": f"{new} new opportunit{'ies' if new != 1 else 'y'}" if new else f"{len(rows)} open",
-                "detail": f"Top: {rows[0].title}" if rows else "", "badge": new}
+                "detail": f"Top: {rows[0].title}" if rows else "", "badge": new, "highlights": highlights}
     if room.setup_status != "done":
         return {"line": "Set up this room", "detail": "Coming soon", "badge": 0}
     return {"line": "", "detail": "", "badge": 0}
@@ -193,14 +232,19 @@ def _module(module_id: str, session: Session, today: date, zone: ZoneInfo, place
 def carousel(session: Session = Depends(session_dep)) -> dict:
     today, zone, placer = crew_life.local_today(session), _zone(session), rooms.Placer(session)
     members = {member.id: member for member in session.exec(select(CrewMember)).all()}
+    try:
+        context = now_view.context(session)
+    except Exception:  # the "what's on now" strip is a nice-to-have; the rooms still load without it
+        context = None
     result = []
     for room in _ordered_rooms(session):
         try:
-            glance = _glance(room, session, today, zone, placer)
+            glance = _glance(room, session, today, zone, placer, context)
         except Exception:  # one room's rule failing must not blank the whole carousel
-            glance = {"line": "", "detail": "", "badge": 0}
+            glance = {"line": "", "detail": "", "badge": 0, "highlights": []}
         result.append({**_room_json(room, members), "glance": glance})
-    return {"rooms": result, "generated_at": datetime.now(timezone.utc).isoformat()}
+    now = {key: context.get(key) for key in ("mode", "headline", "until")} if context else None
+    return {"rooms": result, "now": now, "generated_at": datetime.now(timezone.utc).isoformat()}
 
 
 @router.get("/api/v2/bridge")

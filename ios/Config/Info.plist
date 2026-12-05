@@ -2,14 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The server address offered on first launch: the preview server in debug, the Tailscale address in release. -->
-	<key>StarshipDefaultServer</key>
-	<string>$(STARSHIP_DEFAULT_SERVER)</string>
-	<!-- Lets the debug build reach the preview server over plain HTTP on this Mac or the local network. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+	</dict>
+	<key>StarshipDefaultServer</key>
+	<string>$(STARSHIP_DEFAULT_SERVER)</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
 	</dict>
 </dict>
 </plist>
