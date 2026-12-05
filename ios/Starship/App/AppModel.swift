@@ -269,6 +269,53 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Studio (slice E): missions and steps, all safe to queue offline
+
+    /// A stand-in id for something added on the phone, until the ship gives it a real one.
+    static func localId() -> Int { -Int.random(in: 1...999_999_999) }
+
+    /// Add a mission to a project. The client id means a resend from the queue never makes a second one.
+    func addMission(to projectId: Int, title: String, dueDate: String? = nil) async {
+        struct Body: Encodable { let title: String; let clientId: String; let dueDate: String? }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/projects/\(projectId)/missions",
+                             body: Self.encode(Body(title: title, clientId: UUID().uuidString, dueDate: dueDate))))
+        await flushQueue()
+    }
+
+    func editMission(_ id: Int, _ change: MissionEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/missions/\(id)", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    func orderMissions(in projectId: Int, _ ids: [Int]) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/projects/\(projectId)/missions/order", body: Self.encode(Order(ids: ids.filter { $0 > 0 }))))
+        await flushQueue()
+    }
+
+    func addStep(to missionId: Int, title: String) async {
+        guard missionId > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/missions/\(missionId)/steps",
+                             body: Self.encode(NewStep(title: title, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    func editStep(_ id: Int, title: String? = nil, done: Bool? = nil) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let title: String?; let done: Bool? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/steps/\(id)", body: Self.encode(Body(title: title, done: done))))
+        await flushQueue()
+    }
+
+    func orderSteps(in missionId: Int, _ ids: [Int]) async {
+        guard missionId > 0 else { return }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/missions/\(missionId)/steps/order", body: Self.encode(Order(ids: ids.filter { $0 > 0 }))))
+        await flushQueue()
+    }
+
+    private struct Order: Encodable { let ids: [Int] }
+    private struct NewStep: Encodable { let title: String; let clientId: String }
+
     private func enqueue(_ write: PendingWrite) {
         context.insert(write)
         try? context.save()

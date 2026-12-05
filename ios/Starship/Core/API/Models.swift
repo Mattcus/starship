@@ -418,8 +418,10 @@ nonisolated struct RoomDetail: Decodable, Sendable {
     let crew: CrewInfo?
     let theme: RoomTheme?
     var modules: [RoomModule]
+    /// Studio only: "nothing scheduled today, why not work on…" on a creative day.
+    let nudge: StudioNudge?
 
-    private enum CodingKeys: String, CodingKey { case key, name, state, crew, theme, modules }
+    private enum CodingKeys: String, CodingKey { case key, name, state, crew, theme, modules, nudge }
     private enum ModuleKeys: String, CodingKey { case id, data }
 
     init(from decoder: Decoder) throws {
@@ -429,6 +431,7 @@ nonisolated struct RoomDetail: Decodable, Sendable {
         state = try container.decode(RoomState.self, forKey: .state)
         crew = try container.decodeIfPresent(CrewInfo.self, forKey: .crew)
         theme = try container.decodeIfPresent(RoomTheme.self, forKey: .theme)
+        nudge = try? container.decodeIfPresent(StudioNudge.self, forKey: .nudge)
         var list = try container.nestedUnkeyedContainer(forKey: .modules)
         var modules: [RoomModule] = []
         while !list.isAtEnd {
@@ -557,4 +560,81 @@ nonisolated struct PlanResult: Codable, Sendable {
 
 nonisolated struct BlockMove: Codable, Sendable {
     let startAt: Date
+}
+
+// MARK: Studio (slice E)
+
+nonisolated struct ProjectDetail: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let title: String
+    let description: String?
+    let notes: String?
+    let status: String
+    let progress: Int?
+    let deadline: String?
+    let priority: String?
+    let questType: String?
+    let room: String
+    let track: String
+    let keyInfo: [KeyInfo]
+    var nextActions: [NextAction]
+    var missionsOpen: Int
+    var missionsDone: Int
+    var missions: [MissionDetail]
+}
+
+nonisolated struct KeyInfo: Codable, Hashable, Sendable {
+    let label: String
+    let value: String
+}
+
+nonisolated struct NextAction: Codable, Hashable, Sendable {
+    let missionId: Int
+    let title: String
+    let mission: String
+    let dueDate: String?
+}
+
+nonisolated struct MissionDetail: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var title: String
+    var status: String
+    let kind: String?
+    var description: String?
+    var dueDate: String?
+    let estimateMinutes: Int?
+    var position: Int?
+    var steps: [StepRow]
+
+    var isDone: Bool { status == "done" }
+    /// Added on the phone and not yet on the ship: its id is a stand-in.
+    var isLocal: Bool { id < 0 }
+}
+
+nonisolated struct StepRow: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var title: String
+    var done: Bool
+    var position: Int?
+
+    var isLocal: Bool { id < 0 }
+}
+
+nonisolated struct StudioNudge: Codable, Hashable, Sendable {
+    let title: String
+    let quest: String
+    let projectId: Int
+    let missionId: Int?
+    let mission: String
+    let nextStep: String
+    let message: String
+    let freeMinutes: Int?
+}
+
+/// What can change on a mission from the phone. Nil fields are left alone.
+nonisolated struct MissionEdit: Codable, Hashable, Sendable {
+    var title: String?
+    var status: String?
+    var dueDate: String?
+    var clearDueDate: Bool?
 }

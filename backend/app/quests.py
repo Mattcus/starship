@@ -28,7 +28,7 @@ class Log:
             parent = quest.parent_id if quest.parent_id in self.quests else None
             self.children[parent].append(quest)
         self.missions: dict[int, list[ProjectTask]] = defaultdict(list)
-        for task in session.exec(select(ProjectTask).order_by(ProjectTask.id)).all():
+        for task in session.exec(select(ProjectTask).order_by(ProjectTask.position, ProjectTask.id)).all():
             self.missions[task.project_id].append(task)
         self.steps: dict[int, list[MissionStep]] = defaultdict(list)
         for step in session.exec(select(MissionStep).order_by(MissionStep.position, MissionStep.id)).all():

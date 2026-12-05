@@ -30,18 +30,23 @@ struct ModuleView: View {
                 SectionTitle(text: "Quests")
                 if quests.isEmpty { empty("No quests on the go.") }
                 ForEach(quests) { quest in
-                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                        HStack {
-                            Text(quest.title).font(Theme.Font.bodyStrong)
-                            if quest.questType == "main" {
-                                Text("MAIN").font(Theme.Font.badge).foregroundStyle(tint)
+                    NavigationLink(value: ProjectRoute.value(for: quest.id)) {
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            HStack {
+                                Text(quest.title).font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
+                                if quest.questType == "main" {
+                                    Text("MAIN").font(Theme.Font.badge).foregroundStyle(tint)
+                                }
+                                Spacer()
+                                if let open = quest.missionsOpen { Text("\(open) open").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint) }
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.Palette.textFaint)
                             }
-                            Spacer()
-                            if let open = quest.missionsOpen { Text("\(open) open").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint) }
+                            ProgressView(value: Double(quest.progressInside ?? 0), total: 100).tint(tint)
                         }
-                        ProgressView(value: Double(quest.progressInside ?? 0), total: 100).tint(tint)
+                        .padding(.vertical, Theme.Space.xs)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, Theme.Space.xs)
+                    .buttonStyle(.plain)
                 }
             }
         case .missions(let missions):
@@ -64,13 +69,18 @@ struct ModuleView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(done ? "\(mission.title), done" : "Tick \(mission.title)")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(mission.title).font(Theme.Font.body).strikethrough(done)
-                                .foregroundStyle(done ? Theme.Palette.textFaint : Theme.Palette.textPrimary)
-                            Text([mission.questTitle, mission.dueDate.map { "due \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                                .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                        NavigationLink(value: ProjectRoute.value(for: mission.questId)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(mission.title).font(Theme.Font.body).strikethrough(done)
+                                    .foregroundStyle(done ? Theme.Palette.textFaint : Theme.Palette.textPrimary)
+                                    .multilineTextAlignment(.leading)
+                                Text([mission.questTitle, mission.dueDate.map { "due \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        Spacer()
+                        .buttonStyle(.plain)
                     }
                     .animation(.smooth, value: done)
                 }

@@ -132,6 +132,9 @@ class ProjectTask(Placed, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
+    # Marcus's own order within the project (0 = never reordered: falls back to the order they were added).
+    position: int = 0
+    client_id: str = ""  # the phone's id for a mission added offline, so a resend is saved once
 
 
 class MissionStep(SQLModel, table=True):
@@ -142,6 +145,7 @@ class MissionStep(SQLModel, table=True):
     done: bool = False
     position: int = 0
     created_at: datetime = Field(default_factory=now_utc)
+    client_id: str = ""
 
 
 class Contact(Placed, table=True):

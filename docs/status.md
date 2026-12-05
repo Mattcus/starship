@@ -2,6 +2,23 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice E (Studio) built
+
+- Slice D merged (PR #13) after a live backup. No schema change.
+- Slice E: `backend/app/studio.py` (rules only) and routes in `backend/app/api/v2/studio.py`:
+  - `GET /api/v2/projects/{id}`: progress, deadline, key info, next actions, missions with their steps
+  - `POST /api/v2/projects/{id}/missions` and `POST /api/v2/missions/{id}/steps`: carry the phone's `client_id`, so a resent add is saved once
+  - `PATCH /api/v2/missions/{id}` (title, status, due date) and `PATCH /api/v2/steps/{id}` (title, done). Ticking a step starts its mission, as on the web.
+  - `PUT /api/v2/projects/{id}/missions/order` and `PUT /api/v2/missions/{id}/steps/order`
+  - `GET /api/v2/studio/nudge`. The Studio room also carries `nudge`.
+- Mission order: new `projecttask.position` column (migration 0021, additive). Every list (web, quests, the planner) now sorts by it first. It starts at 0, so nothing moves until Marcus reorders on the phone. The planner follows his order for missions with no due date.
+- "Nothing scheduled today": on a day off or deep-work day, outside quiet hours, with no studio block or project event left today, the Studio room suggests the hero quest's next step and shows free time.
+- iPhone: quests and missions in the Studio open a project screen. Add missions and steps, tick them, edit a mission (title, status, due date, rename and reorder steps), and reorder missions. Every change shows at once, is saved to the cache and is queued, so it all works offline. A mission added offline says "waiting to sync" and takes steps once it reaches the ship.
+- Checked in the simulator against the preview copy: project screen, add and tick a step, reorder missions, tick a mission, set a due date, add a mission offline that synced once after re-pairing, and the "Nothing scheduled" card (quiet hours moved in the preview copy only).
+- Tests: backend 268 pass (only the 2 known failures); iOS 24 pass.
+
+**Next:** slice F (search, habits and routines).
+
 ## 2026-12-06: Phase 1 slice D (Navigation) built
 
 - Slice C merged (PR #12) after a live backup. The live `chatmessage` and `teamchatmessage` tables gained `client_id`; row counts were unchanged (127 and 94).
