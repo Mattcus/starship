@@ -11,10 +11,19 @@ nonisolated struct CrewInfo: Codable, Hashable, Sendable {
     let color: String?
 }
 
+/// A short fact shown floating inside a room's window on the carousel.
+nonisolated struct Highlight: Codable, Hashable, Sendable {
+    let label: String
+    let value: String
+    let symbol: String?
+    let progress: Int?
+}
+
 nonisolated struct Glance: Codable, Hashable, Sendable {
     let line: String
     let detail: String?
     let badge: Int
+    let highlights: [Highlight]?
 }
 
 nonisolated struct RoomTheme: Codable, Hashable, Sendable {
@@ -48,8 +57,16 @@ nonisolated struct RoomSummary: Codable, Hashable, Identifiable, Sendable {
     var id: String { key }
 }
 
+/// What's on right now: at work, at an event, free time and so on. `until` is when it ends.
+nonisolated struct NowStrip: Codable, Hashable, Sendable {
+    let mode: String
+    let headline: String
+    let until: String?
+}
+
 nonisolated struct CarouselResponse: Codable, Sendable {
     var rooms: [RoomSummary]
+    var now: NowStrip?
 }
 
 // MARK: Bridge
