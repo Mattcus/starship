@@ -362,6 +362,14 @@ final class AppModel {
         return try await api.get("api/v2/search?q=\(encoded)")
     }
 
+    /// A crew member's look: shown everywhere at once, then sent to the ship. Saving the same look twice is harmless.
+    func saveLook(_ id: Int, _ spec: AvatarSpec) async {
+        LookBook.shared.set(spec, for: id)
+        struct Body: Encodable { let spec: AvatarSpec }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/crew/\(id)/look", body: Self.encode(Body(spec: spec))))
+        await flushQueue()
+    }
+
     private struct Order: Encodable { let ids: [Int] }
     private struct NewStep: Encodable { let title: String; let clientId: String }
 

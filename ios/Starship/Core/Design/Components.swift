@@ -34,10 +34,8 @@ struct CrewBubble: View {
     var body: some View {
         ZStack {
             if let crew {
-                Circle().fill(Color(hex: crew.color))
-                Text(String(crew.name.prefix(1)))
-                    .font(.system(size: size * 0.45, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Theme.Palette.background)
+                let look = LookBook.shared.look(for: crew)
+                AvatarView(spec: look, backdrop: Theme.Avatar.backdrop(look, crew: crew))
             } else {
                 Circle().strokeBorder(Theme.Palette.emptySeat, style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
                 Image(systemName: "person.fill").font(.system(size: size * 0.4)).foregroundStyle(Theme.Palette.emptySeat)

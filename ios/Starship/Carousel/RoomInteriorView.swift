@@ -24,7 +24,7 @@ struct RoomInteriorView: View {
                         .frame(width: back.width * 0.9, height: back.height * 0.58, alignment: .top)
                         .position(x: back.midX, y: back.minY + back.height * 0.06 + back.height * 0.29)
                 }
-                CrewSpot(crew: room.crew, size: size.width * 0.14)
+                CrewSpot(crew: room.crew, size: size.width * 0.14, speaking: showsData && room.note != nil)
                     .position(x: size.width * 0.82 + parallax * size.width * 0.04, y: size.height * 0.85)
                 if showsData, room.crew != nil, let note = room.note {
                     NoteBubble(text: note.text, tint: colour)
@@ -210,7 +210,6 @@ nonisolated enum WallPattern {
     }
 }
 
-/// Where the crew member stands: their bubble for now, their character once crew customisation lands.
 /// The crew member's latest word, as a speech bubble pointing down at them.
 private struct NoteBubble: View {
     let text: String
@@ -234,14 +233,23 @@ private struct NoteBubble: View {
     }
 }
 
+/// Where the crew member stands in their room: their bust, smiling when they have something to say.
 private struct CrewSpot: View {
     let crew: CrewInfo?
     let size: CGFloat
+    var speaking = false
 
     var body: some View {
-        VStack(spacing: 2) {
-            CrewBubble(crew: crew, size: size)
-            Ellipse().fill(Theme.Palette.roomShadow.opacity(0.4)).frame(width: size * 0.9, height: size * 0.16)
+        VStack(spacing: -size * 0.12) {
+            if let crew {
+                AvatarView(spec: LookBook.shared.look(for: crew), expression: speaking ? .happy : .neutral)
+                    .frame(width: size * 1.5, height: size * 1.5)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(crew.name), \(crew.role)")
+            } else {
+                CrewBubble(crew: nil, size: size)
+            }
+            Ellipse().fill(Theme.Palette.roomShadow.opacity(0.4)).frame(width: size * 1.1, height: size * 0.18)
         }
     }
 }

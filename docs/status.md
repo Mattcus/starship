@@ -2,6 +2,22 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 1 slice G (crew look) built
+
+- Slice F merged (PR #15) after a live backup. The four habit and routine tables are live and empty; other row counts match the backup.
+- No schema change: looks are saved in the existing `crewmember.avatar_spec` column.
+- `PUT /api/v2/crew/{id}/look` with `{spec}` saves a look. The ship keeps only the known parts (skin, face, hair, hair colour, eyes, brows, eyewear, facial hair, headwear, collar, top colour, background) and refuses anything that isn't a short option name. Setting the same look twice is harmless. `GET /api/v2/crew` now carries each member's `avatar_spec`, as rooms already did.
+- iPhone: a layered vector bust drawn in code (`Crew/Avatar/`), with colours in `Core/Design/AvatarStyle.swift`.
+  - It has four expressions: neutral, happy, focused and surprised.
+  - A crew member with no saved look gets a steady default worked out from their id.
+  - Busts replace the initial bubbles everywhere: crew list, chats and room notes.
+  - Each crew member stands at their spot in their room, smiling when they have a note.
+- Avatar builder: from "Looks" at the top of the Crew screen, or the brush in a crew chat. It has a live preview, an expression picker, a part picker with little previews or swatches, and Randomise. Save shows the look at once everywhere and queues it for the ship, so it works offline.
+- Checked in the simulator against the preview copy: default looks in the Studio and the crew list; randomise, pick a hair style, save; the look reached the ship and shows in the room. Fixed two drawing glitches found there: neighbouring crew got look-alike defaults, and the happy eyes painted over beards.
+- Tests: backend 280 pass (only the 2 known failures); iOS 31 pass.
+
+**Next:** slice H, which needs the paid developer account: install on Marcus's iPhone, push notifications through Apple and Apple Reminders sync. Marcus approves each of those pull requests himself.
+
 ## 2026-12-06: Phase 1 slice F (search, habits and routines) built
 
 - Slice E merged (PR #14) after a live backup.

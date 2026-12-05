@@ -77,6 +77,9 @@ New column, empty by default (migration 0020, additive). The phone's id for a me
 ### `projecttask.position`, `projecttask.client_id`, `missionstep.client_id` (Phase 1, slice E)
 New columns (migration 0021, additive). `position` is Marcus's mission order within a project, 0 by default; lists sort by `position`, then creation, so untouched projects keep their old order. `client_id` is the phone's id for a mission or step added offline, so a resend is saved once.
 
+### `crewmember.avatar_spec` (Phase 1, slice G)
+Existing column, now used. JSON object of option keys: `skin`, `face`, `hair`, `hair_color`, `eyes`, `brows`, `eyewear`, `facial_hair`, `headwear`, `collar`, `collar_color`, `background`. The phone owns the list of options; the ship checks only the shape. Empty (`{}`) means "not built yet"; the phone then draws a steady default from the member's id.
+
 ### `habit`, `habitcheck`, `routine`, `routinerun` (Phase 1, slice F)
 New tables (migration 0022, additive; each made only if missing).
 - `habit`: `id`, `room`, `title`, `cadence` (`daily`, `weekdays`, `x_per_week:1`–`7`), `time_segment` (`morning`, `midday`, `evening`, `wind_down`, `any`), `streak`, `best_streak`, `last_done_on`, `active` (false = put away), `position`, `client_id`, plus the shared fields.
