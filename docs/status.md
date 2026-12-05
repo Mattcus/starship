@@ -2,6 +2,21 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-05: Phase 0 section C (iPhone app) in review
+
+**Done (Claude Code, branch `phase-0/ios`):** items 10–18 of `docs/phase-0.md`.
+- Xcode project `ios/Starship.xcodeproj` (SwiftUI, iOS 26, bundle `com.flammington.starship`, no third-party packages). Debug builds talk to the preview server on `127.0.0.1:8090`; release builds to the Tailscale address.
+- Pairing with the app password → device token in the Keychain; Face ID (or passcode) on every open and after 5 minutes away. Settings lists paired devices with revoke.
+- Carousel of rooms with momentum and snapping, placeholder dioramas, crew bubbles and glances. Arrange sheet (slider button or long-press): reorder, on / dimmed / off, rename; saved to the server.
+- Bridge and room screens from `/api/v2`; module cards reorder on the phone. Missions tick offline and sync later.
+- Every screen opens from the SwiftData cache with an "Updated" stamp and a calm offline banner.
+- Checked in the simulator against a read-only snapshot of the live data: pairing, carousel, Studio, arranging rooms, the Bridge, offline tick then sync. iOS tests pass (3); backend tests 200 pass, the same 2 date-dependent failures as `main`.
+- `preview.sh` can now copy from any database (`STARSHIP_SOURCE_DB`) and opens it read-only.
+
+**Not done yet:** installing on Marcus's iPhone. Xcode has no signing team yet: Marcus signs in with his Apple ID (Xcode → Settings → Accounts) and picks his Personal Team under the Starship target's Signing & Capabilities. The free team means reinstalling every 7 days.
+
+**Next:** Marcus reviews the pull request. Then section D: merge, restart the live service, install the release build on his phone, and he ticks the acceptance checklist.
+
 ## 2026-12-05: Phase 0 section B (server) merged and live
 
 - Marcus approved the dry-run counts and D11; PR Mattcus/starship#2 merged to `main`.
