@@ -217,6 +217,7 @@ class Opportunity(Placed, table=True):
     expected_value_cents: Optional[int] = None
     application_pack: str = ""
     task_id: Optional[int] = None  # The mission made when Marcus activated it.
+    client_id: str = Field(default="", index=True)  # the phone's id for one Marcus added offline, so a resend is saved once
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, quests, rooms, schedule, studio, tools
+from ... import bridge_plan, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, quests, rooms, schedule, shuttle, studio, tools
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Invoice, Nudge, Opportunity, Project,
                        ProjectTask, ReceivedIncome, Room)
 from ..common import session_dep
@@ -155,7 +155,7 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
     if key == "shuttle":
         rows = _open_opportunities(session, today)
         new = sum(row.pipeline_stage == "new" for row in rows)
-        highlights = [_highlight(row.deadline.strftime("Due %-d %b") if row.deadline else (row.pipeline_stage or "Open").capitalize(),
+        highlights = [_highlight(row.deadline.strftime("Due %-d %b") if row.deadline else shuttle.STAGES[shuttle.phone_stage(row)][0],
                                  row.title, "briefcase.fill") for row in rows[:3]]
         return {"line": f"{new} new opportunit{'ies' if new != 1 else 'y'}" if new else f"{len(rows)} open",
                 "detail": f"Top: {rows[0].title}" if rows else "", "badge": new, "highlights": highlights}

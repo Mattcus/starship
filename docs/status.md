@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice A (the Shuttle pipeline) built
+
+- Marcus approved the Phase 2 plan (PR #17 merged) and pre-approved merging slices A–G himself. Telegram is retired (decision D12).
+- **Shuttle on the phone:** the pipeline by stage under the design's names (Found, Shortlisted, Drafting, Sent, Follow-up, Won, Lost, Parked, Closed), each opportunity in full with its next step as one big button, won (with the amount) / didn't happen / park until a date / bring it back, and adding one by hand or filling it in from a link (AI, within the caps; nothing saved until Marcus adds it). Every change shows at once and works offline.
+- **Follow-up rule (no AI):** a week after Sent (or the last follow-up) with no change, "Follow up: …" joins the Bridge's top three, scored and budgeted like everything else. "Followed up" on it restarts the week.
+- Search hits for opportunities now open them. The carousel's Shuttle display uses the new stage names.
+- Server: `backend/app/shuttle.py`, `backend/app/api/v2/shuttle.py`; migration 0023 adds `opportunity.client_id`. Phone: `ios/Starship/Rooms/Shuttle/`.
+- Tests: backend 287 pass (the same 2 known date failures); iPhone 35 pass. Checked in the simulator on a copy of the live data: shortlist → drafting → sent → won, adding one, the board and carousel.
+
+**Next:** slice B (the contact book) on branch `phase-2/contacts`.
+
 ## 2026-12-06: Phase 2 spec written
 
 - Phase 1 slices A–G are merged and live; slice H waits for the paid developer account (the Apple ID name change is still pending).

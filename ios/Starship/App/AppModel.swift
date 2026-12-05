@@ -194,7 +194,7 @@ final class AppModel {
     /// Done, later or skip on one of the top three.
     func answer(_ item: TopItem, _ response: String) async {
         let body = SuggestionAnswer(key: item.key, kind: item.kind, response: response, missionId: item.missionId,
-                                    commitmentId: item.commitmentId, inboxId: item.inboxId)
+                                    commitmentId: item.commitmentId, inboxId: item.inboxId, opportunityId: item.opportunityId)
         enqueue(PendingWrite(method: "POST", path: "api/v2/suggestions/answer", body: Self.encode(body),
                              missionId: response == "done" ? item.missionId : nil))
         await flushQueue()
@@ -368,6 +368,53 @@ final class AppModel {
         struct Body: Encodable { let spec: AvatarSpec }
         enqueue(PendingWrite(method: "PUT", path: "api/v2/crew/\(id)/look", body: Self.encode(Body(spec: spec))))
         await flushQueue()
+    }
+
+    // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
+
+    func addOpportunity(_ new: NewOpportunity) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/shuttle/opportunities", body: Self.encode(new)))
+        await flushQueue()
+    }
+
+    /// Put an opportunity in an open stage: found, shortlisted, drafting, sent or follow_up.
+    func moveOpportunity(_ id: Int, to stage: String) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let to: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/shuttle/opportunities/\(id)/move", body: Self.encode(Body(to: stage))))
+        await flushQueue()
+    }
+
+    /// Won (with what it paid, if known) or lost (rejected, no reply, withdrawn).
+    func opportunityOutcome(_ id: Int, _ outcome: String, valueCents: Int? = nil, note: String = "") async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let outcome: String; let valueCents: Int?; let note: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/shuttle/opportunities/\(id)/outcome",
+                             body: Self.encode(Body(outcome: outcome, valueCents: valueCents, note: note))))
+        await flushQueue()
+    }
+
+    /// Set aside, optionally until a date when it comes back to Found.
+    func parkOpportunity(_ id: Int, until revisitOn: String?, reason: String = "") async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let revisitOn: String?; let reason: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/shuttle/opportunities/\(id)/park",
+                             body: Self.encode(Body(revisitOn: revisitOn, reason: reason))))
+        await flushQueue()
+    }
+
+    func reopenOpportunity(_ id: Int) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/shuttle/opportunities/\(id)/reopen"))
+        await flushQueue()
+    }
+
+    /// Read a public link and suggest the details. Needs the ship (and the AI, within its caps), so it isn't queued.
+    func extractOpportunity(from url: String) async throws -> ExtractedOpportunity {
+        guard let api else { throw APIError.unauthorized }
+        struct Body: Encodable { let sourceUrl: String }
+        let data = try await api.data("api/v2/shuttle/extract", method: "POST", rawBody: Self.encode(Body(sourceUrl: url)), timeout: 60)
+        return try APIClient.decoder.decode(ExtractedOpportunity.self, from: data)
     }
 
     private struct Order: Encodable { let ids: [Int] }

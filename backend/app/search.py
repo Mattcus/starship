@@ -29,6 +29,8 @@ def _route(row: dict) -> str | None:
         return "chat:main" if conversation == "main" else f"chat:{conversation.removeprefix('member-')}"
     if kind == "habit":
         return "habits"
+    if kind == "opportunity":
+        return f"opportunity:{row['id']}"
     return None
 
 
