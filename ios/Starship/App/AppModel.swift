@@ -20,6 +20,7 @@ final class AppModel {
     private(set) var serverURL: URL?
     private var token: String?
     private var backgroundedAt: Date?
+    private let requireUnlock: Bool
     private var isFlushing = false
     private let context: ModelContext
 
@@ -28,6 +29,7 @@ final class AppModel {
     }
 
     init(container: ModelContainer, requireUnlock: Bool = true) {
+        self.requireUnlock = requireUnlock
         context = container.mainContext
         let token = Keychain.read(Self.tokenAccount)
         let serverURL = UserDefaults.standard.string(forKey: Self.serverKey).flatMap(URL.init(string:))
@@ -101,7 +103,7 @@ final class AppModel {
         case .background:
             backgroundedAt = .now
         case .active:
-            if phase == .ready, let backgroundedAt, Date.now.timeIntervalSince(backgroundedAt) > Self.lockAfter {
+            if requireUnlock, phase == .ready, let backgroundedAt, Date.now.timeIntervalSince(backgroundedAt) > Self.lockAfter {
                 phase = .locked
             }
             backgroundedAt = nil
