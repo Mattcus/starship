@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice B (the contact book) built
+
+- **Contacts on the phone:** opened from the Shuttle (the people button). A list with search, each person's role, organisation and when you were last in touch; add by hand, or bring people in from the iPhone's Contacts with Apple's picker (only the people picked are shared, no Contacts permission; bringing the same person in twice saves them once). Nothing is written back to Apple Contacts.
+- **One person:** kind (client, collaborator, press, peer, other), email, links, notes, an "In touch today" button, and their opportunities. Edit sends only what changed.
+- **Who's it with?** on each opportunity links a contact (or changes / clears it). Search hits for contacts now open them.
+- Server: `backend/app/contacts.py`, `backend/app/api/v2/contacts.py`; migration 0024 adds `contact.client_id`. Phone: `ios/Starship/Contacts/`.
+- Tests: backend 290 pass (the same 2 known date failures); iPhone 40 pass. Checked in the simulator: brought in two people from Contacts, marked one in touch, linked her to an opportunity.
+
+**Next:** slice C (drafts and the bio library) on branch `phase-2/drafts`.
+
 ## 2026-12-06: Phase 2 slice A (the Shuttle pipeline) built
 
 - Marcus approved the Phase 2 plan (PR #17 merged) and pre-approved merging slices A–G himself. Telegram is retired (decision D12).
