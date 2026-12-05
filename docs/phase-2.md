@@ -47,38 +47,41 @@
 15. **Chat with the Scout** like the rest of the crew. Its proposals (shortlist this, park that) need Marcus's approval.
 
 ### E. Comms
-16. **Content calendar.** Posts by date across channels (Flammington, YouTube, personal), split into work and brand marketing versus personal. Each post moves from idea → drafting → ready → posted. Posting is done by Marcus outside the app; he ticks it as posted.
-17. **Ideas inbox.** Anything can be flagged "post-worthy": a finished Studio mission or project, an inbox item, or something Marcus types. Clara can suggest ideas too, for Marcus to accept.
-18. **Caption drafts** in Marcus's voice from Clara, within the Claude caps. Never posted by the app.
-19. **Batch content days.** On a free creative day with ideas waiting, a rules-based ghost block offers a content session instead of daily posting pressure.
-20. **Visibility excursions.** Networking, press, interviews, podcasts and showcases from the shared pipeline show in Comms, each with a reason to go, someone to talk to and a topic.
+16. **Channels, set up in the app.** Marcus adds, renames, reorders, pauses or removes channels from the Comms room itself, with no app update. Each channel has a name, a kind (social, video, blog, newsletter, other), whether it's personal or the business, an optional link, and how often he'd like to post. Starting set, while the wider digital rebuild is still being decided:
+    - Instagram: the main social platform;
+    - YouTube: long-form videos;
+    - Marcus Galic blog (personal);
+    - Flammington Studios blog (the business).
+    A removed channel is hidden rather than deleted, so its past posts keep their history.
+17. **Content calendar.** Posts by date across the channels, split into personal versus Flammington Studios. Each post moves from idea → drafting → ready → posted. Posting is done by Marcus outside the app; he ticks it as posted. One idea can be planned for several channels (for example a YouTube video with an Instagram teaser and a blog write-up).
+18. **Ideas inbox.** Anything can be flagged "post-worthy": a finished Studio mission or project, an inbox item, or something Marcus types. Clara can suggest ideas too, for Marcus to accept.
+19. **Caption drafts** in Marcus's voice from Clara, within the Claude caps. Never posted by the app.
+20. **Batch content days.** On a free creative day with ideas waiting, a rules-based ghost block offers a content session instead of daily posting pressure.
+21. **Visibility excursions.** Networking, press, interviews, podcasts and showcases from the shared pipeline show in Comms, each with a reason to go, someone to talk to and a topic.
 
 ### F. Vault: income streams and invoices
-21. **Income streams.** The Day Job (BRX salary), Aspect Visuals hours, freelance, Flammington, and game and creative earnings. Each has a kind (salary, hourly, commission, other), a track and an expected monthly amount. The streams start with no amounts; Marcus fills in the amounts and the Aspect Visuals rate himself on the phone, and screens show "not set yet" until he does. Any stream can be edited, paused or removed, the Day Job included.
-22. **Income received** is logged against a stream (and a project, when there is one). It feeds the existing money tally.
-23. **Invoices** shown as sent, due, paid and overdue. An overdue invoice brings a chase suggestion through the budget. Marking one paid records the income.
-24. **Tax set-aside.** A percentage Marcus sets. Each payment shows how much to put aside, and the Vault shows the running total.
+22. **Income streams.** The Day Job (BRX salary), Aspect Visuals hours, freelance, Flammington, and game and creative earnings. Each has a kind (salary, hourly, commission, other), a track and an expected monthly amount. The streams start with no amounts; Marcus fills in the amounts and the Aspect Visuals rate himself on the phone, and screens show "not set yet" until he does. Any stream can be edited, paused or removed, the Day Job included.
+23. **Income received** is logged against a stream (and a project, when there is one). It feeds the existing money tally.
+24. **Invoices** shown as sent, due, paid and overdue. An overdue invoice brings a chase suggestion through the budget. Marking one paid records the income.
+25. **Tax set-aside.** A percentage Marcus sets. Each payment shows how much to put aside, and the Vault shows the running total.
 
 ### G. Paid hours, commissions and freedom milestones
-25. **Mark work as paid.** Any project or mission can be hourly (with a rate) or a commission or fixed fee, linked to an income stream.
-26. **One-tap timer.** Start it from a paid mission or from "Doing it". Hours can also be added afterwards in two taps. It works offline.
-27. **Commissions.** The fee, the deposit and payment milestones with due dates. Each milestone is an invoice.
-28. **Invoice drafts from hours (rule, no AI).** Unbilled hours and due milestones turn into invoice drafts for Marcus to check and send himself.
-29. **Freedom milestones.** Income outside the day job, averaged over the last three months, against the replacement target from the financial profile. Milestones at 25%, 50%, 75% and 100%, a runway meter (savings Marcus enters ÷ monthly expenses), and a small celebration the first time each milestone is hit. They show in the Vault and as a goal on the Bridge.
+26. **Mark work as paid.** Any project or mission can be hourly (with a rate) or a commission or fixed fee, linked to an income stream.
+27. **One-tap timer.** Start it from a paid mission or from "Doing it". Hours can also be added afterwards in two taps. It works offline.
+28. **Commissions.** The fee, the deposit and payment milestones with due dates. Each milestone is an invoice.
+29. **Invoice drafts from hours (rule, no AI).** Unbilled hours and due milestones turn into invoice drafts for Marcus to check and send himself.
+30. **Freedom milestones.** Income outside the day job, averaged over the last three months, against the replacement target from the financial profile. Milestones at 25%, 50%, 75% and 100%, a runway meter (savings Marcus enters ÷ monthly expenses), and a small celebration the first time each milestone is hit. They show in the Vault and as a goal on the Bridge.
 
 ### H. Needs the paid developer account or the real phone (last)
-30. **Share sheet:** send any link from Safari or another app straight to the Scout.
-31. **Lock-screen timer** (a Live Activity) for paid hours.
-32. **Push notifications** for follow-ups, invoice chases and the weekly digest, riding on Phase 1's push work.
+31. **Share sheet:** send any link from Safari or another app straight to the Scout.
+32. **Lock-screen timer** (a Live Activity) for paid hours.
+33. **Push notifications** for follow-ups, invoice chases and the weekly digest, riding on Phase 1's push work.
 
 ## Data changes (all additive)
-- New tables: `incomestream`, `worklog` (timer and added hours), `contentpost` (content calendar and ideas).
+- New tables: `incomestream`, `worklog` (timer and added hours), `contentchannel` (the channels Marcus sets up), `contentpost` (content calendar and ideas).
 - New nullable columns: `receivedincome.stream_id`; on `project` and `projecttask`, how they are paid (`paid_kind`, rate or fee in cents, `stream_id`); the tax set-aside percentage and savings amount on `financialprofile`.
 - The Scout is a new `crewmember` row in the Shuttle seat.
 - The live database is backed up before each merge, and `docs/data-model.md` documents every change. Nothing is renamed or dropped.
-
-## Question for Marcus (before slice E)
-- **Channels (slice E):** confirm the channel list: Flammington, YouTube, personal, and any others.
 
 ## Acceptance checklist (Marcus ticks these on his phone)
 
@@ -87,7 +90,8 @@
 - [ ] I can add a contact, or bring one in from Apple Contacts, and see their opportunities.
 - [ ] I can get a pitch or cover-letter draft, edit it and copy it. Nothing is ever sent for me.
 - [ ] The Scout has a seat, a look and a weekly digest on Sundays.
-- [ ] Comms shows my content calendar, work and personal, and I can flag ideas from any room.
+- [ ] I can add, change or remove my Comms channels from the app.
+- [ ] Comms shows my content calendar, personal and business, and I can flag ideas from any room.
 - [ ] The Vault shows my income streams, including the Day Job, which I can edit or remove.
 - [ ] I can start a timer on paid work, or add hours afterwards, and turn them into an invoice draft.
 - [ ] I can track a commission's deposit and milestones.
