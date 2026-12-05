@@ -1,4 +1,4 @@
-"""Approval-gated actions for goals, commitments, invoices, opportunities and crew handoffs."""
+"""Approval-gated actions for goals, commitments, invoices, opportunities (adding, shortlisting, parking) and crew handoffs."""
 from datetime import date, datetime, timezone
 
 from sqlmodel import Session, select
@@ -48,6 +48,17 @@ TOOLS = [
             "project_id": {"type": "integer"}, "title": {"type": "string"}, "amount": {"type": "number", "exclusiveMinimum": 0},
             "due_on": {"type": ["string", "null"]}, "issued_on": {"type": ["string", "null"]}, "note": {"type": "string"},
         }, "required": ["project_id", "title", "amount"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
+        "name": "move_opportunity",
+        "description": ("Propose shortlisting an opportunity already in the pipeline, or parking it for now. Use the opportunity id you were given. "
+                        "Marcus approves it. Parking needs a short reason; add revisit_on if it's worth another look later."),
+        "parameters": {"type": "object", "properties": {
+            "opportunity_id": {"type": "integer"},
+            "to": {"type": "string", "enum": ["shortlisted", "parked"]},
+            "reason": {"type": "string", "description": "One short sentence: why."},
+            "revisit_on": {"type": ["string", "null"], "description": "When parked: a date to look again, YYYY-MM-DD"},
+        }, "required": ["opportunity_id", "to", "reason"], "additionalProperties": False},
     }},
 ]
 
@@ -233,6 +244,43 @@ def _apply_add_opportunity(session: Session, args: dict) -> None:
     tools.create_opportunity(session, Opportunity(**data))
 
 
+def _build_move_opportunity(session: Session, args: dict) -> dict:
+    try:
+        item = session.get(Opportunity, int(args.get("opportunity_id")))
+    except (TypeError, ValueError):
+        item = None
+    if item is None:
+        return {"error": "That opportunity isn't in the pipeline. Use an id from the list you were given."}
+    to = args.get("to")
+    if to not in {"shortlisted", "parked"}:
+        return {"error": "Choose shortlisted or parked."}
+    reason = str(args.get("reason", "")).strip()[:300]
+    try:
+        revisit = _date(args.get("revisit_on")) if to == "parked" else None
+    except ValueError:
+        return {"error": "Use YYYY-MM-DD for the date to look again."}
+    if to == "parked" and not reason:
+        return {"error": "Say briefly why it's being parked."}
+    if to == "shortlisted" and item.pipeline_stage == "interested":
+        return {"error": f"'{item.title}' is already shortlisted."}
+    payload = {"opportunity_id": item.id, "to": to, "reason": reason, "revisit_on": revisit.isoformat() if revisit else None}
+    look_again = f", look again {revisit:%d %b}" if revisit else ""
+    verb = "Shortlist" if to == "shortlisted" else "Park"
+    return {"summary": f"{verb}: {item.title}{look_again}" + (f" — {reason}" if reason else ""),
+            "action": {"tool": "move_opportunity", "arguments": payload}}
+
+
+def _apply_move_opportunity(session: Session, args: dict) -> None:
+    from . import applications, shuttle
+    item = session.get(Opportunity, int(args["opportunity_id"]))
+    if item is None:
+        raise ValueError("That opportunity no longer exists.")
+    if args["to"] == "shortlisted":
+        shuttle.move(session, item, "shortlisted")
+    else:
+        applications.not_this_time(session, item, args.get("reason", ""), _date(args.get("revisit_on")))
+
+
 def _build_plan_day(session: Session, args: dict) -> dict:
     from . import day_plan
     return day_plan.build(session, args)
@@ -262,7 +310,7 @@ def _apply_bring_in_crew(session: Session, args: dict) -> None:
 
 
 def register(builders: dict, appliers: dict) -> None:
-    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "bring_in_crew"):
+    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]
     # Plans write to iCloud, so day_plan.resolve applies them rather than an applier here.

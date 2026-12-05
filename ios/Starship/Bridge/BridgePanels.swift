@@ -109,6 +109,8 @@ struct TopThreeCard: View {
         case "inbox": "tray.fill"
         case "warning": "exclamationmark.triangle.fill"
         case "follow_up": "arrow.uturn.forward"
+        case "deadline": "calendar.badge.exclamationmark"
+        case "scout": "binoculars.fill"
         default: "sparkles"
         }
     }

@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlmodel import Session, select
 
 from . import daily_briefings
-from .models import (ChatMessage, ChatThread, Commitment, CrewMember, DailyBriefing, Nudge, Project, ProjectTask,
+from .models import (ChatMessage, ChatThread, Commitment, CrewMember, DailyBriefing, Nudge, Opportunity, Project, ProjectTask,
                      TeamChatMessage)
 
 CREW_NOTE_KINDS = ("crew_review", "follow_up", "meeting")
@@ -69,6 +69,11 @@ def proposal(session: Session, action_text: str) -> dict | None:
         commitment = session.get(Commitment, args.get("commitment_id")) if isinstance(args.get("commitment_id"), int) else None
         title = f"Mark “{commitment.title if commitment else 'a commitment'}” {args.get('status', 'updated')}"
         lines = [args.get("note", "")]
+    elif tool == "move_opportunity":
+        item = session.get(Opportunity, args["opportunity_id"]) if isinstance(args.get("opportunity_id"), int) else None
+        verb = "Shortlist" if args.get("to") == "shortlisted" else "Park"
+        title = f"{verb} {item.title if item else 'an opportunity'}"
+        lines = [args.get("reason", "")[:200], f"Look again {_when(args['revisit_on'])}" if args.get("revisit_on") else ""]
     elif tool == "bring_in_crew":
         title, lines = "Bring other crew into this", [args.get("summary", "")[:200]]
     elif "calendar" in tool or "block" in tool:
@@ -93,7 +98,7 @@ def message_json(session: Session, row, speaker: str) -> dict:
 
 def page_json(session: Session, page: dict, speaker: str | None = None) -> dict:
     return {"messages": [message_json(session, row, speaker or getattr(row, "speaker", "The Crew")) for row in page["messages"]],
-            "has_more": page["has_more"]}
+            "has_more": page["has_more"], "name": speaker or "Everyone"}
 
 
 def sent_with(session: Session, key: str, client_id: str):

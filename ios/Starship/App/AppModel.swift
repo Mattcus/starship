@@ -494,6 +494,16 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: The Scout (Phase 2, slice D)
+
+    /// Bring the Scout aboard, or rename them. Needs the ship (the new crew member's id comes back), so it isn't queued.
+    func chooseScout(_ name: String) async throws -> CrewInfo {
+        guard let api else { throw APIError.unauthorized }
+        struct Body: Encodable { let name: String }
+        let data = try await api.data("api/v2/scout", method: "POST", rawBody: Self.encode(Body(name: name)))
+        return try APIClient.decoder.decode(CrewInfo.self, from: data)
+    }
+
     private struct Order: Encodable { let ids: [Int] }
     private struct NewStep: Encodable { let title: String; let clientId: String }
 

@@ -96,6 +96,9 @@ The phone's id for a contact it adds, so a resent offline add is saved once (mig
 ### `credit.client_id` (Phase 2, slice C)
 The phone's id for a past credit added offline, so a resend is saved once (migration 0025). `use_in_pitches = false` hides a credit from drafts without deleting it. Drafts stay in `opportunity.pitch_draft` and `cover_letter_draft`; the bio library is the existing `userprofile` row. See `backend/app/bio.py`.
 
+### The Scout (Phase 2, slice D)
+No new columns. The Scout is a `crewmember` row with `seat = scout` and `home_room = shuttle`, and `room.crew_member_id` for `shuttle` points at it. Ranking reads `opportunity.score_dimensions` (`financial` ≥ 4 counts as anchor income), then `opportunity_fit_score` (or `fit_score` × 20), then `estimated_effort_hours`. Parking by chat uses the existing close (`closed_reason = not_available`, `revisit_on`). See `backend/app/scout.py`.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

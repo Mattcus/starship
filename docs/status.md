@@ -2,6 +2,19 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice D (the Scout) built
+
+- **The Scout:** a new crew member in the Shuttle seat. Marcus names them ("Name your Scout" card in the Shuttle) and picks a look (tap their face). They stand in the Shuttle room, chat like the rest of the crew, and can be renamed. Only ever one Scout.
+- **Ranking (plain rules):** anchor income first (financial score 4 or 5 out of 5), then fit, then least effort. The Shuttle's top card shows the Scout's five picks with a one-line reason, and the room's "Top:" line uses the same order.
+- **Weekly, quiet:** on Sunday the Bridge may show "<name>'s picks are in". On other days only something closing before next Sunday comes up, and only through the Bridge's normal budget.
+- **Shortlist / park by chat:** the Scout can propose "Shortlist X" or "Park X, look again 1 Mar"; nothing moves until Marcus approves the card. Checked end to end on a copy of the live data with the home model.
+- Also: an empty crew chat now shows the crew member's name as its title (it said "Crew").
+- No schema change: the Scout is a `crewmember` row (seat `scout`, home room `shuttle`) and the Shuttle room's `crew_member_id` points at it.
+- Server: `backend/app/scout.py`, `backend/app/api/v2/scout.py`, `move_opportunity` in `backend/app/crew_actions.py`. Phone: `ios/Starship/Rooms/Shuttle/ScoutCard.swift`, `ScoutModels.swift`.
+- Tests: backend 300 pass (the same 2 known date failures); iPhone 46 pass.
+
+**Next:** slice E (Comms, with channels Marcus can add, change and hide) on branch `phase-2/comms`.
+
 ## 2026-12-06: Phase 2 slice C (drafts and the bio library) built
 
 - **Bio library on the phone** (the book button in the Shuttle): name, short bio, skills, projects and ventures, and how you sound, which is the same profile the web app edits. Plus past credits: add, edit, or hide one from pitches with the eye button (it's kept, just left out of drafts).
