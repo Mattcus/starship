@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 3 extra: the outfit drawn on Marcus's figure
+
+- **Try it on** now shows a full figure of Marcus (his crew-style head) wearing the outfit, above the swipe rows. It changes as he swipes. Shirts get collars and buttons, hoodies hoods, blazers lapels, coats come to the knee, jeans get stitching, sneakers white soles, and so on, all in the piece's colours.
+- **Also shown** small beside today's pick in the Wardrobe, on the Bridge's morning outfit card, and on each saved outfit. The photo squares stay.
+- **How it looks:** a new section in the piece sheet (sleeves, neckline, fit, length, pattern, exact colour) with a live preview. It starts from the usual look for the kind; the Stylist suggests it when tagging a new photo. Plain drawing on the phone, no AI at view time (D20).
+- Fix: Try it on now chooses the first piece in a row that can't be empty, so what's shown is what's logged.
+- Server: `wardrobeitem.look` (migration 0035, checked on a copy of live); the Wardrobe screen sends `look_options`, `look_keys`, `look_defaults`. Phone: `OutfitFigure.swift`, additions in `PieceSheet.swift`, `OutfitCustomiser.swift`, `OutfitPickCard.swift`, `WardrobeRoomView.swift`.
+- Tests: backend 410 pass (the known date failure); iPhone 79 pass. Checked in the simulator: several outfits on the figure, the small figures, and changing a piece's look.
+
 ## 2026-12-07: Phase 3 slice F (wishlist and gap finder) built. Phase 3 A–F done.
 
 - **Gaps (rules, no AI):** once there are 5 accepted pieces, the Wardrobe lists what the closet is missing: no outer layer, nothing for the rain, under 3 warm tops, nothing light for hot days, no smart top or trousers, no dressy shoes, no shoes for the wet, under 2 bottoms. Each has "Add to wishlist" or "Not now" (hides it for 6 months). A gap goes away by itself once a piece fills it.

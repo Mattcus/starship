@@ -20,7 +20,12 @@ struct OutfitPickCard: View {
             }
             Text(context).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             if let main = pick.pick {
-                OutfitRow(outfit: main, size: 76, open: open)
+                HStack(alignment: .top, spacing: Theme.Space.s) {
+                    OutfitFigure(pieces: main.pieces.map(\.item))
+                        .frame(width: 52, height: 114)
+                        .onTapGesture { change(main) }
+                    OutfitRow(outfit: main, size: 76, open: open)
+                }
                 Text(main.reason).font(Theme.Font.body).foregroundStyle(Theme.Palette.textPrimary)
                 ForEach(main.warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
@@ -138,8 +143,11 @@ struct BridgeOutfitRow: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text(outfit.pick.saved.map { "Today's outfit · \($0.name)" } ?? "Today's outfit")
                 .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent)
-            OutfitRow(outfit: outfit.pick, size: 52)
-                .allowsHitTesting(false)
+            HStack(alignment: .top, spacing: Theme.Space.s) {
+                OutfitFigure(pieces: outfit.pick.pieces.map(\.item)).frame(width: 36, height: 79)
+                OutfitRow(outfit: outfit.pick, size: 52)
+            }
+            .allowsHitTesting(false)
             Text(OutfitPickCard.short(outfit.pick.reason, main: nil)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             ForEach(outfit.pick.warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle.fill").font(Theme.Font.caption).foregroundStyle(Theme.Palette.warning)

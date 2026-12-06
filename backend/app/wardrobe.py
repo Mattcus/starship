@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import re
 import os
 import secrets
 from datetime import datetime, timezone
@@ -48,6 +49,61 @@ SEASONS = {"summer": "Summer", "autumn": "Autumn", "winter": "Winter", "spring":
 STATUSES = {"available": "Ready to wear", "wash": "In the wash", "lent": "Lent out", "repair": "Needs repair",
             "removed": "Removed"}
 TAG_STATES = ("needs_tags", "suggested", "confirmed")
+
+# How a piece is drawn on Marcus's figure. Each kind has a usual look; a piece only stores what differs.
+LOOK_OPTIONS: dict[str, dict[str, str]] = {
+    "sleeves": {"none": "No sleeves", "short": "Short", "long": "Long"},
+    "neck": {"crew": "Round", "v": "V-neck", "collar": "Collar", "hood": "Hood", "turtle": "High neck", "lapel": "Lapels"},
+    "fit": {"slim": "Slim", "regular": "Regular", "loose": "Loose"},
+    "length": {"short": "Short", "regular": "Regular", "long": "Long"},
+    "pattern": {"plain": "Plain", "stripes": "Stripes", "check": "Check", "print": "Print"},
+}
+LOOK_KEYS = {"top": ["sleeves", "neck", "fit", "length", "pattern"], "bottom": ["fit", "length", "pattern"],
+             "one_piece": ["sleeves", "neck", "fit", "length", "pattern"], "outer": ["sleeves", "neck", "fit", "length", "pattern"],
+             "shoes": ["pattern"], "accessory": ["pattern"]}
+_BASE_LOOK = {"sleeves": "long", "neck": "crew", "fit": "regular", "length": "regular", "pattern": "plain"}
+_KIND_LOOK: dict[str, dict[str, dict[str, str]]] = {
+    "top": {"t_shirt": {"sleeves": "short"}, "shirt": {"neck": "collar"}, "polo": {"sleeves": "short", "neck": "collar"},
+            "hoodie": {"neck": "hood", "fit": "loose"}, "singlet": {"sleeves": "none"}, "other": {"sleeves": "short"}},
+    "bottom": {"shorts": {"length": "short"}, "trackpants": {"fit": "loose"}},
+    "one_piece": {"overalls": {"sleeves": "none"}, "jumpsuit": {"neck": "collar"}, "suit": {"neck": "lapel"}},
+    "outer": {"jacket": {"neck": "collar"}, "coat": {"neck": "collar", "length": "long"}, "raincoat": {"neck": "hood"},
+              "blazer": {"neck": "lapel", "fit": "slim"}, "vest": {"sleeves": "none", "neck": "v"},
+              "other": {"neck": "collar"}},
+}
+SHADE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def look_defaults() -> dict[str, dict[str, dict[str, str]]]:
+    """The usual look for every kind of piece, per layer, as the phone draws it."""
+    return {layer: {kind: _BASE_LOOK | _KIND_LOOK.get(layer, {}).get(kind, {}) for kind in kinds}
+            for layer, kinds in CATEGORIES.items()}
+
+
+def clean_look(raw, layer: str, category: str) -> dict:
+    """Keep only known keys and values, and only what differs from the kind's usual look. Never raises."""
+    if not isinstance(raw, dict):
+        return {}
+    usual = _BASE_LOOK | _KIND_LOOK.get(layer, {}).get(category, {})
+    out = {key: raw[key] for key, options in LOOK_OPTIONS.items() if raw.get(key) in options and raw[key] != usual[key]}
+    shade = raw.get("shade")
+    if isinstance(shade, str) and SHADE.match(shade):
+        out["shade"] = shade.upper()
+    return out
+
+
+def own_look(item: WardrobeItem) -> dict:
+    try:
+        value = json.loads(item.look or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def full_look(item: WardrobeItem) -> dict:
+    """What the figure draws: the kind's usual look with this piece's own changes on top."""
+    usual = _BASE_LOOK | _KIND_LOOK.get(item.layer, {}).get(item.category, {})
+    return usual | clean_look(own_look(item), item.layer, item.category)
 SCALES = ("warmth", "formality", "comfort")
 
 MAX_PHOTO_BYTES = 4 * 1024 * 1024
@@ -114,6 +170,16 @@ def _check(changes: dict, layer: str) -> None:
             raise ValueError(f"{key.title()} goes from 1 to 5.")
     if changes.get("status") is not None and changes["status"] not in STATUSES:
         raise ValueError("Unknown status.")
+    look = changes.get("look")
+    if look is not None:
+        if not isinstance(look, dict):
+            raise ValueError("The look should be a set of choices.")
+        for key, value in look.items():
+            if key == "shade":
+                if value not in (None, "") and not (isinstance(value, str) and SHADE.match(value)):
+                    raise ValueError("The exact colour should look like #1A2B3C.")
+            elif key not in LOOK_OPTIONS or value not in LOOK_OPTIONS[key]:
+                raise ValueError("Unknown choice for how it looks.")
 
 
 def is_tagged(item: WardrobeItem) -> bool:
@@ -159,7 +225,7 @@ def photo_path(name: str) -> Path | None:
 def add_item(session: Session, *, name: str = "", layer: str = "", category: str = "", colours: list[str] | None = None,
              warmth: int | None = None, formality: int | None = None, rain_ok: bool = False,
              seasons: list[str] | None = None, comfort: int | None = None, favourite: bool = False, notes: str = "",
-             photo: str = "", client_id: str = "") -> WardrobeItem:
+             photo: str = "", client_id: str = "", look: dict | None = None) -> WardrobeItem:
     """Add a piece. Resending the same phone id returns the one already saved (and never stores the photo twice)."""
     if client_id:
         existing = session.exec(select(WardrobeItem).where(WardrobeItem.client_id == client_id)).first()
@@ -168,12 +234,12 @@ def add_item(session: Session, *, name: str = "", layer: str = "", category: str
     if not name.strip() and not photo:
         raise ValueError("Give it a name or a photo.")
     changes = {"layer": layer, "category": category, "colours": colours or [], "seasons": seasons or [],
-               "warmth": warmth, "formality": formality, "comfort": comfort}
+               "warmth": warmth, "formality": formality, "comfort": comfort, "look": look}
     _check(changes, layer)
     item = WardrobeItem(name=name.strip()[:120], layer=layer, category=category, colours=json.dumps(colours or []),
                         warmth=warmth, formality=formality, rain_ok=rain_ok, seasons=json.dumps(seasons or []),
                         comfort=comfort, favourite=favourite, notes=notes.strip()[:2000], client_id=client_id,
-                        room=ROOM, track="life")
+                        room=ROOM, track="life", look=json.dumps(clean_look(look or {}, layer, category)))
     if photo:
         item.photo = save_photo(photo)
     _settle_tags(item)
@@ -200,6 +266,10 @@ def edit_item(session: Session, item: WardrobeItem, changes: dict) -> WardrobeIt
         elif key == "notes":
             value = value.strip()[:2000]
         setattr(item, key, value)
+    if changes.get("look") is not None:
+        item.look = json.dumps(clean_look(changes["look"], item.layer, item.category))
+    elif "category" in changes or "layer" in changes:
+        item.look = json.dumps(clean_look(own_look(item), item.layer, item.category))
     if (changes.get("accept") or any(key in changes for key in ("layer", "category", "warmth", "formality"))
             or item.tag_state != "suggested"):
         _settle_tags(item)
@@ -229,6 +299,7 @@ def item_json(item: WardrobeItem) -> dict:
         "seasons": _list(item.seasons), "comfort": item.comfort, "favourite": item.favourite, "status": item.status,
         "status_label": STATUSES.get(item.status, item.status), "tag_state": item.tag_state, "notes": item.notes,
         "suggested_by_ai": item.tag_state == "suggested" and bool(item.ai_source),
+        "look": full_look(item), "look_own": clean_look(own_look(item), item.layer, item.category),
     }
 
 
@@ -264,6 +335,7 @@ def screen(session: Session) -> dict:
         "wishlist": wardrobe_gaps.wishlist(session),
         "gaps": wardrobe_gaps.gaps(session),
         "layers": LAYERS, "categories": CATEGORIES, "colours": COLOURS, "seasons": SEASONS, "statuses": STATUSES,
+        "look_options": LOOK_OPTIONS, "look_keys": LOOK_KEYS, "look_defaults": look_defaults(),
     }
 
 

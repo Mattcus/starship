@@ -42,6 +42,7 @@ struct PieceSheet: View {
                     if !ready { Text("Fill in the layer, kind, warmth and dressiness so it can go into outfit picks.") }
                 }
                 Section("Colours") { colourGrid }
+                if !lookKeys.isEmpty { lookSection }
                 Section {
                     ForEach(Wardrobe.scales, id: \.key) { scale in scaleRow(scale) }
                     Toggle("Good in the rain", isOn: $draft.rainOk)
@@ -82,6 +83,66 @@ struct PieceSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+
+    // MARK: How it looks on his figure
+
+    private var lookKeys: [String] { draft.layer.isEmpty ? [] : (screen.lookKeys?[draft.layer] ?? []) }
+
+    /// The piece as it'll be drawn, from the sheet's current choices.
+    private var previewItem: WardrobeItem { draft.preview(in: screen, id: -1) }
+
+    private var lookSection: some View {
+        Section {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                OutfitFigure(pieces: [previewItem], defaults: screen.lookDefaults)
+                    .frame(width: 64, height: 140)
+                    .padding(Theme.Space.xs)
+                    .background(Theme.Palette.background.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+                VStack(spacing: Theme.Space.xs) {
+                    ForEach(lookKeys, id: \.self) { key in lookPicker(key) }
+                    shadeRow
+                }
+            }
+        } header: {
+            Text("How it looks")
+        } footer: {
+            Text("For the drawing of you in Try it on. It starts from the usual look for the kind of piece.")
+        }
+    }
+
+    private static let lookTitles = ["sleeves": "Sleeves", "neck": "Neckline", "fit": "Fit", "length": "Length", "pattern": "Pattern"]
+    private static let lookOrder: [String: [String]] = [
+        "sleeves": ["none", "short", "long"], "neck": ["crew", "v", "collar", "hood", "turtle", "lapel"],
+        "fit": ["slim", "regular", "loose"], "length": ["short", "regular", "long"], "pattern": ["plain", "stripes", "check", "print"],
+    ]
+
+    private func lookPicker(_ key: String) -> some View {
+        let usual = screen.lookDefaults?[draft.layer]?[draft.category]?[key] ?? Garment.usual[key] ?? ""
+        let choices = Self.lookOrder[key] ?? Array((screen.lookOptions?[key] ?? [:]).keys).sorted()
+        return Picker(Self.lookTitles[key] ?? key, selection: Binding(
+            get: { draft.look[key] ?? usual },
+            set: { value in draft.look[key] = value == usual ? nil : value })) {
+            ForEach(choices, id: \.self) { choice in Text(screen.lookOptions?[key]?[choice] ?? choice).tag(choice) }
+        }
+    }
+
+    private var shadeRow: some View {
+        HStack {
+            ColorPicker("Exact colour", selection: Binding(
+                get: { draft.look["shade"].map { Color(hex: $0, fallback: Theme.Palette.metal) } ?? Garment(previewItem).main },
+                set: { draft.look["shade"] = Self.hex($0) }), supportsOpacity: false)
+            if draft.look["shade"] != nil {
+                Button("Reset") { draft.look["shade"] = nil }.font(Theme.Font.caption)
+            }
+        }
+    }
+
+    static func hex(_ colour: Color) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(colour).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func byte(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(r), byte(g), byte(b))
     }
 
     private var ready: Bool {
