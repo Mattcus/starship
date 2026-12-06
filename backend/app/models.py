@@ -53,6 +53,11 @@ class Project(Placed, table=True):
     pinned_task_id: Optional[int] = None  # A mission Marcus chose as this quest's objective.
     target_cents: Optional[int] = None
     target_period: str = "total"  # total or monthly
+    # Phase 2 slice G: how this work is paid. "" = not paid (or, on a mission, paid as its project is), hourly, fixed or commission.
+    paid_kind: str = ""
+    rate_cents: Optional[int] = None  # hourly rate
+    fee_cents: Optional[int] = None  # fixed fee or commission fee
+    stream_id: Optional[int] = None  # the income stream it pays into (a plain id: income streams already point at projects)
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
@@ -110,6 +115,7 @@ class Invoice(Placed, table=True):
     stream_id: Optional[int] = Field(default=None, foreign_key="incomestream.id", index=True)
     client_id: str = Field(default="", index=True)
     chased_on: Optional[date] = None
+    kind: str = ""  # Phase 2 slice G: "" (typed), hours (drafted from logged hours) or milestone (a commission's payment step)
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
@@ -139,6 +145,11 @@ class ProjectTask(Placed, table=True):
     # Marcus's own order within the project (0 = never reordered: falls back to the order they were added).
     position: int = 0
     client_id: str = ""  # the phone's id for a mission added offline, so a resend is saved once
+    # Phase 2 slice G: how this work is paid. "" = not paid (or, on a mission, paid as its project is), hourly, fixed or commission.
+    paid_kind: str = ""
+    rate_cents: Optional[int] = None  # hourly rate
+    fee_cents: Optional[int] = None  # fixed fee or commission fee
+    stream_id: Optional[int] = None  # the income stream it pays into (a plain id: income streams already point at projects)
 
 
 class MissionStep(SQLModel, table=True):
@@ -588,6 +599,8 @@ class FinancialProfile(SQLModel, table=True):
     pace_start_cents: Optional[int] = None
     pace_start_on: Optional[date] = None
     tax_set_aside_percent: Optional[float] = None  # Phase 2 slice F: share of outside income to put aside for tax
+    savings_cents: Optional[int] = None  # Phase 2 slice G: savings Marcus enters, for the runway meter
+    freedom_hits: str = ""  # Phase 2 slice G: JSON {"25": "2026-12-06", ...}, when each freedom milestone was first reached
     updated_at: datetime = Field(default_factory=now_utc)
 
 
@@ -781,3 +794,26 @@ class IncomeStream(Placed, table=True):
     tags: str = ""
     source: str = "phone"
 
+
+
+class WorkLog(Placed, table=True):
+    """Time on paid work (Phase 2, slice G): a timer run or hours added afterwards.
+
+    A running timer has `started_at` and no `ended_at`. `rate_cents` is the hourly rate when the time was logged,
+    so a later rate change never rewrites what's owed. `invoice_id` is set once the hours are on an invoice draft.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="project.id", index=True)
+    task_id: Optional[int] = Field(default=None, foreign_key="projecttask.id", index=True)
+    started_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
+    minutes: int = 0
+    worked_on: date = Field(index=True)
+    rate_cents: Optional[int] = None
+    note: str = ""
+    invoice_id: Optional[int] = Field(default=None, foreign_key="invoice.id", index=True)
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

@@ -13,6 +13,10 @@ nonisolated struct VaultScreen: Codable, Hashable, Sendable {
     var payments: [VaultPayment]
     var tax: TaxInfo
     var projects: [ProjectChoice]
+    // Phase 2 slice G. Optional, so a Vault cached by an older build still opens.
+    var work: WorkState?
+    var commissions: [CommissionInfo]?
+    var freedom: FreedomInfo?
 }
 
 nonisolated struct VaultSummary: Codable, Hashable, Sendable {
@@ -64,6 +68,7 @@ nonisolated struct VaultInvoice: Codable, Hashable, Identifiable, Sendable {
     var note: String
     var paidOn: String?
     var setAsideCents: Int?
+    var kind: String? = nil  // "", hours (drafted from logged hours) or milestone (a commission's payment step)
 }
 
 nonisolated struct VaultPayment: Codable, Hashable, Identifiable, Sendable {
@@ -282,7 +287,7 @@ enum Vault {
         switch invoice.state {
         case "overdue": "\(invoice.overdueDays) day\(invoice.overdueDays == 1 ? "" : "s") overdue"
         case "paid": "Paid \(day(invoice.paidOn, today: today).lowercased())"
-        case "draft": "Not sent yet"
+        case "draft": "Not sent yet" + (invoice.dueOn.map { " · due \(day($0, today: today).lowercased())" } ?? "")
         default: invoice.dueOn.map { "Due \(day($0, today: today).lowercased())" } ?? "No due date"
         }
     }

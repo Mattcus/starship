@@ -2,6 +2,19 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice G (paid work and freedom) built
+
+- **How it's paid:** any project (and any one mission) can be hourly, fixed fee or commission, with a rate or fee and the income stream it pays into. Set it on the project screen ("How it's paid"), or a mission's long-press menu.
+- **Timer:** "Start timer" on an hourly project or mission, or "Doing it" on the Bridge's Now card when that mission is paid hourly. A bar at the top shows the clock with Stop. It runs on the phone, so it works offline. Starting a new one stops the old one.
+- **Add hours afterwards:** "Add hours" → tap 30 min / 1h / 1h 30 / 2h / 3h / 4h and it's saved (or pick a time and date). Remove from the Vault's Paid work list (long press).
+- **Invoice drafts by rule:** "Make invoice draft" turns unbilled hours into a draft at the rate. After 14 days unbilled, the Bridge offers "Bill <project>"; Done makes the draft. Marcus checks and sends invoices himself.
+- **Commissions:** set the fee, then add the deposit and milestones; each is an invoice draft. The Vault shows paid / planned / not yet planned. A milestone due within 3 days comes up on the Bridge as "Send invoice: …".
+- **Freedom:** outside income (3-month average) against the $6,000 target, with stars at 25/50/75/100% and a celebration the first time each is reached. Add savings for the runway (savings ÷ monthly expenses). In the Vault ("Change" sets target, savings and expenses) and as a card on the Bridge, replacing the old income goal there.
+- Server: `backend/app/paid_work.py`, `backend/app/api/v2/work.py`; migration 0028. Phone: `ios/Starship/Rooms/Vault/PaidWorkModels.swift`, `PaidWorkViews.swift`, plus the project screen and Bridge. Decision D14.
+- Tests: backend 324 pass (the same 2 known date failures); iPhone 57 pass. Checked in the simulator on a copy of the live data: set Bravado Score to $65/hour, ran the timer, added an hour in two taps, Done on "Bill Bravado Score" made a $195 draft, set savings and saw a 5-month runway.
+
+**Next:** slice H, which needs the paid developer account and Marcus's go-ahead.
+
 ## 2026-12-06: Phase 2 slice F (Vault) built
 
 - **The Vault room** opens from the carousel: this month's outside income with a 3-month average, open invoices, income streams, money in, and the tax set-aside.

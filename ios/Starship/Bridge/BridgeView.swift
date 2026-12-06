@@ -42,6 +42,11 @@ struct BridgeView: View {
                 loader.update { $0.context?.choose(option) }
                 Task { await app.setDayType(option?.key, for: bridge.context?.date ?? bridge.date); await afterWrite() }
             },
+            doingIt: { item in
+                guard let project = item.questId else { return }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                Task { await app.startTimer(projectId: project, taskId: item.missionId, title: item.title) }
+            },
             answer: { item, response in
                 withAnimation(.snappy) { loader.update { $0.topThree?.removeAll { $0.key == item.key } } }
                 Task { await app.answer(item, response); await afterWrite() }
@@ -72,6 +77,8 @@ struct BridgeView: View {
 
 struct BridgeActions {
     var chooseDayType: (DayOverrideOption?) -> Void = { _ in }
+    /// "Doing it" on a paid hourly mission: starts the timer.
+    var doingIt: (NowItem) -> Void = { _ in }
     var answer: (TopItem, String) -> Void = { _, _ in }
     var tickInbox: (InboxEntry) -> Void = { _ in }
     var moveInbox: (InboxEntry, String) -> Void = { _, _ in }
@@ -90,10 +97,13 @@ struct BridgeContent: View {
                 DayCard(context: context, choose: actions.chooseDayType)
             }
 
+            TimerBar()
+
             Card(tint: Theme.Palette.surfaceRaised) {
                 SectionTitle(text: bridge.now.headline)
                 if let primary = bridge.now.primary {
                     nowRow(primary, prominent: true)
+                    doingIt(primary)
                 } else {
                     Text("Nothing pressing. Enjoy it.").font(Theme.Font.heading)
                 }
@@ -151,6 +161,11 @@ struct BridgeContent: View {
                     Label(item.title, systemImage: item.status == "done" ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(item.status == "done" ? Theme.Palette.textFaint : Theme.Palette.textPrimary)
                 }
+            }
+
+            if let freedom = bridge.freedom, freedom.targetCents != nil {
+                NavigationLink(value: "vault") { FreedomGoalCard(freedom: freedom) }
+                    .buttonStyle(.plain)
             }
 
             if !bridge.goals.isEmpty {
@@ -218,6 +233,23 @@ struct BridgeContent: View {
         }
     }
 
+    /// "Doing it" starts the timer on paid hourly work, or opens the mission's project.
+    @ViewBuilder private func doingIt(_ item: NowItem) -> some View {
+        if item.missionId != nil, let project = item.questId {
+            HStack {
+                if item.timer == true {
+                    Button { actions.doingIt(item) } label: { Label("Doing it", systemImage: "play.fill") }
+                        .buttonStyle(.borderedProminent).tint(Theme.Palette.accent).foregroundStyle(Theme.Palette.background)
+                } else {
+                    NavigationLink(value: ProjectRoute.value(for: project)) { Label("Doing it", systemImage: "arrow.right") }
+                        .buttonStyle(.bordered).tint(Theme.Palette.accent)
+                }
+            }
+            .font(Theme.Font.bodyStrong)
+            .padding(.top, Theme.Space.xs)
+        }
+    }
+
     private func stat(title: String, value: String, symbol: String) -> some View {
         Card {
             Label(title, systemImage: symbol).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
@@ -266,5 +298,28 @@ struct HabitsNowCard: View {
                 Text("\(habits.laterToday) more later today").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
             }
         }
+    }
+}
+
+/// The freedom milestones as the Bridge's income goal: how far outside income is towards replacing the day job.
+struct FreedomGoalCard: View {
+    let freedom: FreedomInfo
+
+    var body: some View {
+        Card {
+            HStack {
+                SectionTitle(text: "Freedom")
+                Spacer()
+                Image(systemName: RoomArt.symbol(for: "vault")).font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(freedom.percent ?? 0)%").font(Theme.Font.heading).foregroundStyle(Theme.Palette.accent)
+                Text("of the day job replaced · \(Vault.money(freedom.currentCents)) of \(Vault.money(freedom.targetCents ?? 0)) a month")
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+            }
+            FreedomMeter(freedom: freedom)
+            FreedomMarks(freedom: freedom)
+        }
+        .contentShape(Rectangle())
     }
 }
