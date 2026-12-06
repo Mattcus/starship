@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 3 slice C (Melbourne weather) built
+
+- **Forecast on the ship:** the server fetches Melbourne's forecast from Open-Meteo at 5:30 each morning, and tops it up at most once an hour when a screen asks and it's over an hour old. Screens read the cache and never wait. Only the rough location (-37.81, 144.96) is sent.
+- **What it gives:** high and low, the chance of rain (all day and while he's out, 7am–7pm), rain amount, wind, and the feels-like temperature heading out (7–9am), coming home (5–7pm) and the coldest while out. No forecast: the last one from up to 3 days ago, or the season, and it says which.
+- **On the phone:** a weather card at the top of the Wardrobe. After 7pm it shows tomorrow, since that's what he'll dress for next.
+- **For later rooms:** `GET /api/v2/weather` (the Bridge, the morning brief, Gym, Quarters).
+- Server: `backend/app/weather.py`, `weathercache` table (migration 0031). Phone: `Core/Weather/Weather.swift`. Tests never touch the network (`STARSHIP_WEATHER=off` in tests, with a stand-in reply where needed); one real reply was checked by hand.
+- Tests: backend 368 pass (the same 2 known date failures); iPhone 63 pass. Checked in the simulator against the real Melbourne forecast.
+
+**Next:** slice D (the outfit engine, no AI) on `phase-3/outfits`.
+
 ## 2026-12-06: Phase 3 slice B (Sasha tags clothes from photos) built
 
 - **In the background:** when a photo arrives without tags, Sasha fills in a name, layer, kind, colours, warmth, dressiness, comfort, rain and seasons. Never while Marcus waits: right after the photo arrives, and every 15 minutes for anything left over.

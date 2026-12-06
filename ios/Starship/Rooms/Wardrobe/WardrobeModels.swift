@@ -11,6 +11,7 @@ nonisolated struct WardrobeScreen: Codable, Hashable, Sendable {
     var colours: [String: String]
     var seasons: [String: String]
     var statuses: [String: String]
+    var weather: WeatherForecast?  // today's Melbourne forecast (slice C); missing in an older cached copy
 }
 
 nonisolated struct WardrobeCounts: Codable, Hashable, Sendable {

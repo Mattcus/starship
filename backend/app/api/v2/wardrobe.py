@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from ... import wardrobe, wardrobe_tagging
+from ... import wardrobe, wardrobe_tagging, weather
 from ...models import WardrobeItem
 from ..common import session_dep
 from .auth import require_device
@@ -59,7 +59,9 @@ def _item(session: Session, item_id: int) -> WardrobeItem:
 
 
 @router.get("/api/v2/wardrobe")
-def get_wardrobe(session: Session = Depends(session_dep)):
+def get_wardrobe(background: BackgroundTasks, session: Session = Depends(session_dep)):
+    if weather.needs_refresh(session):
+        background.add_task(weather.refresh_job)
     return wardrobe.screen(session)
 
 

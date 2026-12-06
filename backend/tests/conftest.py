@@ -21,6 +21,7 @@ db.init_db()
 def nothing_leaves_the_machine(monkeypatch):
     """Tests never reach the real Anthropic API or a real device; a test that needs a key sets a fake one."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("STARSHIP_WEATHER", "off")  # a test that fetches weather turns it on with a stand-in reply
 
     def no_push(*args, **kwargs):
         raise AssertionError("A test tried to send a real push notification.")

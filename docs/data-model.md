@@ -114,6 +114,9 @@ The closet (migration 0029). `name`, `photo` (file name under `media/wardrobe/`,
 ### `wardrobeitem.ai_attempts`, `ai_source`, `ai_tried_at` (Phase 3, slice B)
 Migration 0030. How many times the Stylist has tried to tag the piece from its photo (stops at 3), which model suggested the tags (`claude` or `ollama:<model>`, "" if none), and when it last tried. Claude calls are recorded in `claudeusage` with reason `wardrobe tagging`.
 
+### `weathercache` (Phase 3, slice C)
+Migration 0031. One row per Melbourne forecast day (`forecast_date`, YYYY-MM-DD), replaced by newer fetches: `source` (open-meteo), `summary` (JSON: label, symbol, high, low, rain_chance, rain_mm, wind_kmh, feels_morning, feels_evening, coldest_out, warmest_out, rain_out), `hourly` (JSON list of hours: time, temp, feels, rain_chance, wind, code), `fetched_at`. Not Marcus's data; safe to refetch. See `backend/app/weather.py`.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

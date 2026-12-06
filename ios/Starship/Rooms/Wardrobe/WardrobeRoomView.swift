@@ -72,6 +72,7 @@ struct WardrobeRoomView: View {
     // MARK: Sections
 
     @ViewBuilder private func content(_ screen: WardrobeScreen) -> some View {
+        if let weather = screen.weather { WeatherCard(forecast: weather) }
         summary(screen)
         if screen.items.isEmpty {
             emptyCloset
