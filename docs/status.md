@@ -2,9 +2,9 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
-## 2026-12-07: Phase 4 spec drafted
+## 2026-12-07: Phase 4 spec approved
 
-- `docs/phase-4.md`: Gym, Kitchen and Observatory in slices A–I (Observatory first). Waiting for Marcus to approve it and answer its five questions. No Phase 4 code yet.
+- `docs/phase-4.md`: Gym, Kitchen and Observatory in slices A–I (Observatory first). Approved by Marcus with his answers recorded in it. Slices A–H merge automatically one after another. Next: slice A on `phase-4/calm`.
 
 ## 2026-12-07: Phase 3 extra: the outfit drawn on Marcus's figure
 

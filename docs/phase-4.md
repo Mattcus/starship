@@ -1,6 +1,6 @@
 # Phase 4 — Gym, Kitchen and Observatory: "look after the body and the head"
 
-**Status: draft for Marcus to approve.** Nothing is built until he does. The questions at the end have a suggested answer each; anything he doesn't change goes ahead as suggested.
+**Status: approved by Marcus on 2026-12-07** (answers below). Slices A–H merge automatically, one after another; slice I waits for the paid account.
 
 **Goal:** three rooms that run on plain rules day to day, the same way the Wardrobe does. The Observatory is a calm room for mood, rest and reflection, home of the Wellbeing Officer. The Kitchen has a daily kilojoule gauge that fills as Marcus logs food. The Gym plans workouts around his free time and recovery, logs them, and suggests the next weight. AI helps with setup (writing the training plan, reading a meal photo) and chat; it never runs the day.
 
@@ -14,7 +14,7 @@
 
 **Out of scope:**
 - the meal-plan → grocery list sharing with the Quarters' shopping (Phase 5; the Kitchen keeps its own list for now);
-- progress photos (unless Marcus says yes below);
+- progress photos (Marcus said no);
 - voice notes in the captain's log (he types);
 - Siri, widgets and Live Activities (Phase 6 or the paid list);
 - final diorama art.
@@ -57,6 +57,7 @@ The Observatory goes first: it needs no Apple Health and is useful straight away
 
 ### G. Gym: the build tracker
 21. **Build tracker** on a game-style scale (average → athletic → muscular), from tape measurements, key lifts and consistency, all entered or logged in the app. Shows a trend, not a daily judgement.
+21a. **An estimate from those numbers** (plain formulas, clearly labelled as a guess): body fat from waist, neck and height (the US Navy tape method), lean mass and a lean-mass index from that plus weight and height, and strength as key lifts against body weight.
 22. Workouts count toward the wins log and the Health goal on the Bridge.
 
 ### H. The Apple Watch workout app (simulator)
@@ -73,7 +74,14 @@ The Observatory goes first: it needs no Apple Health and is useful straight away
 - New fields on the financial-style profile for the energy budget (or a small `energyprofile` table).
 - Backed up before every merge; documented in `docs/data-model.md`. Nothing is renamed or dropped.
 
-## Questions for Marcus (suggested answer in bold)
+## Marcus's answers (2026-12-07)
+1. Order: Observatory, then Kitchen, then Gym.
+2. Kilojoule budget: worked out from height, weight, age and activity, with a manual override.
+3. Build tracker: tape measurements and lifts, plus an estimate from those with weight and height (21a). No progress photos.
+4. Training: set up with the Coach in chat.
+5. Merge each slice (A–H) and move to the next automatically.
+
+## The questions as asked (suggested answer in bold)
 1. **Order:** **Observatory first, then Kitchen, then Gym**, or start with the Gym or Kitchen?
 2. **Kilojoule base budget:** **worked out from height, weight, age and activity (he can override it)**, or he just types the number Lifesum gives him?
 3. **Build tracker:** **tape measurements and lifts only**, or progress photos too (the design doc's open question)?
