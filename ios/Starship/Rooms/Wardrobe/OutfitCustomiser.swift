@@ -9,9 +9,9 @@ struct CustomiserStart: Identifiable, Hashable {
     var name = ""
 }
 
-/// The character customiser: Marcus with the outfit on, one layer per row. Swipe a layer to try another piece; the
+/// The character customiser: Marcus's figure with the outfit on (drawn, `OutfitFigure`), one layer per row below. Swipe a layer to try another piece; the
 /// ship checks the reason and warnings straight away. "Wearing this" logs it; "Save" names it for another day.
-/// The pieces are photo cards for now; real cut-outs wait for the real camera (paid-account list, item 24).
+/// The rows keep the real photos; the figure is the drawn version of the same pieces.
 struct OutfitCustomiser: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -30,17 +30,23 @@ struct OutfitCustomiser: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: Theme.Space.s) {
-                    AvatarView(spec: AvatarSpec().resolved(seed: Self.captainSeed))
-                        .frame(width: 92, height: 92)
-                        .padding(.bottom, -Theme.Space.s)
-                    ForEach(rows, id: \.slot) { row in
-                        LayerPager(row: row, items: itemsById, selection: binding(for: row.slot))
+            VStack(spacing: 0) {
+                // Him with the outfit on, always in view while he swipes the rows below.
+                OutfitFigure(pieces: itemIds.compactMap { itemsById[$0] }, defaults: screen.lookDefaults)
+                    .frame(height: 230)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.Space.s)
+                    .background(Theme.Palette.surfaceRaised.opacity(0.5))
+                    .animation(.snappy, value: itemIds)
+                ScrollView {
+                    VStack(spacing: Theme.Space.s) {
+                        ForEach(rows, id: \.slot) { row in
+                            LayerPager(row: row, items: itemsById, selection: binding(for: row.slot))
+                        }
+                        verdict
                     }
-                    verdict
+                    .padding(Theme.Space.m)
                 }
-                .padding(Theme.Space.m)
             }
             .background(Theme.Palette.background)
             .navigationTitle(start.name.isEmpty ? "Try it on" : start.name)
@@ -125,6 +131,12 @@ struct OutfitCustomiser: View {
         guard chosen.isEmpty else { return }
         for id in start.itemIds {
             if let item = itemsById[id], Self.slots.contains(item.layer), chosen[item.layer] == nil { chosen[item.layer] = id }
+        }
+        // A row that can't be left empty shows its first piece, so choose it: what he sees is what he logs.
+        let onePiece = chosen["one_piece"] != nil
+        for row in rows where !row.optional && chosen[row.slot] == nil {
+            if onePiece, row.slot == "top" || row.slot == "bottom" { continue }
+            chosen[row.slot] = row.ids.first
         }
     }
 

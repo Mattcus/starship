@@ -338,6 +338,9 @@ struct WardrobeRoomView: View {
                             }
                         }
                         HStack(spacing: Theme.Space.xs) {
+                            OutfitFigure(pieces: outfit.pieces.map(\.item), defaults: loader.value?.lookDefaults)
+                                .frame(width: 26, height: 57)
+                                .padding(.trailing, Theme.Space.xs)
                             ForEach(outfit.pieces, id: \.item.id) { piece in
                                 Color.clear.frame(width: 44, height: 44)
                                     .overlay { WardrobePhotoView(path: piece.item.photo, clientId: piece.item.clientId, layer: piece.item.layer) }

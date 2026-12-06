@@ -51,6 +51,14 @@ TOOL = {
             "comfort": {"type": "integer", "minimum": 1, "maximum": 5},
             "rain_ok": {"type": "boolean"},
             "seasons": {"type": "array", "items": {"type": "string", "enum": list(wardrobe.SEASONS)}},
+            "look": {
+                "type": "object",
+                "description": "How to draw it on a simple figure.",
+                "properties": {
+                    **{key: {"type": "string", "enum": list(options)} for key, options in wardrobe.LOOK_OPTIONS.items()},
+                    "shade": {"type": "string", "description": "The main colour as a hex code, e.g. #2A3858."},
+                },
+            },
         },
         "required": ["name", "layer", "category", "colours", "warmth", "formality"],
     },
@@ -67,6 +75,8 @@ def _prompt() -> str:
         "Formality 1 = lounge or gym, 2 = casual, 3 = smart casual, 4 = smart, 5 = formal. "
         "Comfort 1 = stiff, 5 = very comfy. rain_ok only for things that keep rain off or don't mind getting wet. "
         "Seasons: leave empty if it suits any time of year. Colours: the main one to three, or 'pattern' for a busy print. "
+        "Look: sleeves, neckline, fit, length (short = shorts or cropped, long = long coat), pattern, and the main "
+        "colour as a hex shade, so the piece can be drawn on a simple figure. "
         "If you can't see a piece of clothing, still answer with your best guess and an empty name."
     )
 
@@ -128,6 +138,9 @@ def apply_suggestion(session: Session, item: WardrobeItem, raw: dict, source: st
     seasons = [s for s in dict.fromkeys(raw.get("seasons") or []) if s in wardrobe.SEASONS]
     if not wardrobe._list(item.seasons) and seasons and len(seasons) < len(wardrobe.SEASONS):
         item.seasons, filled = json.dumps(seasons), True
+    if filled and not wardrobe.own_look(item):
+        # The look only rides along with real tags; on its own it isn't worth a suggestion.
+        item.look = json.dumps(wardrobe.clean_look(raw.get("look"), item.layer, item.category))
     if filled:
         item.tag_state, item.ai_source = "suggested", source
     item.updated_at = datetime.now(timezone.utc)

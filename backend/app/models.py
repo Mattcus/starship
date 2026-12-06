@@ -847,6 +847,7 @@ class WardrobeItem(Placed, table=True):
     ai_attempts: int = 0  # how many times the Stylist has tried to tag it from the photo (slice B; stops at 3)
     ai_source: str = ""  # which model suggested the tags, e.g. "claude" or "ollama:qwen3.5:9b"
     ai_tried_at: Optional[datetime] = None
+    look: str = "{}"  # how it's drawn on his figure: only what differs from its kind's usual look (JSON)
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""

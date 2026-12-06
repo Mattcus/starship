@@ -16,6 +16,9 @@ nonisolated struct WardrobeScreen: Codable, Hashable, Sendable {
     var saved: [SavedOutfit]?  // outfits Marcus saved and named (slice E)
     var wishlist: [WishlistItem]?  // pieces he wants (slice F)
     var gaps: [WardrobeGap]?  // what the closet is missing, by rules (slice F)
+    var lookOptions: [String: [String: String]]?  // how a piece can be drawn on his figure, and the words for it
+    var lookKeys: [String: [String]]?  // which of those choices each layer has
+    var lookDefaults: [String: [String: [String: String]]]?  // the usual look for each kind of piece
 }
 
 nonisolated struct WardrobeCounts: Codable, Hashable, Sendable {
@@ -53,6 +56,8 @@ nonisolated struct WardrobeItem: Codable, Hashable, Identifiable, Sendable {
     var tagState: String
     var notes: String
     var suggestedByAi: Bool? = false
+    var look: [String: String]?  // how it's drawn on his figure, usual look included
+    var lookOwn: [String: String]?  // only what differs from its kind's usual look
 
     var needsTags: Bool { tagState != "confirmed" }
     var isSuggested: Bool { tagState == "suggested" }
@@ -78,6 +83,7 @@ nonisolated struct NewWardrobeItem: Codable, Hashable, Sendable {
     var notes = ""
     var photo = ""
     var clientId = UUID().uuidString
+    var look: [String: String] = [:]
 }
 
 /// A change to a piece. Only what's set is sent.
@@ -94,6 +100,7 @@ nonisolated struct WardrobeItemEdit: Encodable, Sendable {
     var favourite: Bool?
     var status: String?
     var notes: String?
+    var look: [String: String]?
     var accept: Bool?  // take the Stylist's suggested tags as they are
 }
 
@@ -140,6 +147,7 @@ struct PieceDraft: Identifiable, Hashable {
     var photoPath: String?
     var clientId: String
     var suggested = false  // the Stylist filled these in; saving accepts them
+    var look: [String: String] = [:]  // his own look choices; anything not set is the kind's usual
 
     init(photo: Data? = nil) {
         clientId = UUID().uuidString
@@ -165,6 +173,7 @@ struct PieceDraft: Identifiable, Hashable {
         photoPath = item.photo
         clientId = item.clientId
         suggested = item.isSuggested
+        look = item.lookOwn ?? [:]
     }
 
     var isNew: Bool { itemId == nil }
@@ -181,13 +190,19 @@ struct PieceDraft: Identifiable, Hashable {
     var newItem: NewWardrobeItem {
         NewWardrobeItem(name: name.trimmingCharacters(in: .whitespaces), layer: layer, category: category, colours: colours,
                         warmth: warmth, formality: formality, rainOk: rainOk, seasons: seasons, comfort: comfort,
-                        favourite: favourite, notes: notes, photo: photo?.base64EncodedString() ?? "", clientId: clientId)
+                        favourite: favourite, notes: notes, photo: photo?.base64EncodedString() ?? "", clientId: clientId,
+                        look: look)
     }
 
     var edit: WardrobeItemEdit {
         WardrobeItemEdit(name: name.trimmingCharacters(in: .whitespaces), layer: layer, category: category, colours: colours,
                          warmth: warmth, formality: formality, rainOk: rainOk, seasons: seasons, comfort: comfort,
-                         favourite: favourite, status: status, notes: notes)
+                         favourite: favourite, status: status, notes: notes, look: look)
+    }
+
+    /// The kind's usual look with his own choices on top, as the figure draws it.
+    func fullLook(in screen: WardrobeScreen) -> [String: String] {
+        (screen.lookDefaults?[layer]?[category] ?? Garment.usual).merging(look) { _, own in own }
     }
 
     /// How the piece shows straight away, before the ship has it (an optimistic add or edit).
@@ -198,6 +213,7 @@ struct PieceDraft: Identifiable, Hashable {
                             photo: photoPath, layer: layer, layerLabel: screen.layers[layer] ?? "Not sorted yet", category: category,
                             categoryLabel: kind, colours: colours, warmth: warmth, formality: formality, rainOk: rainOk,
                             seasons: seasons, comfort: comfort, favourite: favourite, status: status,
-                            statusLabel: screen.statuses[status] ?? status, tagState: complete ? "confirmed" : "needs_tags", notes: notes)
+                            statusLabel: screen.statuses[status] ?? status, tagState: complete ? "confirmed" : "needs_tags", notes: notes,
+                            look: fullLook(in: screen), lookOwn: look)
     }
 }

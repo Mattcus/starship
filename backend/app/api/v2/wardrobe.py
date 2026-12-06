@@ -29,6 +29,7 @@ class NewItem(BaseModel):
     comfort: int | None = None
     favourite: bool = False
     notes: str = Field(default="", max_length=2000)
+    look: dict | None = None  # how it's drawn on his figure; only what differs from its kind
     photo: str = PHOTO_FIELD
     client_id: str = Field(default="", max_length=120)
 
@@ -46,6 +47,7 @@ class ItemChange(BaseModel):
     favourite: bool | None = None
     status: str | None = None
     notes: str | None = Field(default=None, max_length=2000)
+    look: dict | None = None  # replaces the piece's own look choices
     accept: bool | None = None  # Marcus accepts the Stylist's suggested tags as they are
 
 
