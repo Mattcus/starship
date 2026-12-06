@@ -165,6 +165,14 @@ Migration 0039. One thing eaten: `day`, `meal` (breakfast, lunch, dinner, snack)
 ### `recipe` (Phase 4, slice D)
 Migration 0039. A saved meal or recipe: `name`, `items` (JSON list of foods with grams and totals), `serves`, `method`, `archived`. Slice E plans dinners from these.
 
+`meallog` gained (migration 0040, slice E): `photo` (file in `media/kitchen/`), `ai_state` (reading, waiting, ready, failed), `ai_items` (JSON [{name, grams}] the Cook saw), `ai_source`, `ai_attempts`. A photo row stays `status` suggested until he accepts it.
+
+### `mealplan` (Phase 4, slice E)
+Migration 0040. A planned dinner: `day`, `meal` (dinner for now), `recipe_id`, `serves`, `archived`, `created_at`, `updated_at`, plus the shared fields. Clearing a day hides the row.
+
+### `groceryitem` (Phase 4, slice E)
+Migration 0040. A line on the Kitchen's list: `name`, `key` (lower-case name, how plan lines match), `amount` (text, e.g. "450 g"), `grams`, `from_plan` (rebuilt from the dinners) or his own, `ticked`, `archived`, `client_id`, plus the shared fields (`source` phone/plan).
+
 Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "rule:rest".
 
 ### `rule` (Phase 2+, shape now)

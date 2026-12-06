@@ -5,6 +5,8 @@
 - What he eats fills it: his own log, or Apple Health's food energy (so Lifesum keeps working), whichever is more.
 - Light touch: no red and no guilt, just how much room is left in plain words.
 - Food comes from his own foods, recent and favourite ones, saved meals, Open Food Facts search, or a quick add.
+- Slice E: a meal photo becomes a "suggested" entry the Cook reads in the background (kitchen_photo.py); it counts only
+  once accepted. Dinners are planned from saved meals and the grocery list is built from them by plain rules.
 """
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlmodel import Session, select
 
 from . import day_context, health
-from .models import EnergyProfile, Food, MealLog, Recipe, Room
+from .models import EnergyProfile, Food, GroceryItem, MealLog, MealPlan, Recipe, Room
 
 ROOM = "kitchen"
 MEALS = (("breakfast", "Breakfast"), ("lunch", "Lunch"), ("dinner", "Dinner"), ("snack", "Snacks"))
@@ -288,6 +290,236 @@ def entry_json(row: MealLog) -> dict:
             "carbs_g": round(row.carbs_g, 1), "fat_g": round(row.fat_g, 1), "status": row.status, "source": row.source}
 
 
+# ---------------------------------------------------------------- meal photos (slice E)
+
+PORTIONS = (0.25, 3.0)
+SUGGESTION_DAYS = 2
+
+
+def add_photo(session: Session, body: dict, now: datetime | None = None) -> MealLog:
+    """Keep a meal photo as a suggestion that doesn't count yet. Safe to resend (client_id)."""
+    from . import kitchen_photo, wardrobe
+    now = now or _now()
+    client_id = (body.get("client_id") or "").strip()
+    if client_id:
+        seen = session.exec(select(MealLog).where(MealLog.client_id == client_id)).first()
+        if seen:
+            return seen
+    local = now.astimezone(day_context.zone_for(session))
+    meal = body.get("meal") or meal_for(local)
+    if meal not in MEAL_KEYS:
+        raise ValueError("Pick breakfast, lunch, dinner or snacks.")
+    day = body.get("day")
+    day = date.fromisoformat(day) if isinstance(day, str) else day or local.date()
+    name = wardrobe.save_photo(body.get("photo") or "", kitchen_photo.photo_dir())
+    row = MealLog(day=day, meal=meal, name="Meal photo", status="suggested", source="photo", client_id=client_id,
+                  photo=name, ai_state="reading" if kitchen_photo.enabled() else "waiting", room=ROOM, created_at=now)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def accept(session: Session, row: MealLog, portion: float = 1, name: str | None = None, kj: float | None = None) -> MealLog:
+    """Marcus accepts a photo guess: the portion slider scales it (or he types the kJ), and from now on it counts."""
+    if row.status != "suggested":
+        return row  # already accepted (a resend from the queue)
+    if row.ai_state != "ready":
+        raise ValueError("The Cook hasn't read this one yet. Log it by hand instead.")
+    portion = float(portion or 1)
+    if not PORTIONS[0] <= portion <= PORTIONS[1]:
+        raise ValueError("That portion doesn't look right.")
+    if kj is not None:
+        if not 0 < float(kj) <= 40000:
+            raise ValueError("Those kilojoules don't look right.")
+        portion = float(kj) / row.kj if row.kj else 1  # his number wins; the macros follow it
+    for key in ("kj", "protein_g", "carbs_g", "fat_g"):
+        setattr(row, key, getattr(row, key) * portion)
+    if kj is not None:
+        row.kj = float(kj)
+    if row.grams:
+        row.grams = round(row.grams * portion, 1)
+    if name and name.strip():
+        row.name = name.strip()[:200]
+    row.status = "logged"
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def suggestion_json(row: MealLog) -> dict:
+    try:
+        items = json.loads(row.ai_items or "[]")
+    except json.JSONDecodeError:
+        items = []
+    return {**entry_json(row), "photo": f"api/v2/kitchen/photos/{row.photo}" if row.photo else None,
+            "ai_state": row.ai_state or "waiting", "items": items if isinstance(items, list) else []}
+
+
+def suggestions(session: Session, today: date) -> list[dict]:
+    rows = session.exec(select(MealLog).where(MealLog.status == "suggested", MealLog.archived.is_(False),
+                                              MealLog.day >= today - timedelta(days=SUGGESTION_DAYS - 1))
+                        .order_by(MealLog.created_at)).all()
+    return [suggestion_json(row) for row in rows]
+
+
+# ---------------------------------------------------------------- dinner plan and groceries (slice E)
+
+PLAN_DAYS = 7
+
+
+def _plan_rows(session: Session, first: date, days: int = PLAN_DAYS) -> list[MealPlan]:
+    return list(session.exec(select(MealPlan).where(MealPlan.archived.is_(False), MealPlan.day >= first,
+                                                    MealPlan.day < first + timedelta(days=days))).all())
+
+
+def set_plan(session: Session, day: date, recipe_id: int | None, serves: float = 1, now: datetime | None = None) -> MealPlan | None:
+    """Plan one day's dinner from a saved meal, or clear it (recipe_id None). Resending the same thing changes nothing."""
+    today = _today(session, now)
+    if not today - timedelta(days=1) <= day < today + timedelta(days=28):
+        raise ValueError("Plan from today up to four weeks ahead.")
+    serves = float(serves or 1)
+    if not 0.5 <= serves <= 12:
+        raise ValueError("Serves should be between half and twelve.")
+    current = session.exec(select(MealPlan).where(MealPlan.day == day, MealPlan.meal == "dinner",
+                                                  MealPlan.archived.is_(False))).all()
+    if recipe_id is not None:
+        recipe = session.get(Recipe, int(recipe_id))
+        if recipe is None or recipe.archived:
+            raise LookupError("That meal isn't on the ship.")
+    keep = None
+    for row in current:
+        if recipe_id is not None and row.recipe_id == recipe_id and keep is None:
+            keep = row
+            continue
+        row.archived, row.updated_at = True, _now()  # hidden, not deleted
+        session.add(row)
+    if recipe_id is not None:
+        keep = keep or MealPlan(day=day, recipe_id=int(recipe_id), room=ROOM)
+        keep.serves, keep.updated_at = serves, _now()
+        session.add(keep)
+    session.commit()
+    sync_groceries(session, today)
+    return keep
+
+
+def _amount(grams: float | None, times: int) -> str:
+    if grams:
+        return f"{grams / 1000:.1f} kg".replace(".0 kg", " kg") if grams >= 1000 else f"{int(round(grams / 10) * 10 or grams)} g"
+    return f"for {times} dinner{'s' if times != 1 else ''}" if times > 1 else ""
+
+
+def plan_needs(session: Session, today: date) -> dict[str, dict]:
+    """What the planned dinners from today on need: foods added up by name (plain rules)."""
+    needs: dict[str, dict] = {}
+    for plan in _plan_rows(session, today):
+        recipe = session.get(Recipe, plan.recipe_id)
+        if recipe is None:
+            continue
+        share = plan.serves / max(recipe.serves, 1)
+        for item in _items(recipe):
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            key = name.lower()
+            need = needs.setdefault(key, {"name": name, "grams": 0.0, "times": 0})
+            need["grams"] += float(item.get("grams") or 0) * share
+            need["times"] += 1
+    return needs
+
+
+def sync_groceries(session: Session, today: date) -> None:
+    """Rebuild the plan's lines on the list. A line he ticked stays ticked; lines the plan no longer needs are hidden."""
+    needs = plan_needs(session, today)
+    rows = session.exec(select(GroceryItem).where(GroceryItem.from_plan.is_(True), GroceryItem.archived.is_(False))).all()
+    seen = set()
+    changed = False
+    for row in rows:
+        need = needs.get(row.key)
+        if need is None or row.key in seen:
+            row.archived, row.updated_at, changed = True, _now(), True
+            session.add(row)
+            continue
+        seen.add(row.key)
+        grams = round(need["grams"], 1) or None
+        values = (need["name"], grams, _amount(grams, need["times"]))
+        if (row.name, row.grams, row.amount) != values:
+            row.name, row.grams, row.amount = values
+            row.updated_at, changed = _now(), True
+            session.add(row)
+    for key, need in needs.items():
+        if key not in seen:
+            grams = round(need["grams"], 1) or None
+            session.add(GroceryItem(name=need["name"], key=key, grams=grams, amount=_amount(grams, need["times"]),
+                                    from_plan=True, source="plan", room=ROOM))
+            changed = True
+    if changed:
+        session.commit()
+
+
+def add_grocery(session: Session, name: str, amount: str = "", client_id: str = "") -> GroceryItem:
+    client_id = (client_id or "").strip()
+    if client_id:
+        seen = session.exec(select(GroceryItem).where(GroceryItem.client_id == client_id)).first()
+        if seen:
+            return seen
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("Name the thing to buy.")
+    row = GroceryItem(name=name[:200], key=name.lower()[:200], amount=(amount or "").strip()[:60], client_id=client_id,
+                      room=ROOM)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def change_grocery(session: Session, row: GroceryItem, changes: dict) -> GroceryItem:
+    if changes.get("ticked") is not None:
+        row.ticked = bool(changes["ticked"])
+    if changes.get("archived") is not None:
+        row.archived = bool(changes["archived"])
+    row.updated_at = _now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def clear_ticked(session: Session) -> int:
+    """Hide the ticked lines (bought). Plan lines come back only if a newly planned dinner needs them again."""
+    rows = session.exec(select(GroceryItem).where(GroceryItem.ticked.is_(True), GroceryItem.archived.is_(False))).all()
+    for row in rows:
+        row.archived, row.updated_at = True, _now()
+        session.add(row)
+    session.commit()
+    return len(rows)
+
+
+def plan_json(session: Session, today: date) -> list[dict]:
+    rows = {row.day: row for row in _plan_rows(session, today) if row.meal == "dinner"}
+    days = []
+    for offset in range(PLAN_DAYS):
+        day = today + timedelta(days=offset)
+        row = rows.get(day)
+        recipe = session.get(Recipe, row.recipe_id) if row else None
+        dinner = None
+        if row and recipe:
+            per_serve = recipe_json(recipe)["kj_per_serve"]
+            dinner = {"id": row.id, "recipe_id": recipe.id, "name": recipe.name, "serves": row.serves, "kj_per_serve": per_serve}
+        days.append({"day": day.isoformat(), "label": "Today" if offset == 0 else "Tomorrow" if offset == 1 else day.strftime("%a %-d"),
+                     "dinner": dinner})
+    return days
+
+
+def groceries_json(session: Session) -> list[dict]:
+    rows = session.exec(select(GroceryItem).where(GroceryItem.archived.is_(False))
+                        .order_by(GroceryItem.ticked, GroceryItem.from_plan.desc(), GroceryItem.name)).all()
+    return [{"id": row.id, "name": row.name, "amount": row.amount, "ticked": row.ticked, "from_plan": row.from_plan}
+            for row in rows]
+
+
 def _scaled(food: Food, grams: float) -> dict:
     share = grams / 100
     return {"kj": food.kj_100g * share, "protein_g": food.protein_100g * share, "carbs_g": food.carbs_100g * share,
@@ -425,6 +657,7 @@ def saved_meals(session: Session) -> list[dict]:
 def screen(session: Session, now: datetime | None = None) -> dict:
     now = now or _now()
     today = _today(session, now)
+    sync_groceries(session, today)  # yesterday's dinner no longer needs shopping for
     budget = gauge(session, today)
     entries = _entries(session, today)
     meals = []
@@ -441,10 +674,19 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "recent": recent(session),
         "favourites": favourites(session),
         "saved": saved_meals(session),
+        "suggestions": suggestions(session, today),
+        "photo_reader": _photo_reader(),
+        "plan": plan_json(session, today),
+        "groceries": groceries_json(session),
         "profile": profile_json(session, today),
         "activities": [{"key": key, "label": label} for key, (label, _) in ACTIVITY.items()],
         "generated_at": now.isoformat(),
     }
+
+
+def _photo_reader() -> bool:
+    from . import kitchen_photo
+    return kitchen_photo.available()
 
 
 def glance(session: Session) -> dict:

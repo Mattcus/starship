@@ -1047,6 +1047,12 @@ class MealLog(Placed, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"  # phone, quick, meal, photo
+    # Slice E: a meal photo the Cook reads. ai_state reading -> ready, or waiting (caps; tried again later) or failed.
+    photo: str = ""
+    ai_state: str = ""
+    ai_items: str = "[]"  # [{name, grams}] the Cook saw on the plate
+    ai_source: str = ""
+    ai_attempts: int = 0
 
 
 class Recipe(Placed, table=True):
@@ -1062,3 +1068,35 @@ class Recipe(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class MealPlan(Placed, table=True):
+    """A planned dinner (Phase 4, slice E): one saved meal on one day. Clearing a day hides the row."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(index=True)
+    meal: str = "dinner"
+    recipe_id: int = Field(foreign_key="recipe.id")
+    serves: float = 1
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class GroceryItem(Placed, table=True):
+    """One line on the Kitchen's grocery list (slice E). `from_plan` lines are rebuilt from the planned dinners by plain
+    rules (ticks kept by name); his own lines stay until he clears them. Clearing hides, never deletes."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(max_length=200)
+    key: str = Field(default="", index=True)  # lower-case name, how plan lines are matched
+    amount: str = Field(default="", max_length=60)
+    grams: Optional[float] = None
+    from_plan: bool = False
+    ticked: bool = False
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"  # phone or plan
