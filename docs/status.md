@@ -5,7 +5,8 @@ Where things stand, so any Claude session can pick up without the earlier chats.
 ## 2026-12-07: Phase 3 extra: the outfit drawn on Marcus's figure
 
 - **Try it on** now shows a plain mannequin (smooth head, no face or hair) wearing the outfit, above the swipe rows. It changes as he swipes. Shirts get collars and buttons, hoodies hoods, blazers lapels, coats come to the knee, jeans get stitching, sneakers white soles, and so on, all in the piece's colours.
-- **Also shown** small beside today's pick in the Wardrobe, on the Bridge's morning outfit card, and on each saved outfit. The photo squares stay.
+- **Today's outfit card** in the Wardrobe has the mannequin large on the left (tap it for Try it on) with the outfit's photo squares stacked head to toe beside it, each with its layer and name.
+- **Also shown** small on the Bridge's morning outfit card, and on each saved outfit. The photo squares stay.
 - **How it looks:** a new section in the piece sheet (sleeves, neckline, fit, length, pattern, exact colour) with a live preview. It starts from the usual look for the kind; the Stylist suggests it when tagging a new photo. Plain drawing on the phone, no AI at view time (D20).
 - Fix: Try it on now chooses the first piece in a row that can't be empty, so what's shown is what's logged.
 - Server: `wardrobeitem.look` (migration 0035, checked on a copy of live); the Wardrobe screen sends `look_options`, `look_keys`, `look_defaults`. Phone: `OutfitFigure.swift`, additions in `PieceSheet.swift`, `OutfitCustomiser.swift`, `OutfitPickCard.swift`, `WardrobeRoomView.swift`.
