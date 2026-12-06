@@ -2,6 +2,18 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice A (Observatory: calm, check-ins, breathe) built
+
+- **The Observatory opens itself** (like the Wardrobe did) with Maya in it. Its window shows today's mood and energy, or the calm state.
+- **Calm mode:** "For an hour", "Tonight" (until 7 am) or "All day" (until midnight). While it's on, no crew message, follow-up or speech bubble gets through and crew pushes are held back; Marcus's own reminders still come. A moon shows in the carousel header and a banner on the Bridge, both with "End now". A new choice replaces the running one.
+- **Check-ins:** mood and energy (1–5 each), two taps and "Check in". Low energy (1 or 2) offers "Make it a low-energy day", one tap, never automatic, and not when the day is already low energy, sick or off. The last 7 days show under "Lately".
+- **Breathe and reset:** box breathing, 4-7-8 and a slow exhale for 2, 5 or 10 minutes. A growing and shrinking circle with a soft tap on each step; the screen stays awake. No network.
+- **Fixes:** a change made while the phone was still sending an earlier one now gets sent too (it used to wait for the next send). The carousel refreshes when you come back from a room.
+- Server: `backend/app/observatory.py`, `calmperiod` and `checkin` tables (migration 0036). `GET /api/v2/observatory`, `POST`/`DELETE /api/v2/observatory/calm`, `POST /api/v2/observatory/checkins`; the carousel and Bridge have a `calm` key. The scheduler treats calm like quiet hours for the crew. Phone: `Rooms/Observatory/` (`ObservatoryRoomView`, `BreatheView`, `CalmBanner`, `ObservatoryModels`).
+- Tests: backend 417 pass (the known date failure); iPhone 82 pass. Checked in the simulator: check-in, low-energy offer, calm on and off from the room and the Bridge, the moon, box breathing.
+
+**Next:** slice B (captain's log, wins, load view, rest planning, wind-down) on `phase-4/logs`.
+
 ## 2026-12-07: Phase 4 spec approved
 
 - `docs/phase-4.md`: Gym, Kitchen and Observatory in slices A–I (Observatory first). Approved by Marcus with his answers recorded in it. Slices A–H merge automatically one after another. Next: slice A on `phase-4/calm`.

@@ -135,6 +135,12 @@ Migration 0034. A piece Marcus wants: `name`, `link` (http/https only, or empty)
 ### `wardrobeitem.look` (Phase 3 extra: the drawn figure)
 Migration 0035. JSON of how the piece is drawn on Marcus's figure in Try it on, only where it differs from the usual look for its kind: `sleeves` (none/short/long), `neck` (crew/v/collar/hood/turtle/lapel), `fit` (slim/regular/loose), `length` (short/regular/long), `pattern` (plain/stripes/check/print), and `shade` (an exact colour, `#RRGGBB`). Default `{}`. The usual looks are `_KIND_LOOK` in `backend/app/wardrobe.py`; the API sends both the full look (`look`) and his own choices (`look_own`). The Stylist suggests a look when it tags a new photo.
 
+### `calmperiod` (Phase 4, slice A)
+Migration 0036. A stretch of calm mode: `kind` (`hour`, `tonight` or `day`), `started_at`, `until` (UTC), `ended_at` (set by "End now" or when a new choice replaces it; empty while running), `client_id`. Rows are never deleted. Calm is on when a row has no `ended_at` and `until` is in the future (`observatory.is_calm`).
+
+### `checkin` (Phase 4, slice A)
+Migration 0036. A mood and energy check: `mood` and `energy` (1–5 each), `note`, `client_id`, `created_at`, plus the shared fields (`room` "observatory", `track`, `owner`, `sharing`, `tags`, `source`).
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

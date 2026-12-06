@@ -923,3 +923,25 @@ class StyleRule(SQLModel, table=True):
     set_by: str = "marcus"  # marcus, or the crew member whose approved proposal set it
     why: str = ""
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class CalmPeriod(SQLModel, table=True):
+    """Calm mode (Phase 4, slice A): the whole crew stays quiet until `until`. "End now" sets `ended_at`; rows are kept."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str = "hour"  # hour, tonight or day
+    started_at: datetime = Field(default_factory=now_utc)
+    until: datetime = Field(index=True)
+    ended_at: Optional[datetime] = None
+    client_id: str = Field(default="", index=True)
+
+
+class CheckIn(Placed, table=True):
+    """A two-tap mood and energy check (Phase 4, slice A), 1 (low) to 5 (high), with an optional note."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    mood: int
+    energy: int
+    note: str = ""
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc, index=True)
+    tags: str = ""
+    source: str = "phone"

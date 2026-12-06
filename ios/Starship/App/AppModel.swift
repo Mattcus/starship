@@ -571,6 +571,29 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Observatory (Phase 4, slice A): calm mode and check-ins, queued so they work offline
+
+    /// Quiet the whole crew for an hour, tonight or all day.
+    func startCalm(_ kind: String) async {
+        struct Body: Encodable { let kind: String; let clientId: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/calm", body: Self.encode(Body(kind: kind, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    func endCalm() async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/observatory/calm", body: nil))
+        await flushQueue()
+    }
+
+    /// A mood and energy check, stamped with when he tapped it (so a queued one keeps its time).
+    func checkIn(mood: Int, energy: Int, note: String = "") async {
+        struct Body: Encodable { let mood: Int; let energy: Int; let note: String; let at: String; let clientId: String }
+        let at = ISO8601DateFormatter().string(from: .now)
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/checkins",
+                             body: Self.encode(Body(mood: mood, energy: energy, note: note, at: at, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
     // MARK: Wardrobe (Phase 3, slice A): the closet, all queued so it works offline
 
     /// Add a piece. Its photo rides in the same write, and is kept on the phone so it shows before the ship has it.
@@ -799,25 +822,32 @@ final class AppModel {
         isFlushing = true
         defer { isFlushing = false; refreshPendingState() }
         let descriptor = FetchDescriptor<PendingWrite>(sortBy: [SortDescriptor(\.createdAt)])
-        for write in (try? context.fetch(descriptor)) ?? [] {
-            do {
-                // A crew reply can take a while (Claude), and a clothes photo a moment; everything else should be quick.
-                let timeout: TimeInterval = write.path.hasPrefix("api/v2/chat/") ? 120 : write.path.hasPrefix("api/v2/wardrobe/") ? 60 : 12
-                _ = try await api.data(write.path, method: write.method, rawBody: write.body, timeout: timeout)
-                context.delete(write)
-                try? context.save()
-                isOffline = false
-            } catch APIError.unreachable {
-                isOffline = true
-                return  // keep it, and everything after it, for later
-            } catch APIError.unauthorized {
-                unpair()
-                return
-            } catch {
-                // The server refused it (e.g. the mission was deleted on the web): drop it rather than retry forever.
-                if let error = error as? APIError, case .server = error { refusal = error.message }
-                context.delete(write)
-                try? context.save()
+        // Writes queued while this flush is sending (a second quick tap) go out in the same flush, not on the next one.
+        var tried = Set<PersistentIdentifier>()
+        while true {
+            let batch = ((try? context.fetch(descriptor)) ?? []).filter { !tried.contains($0.persistentModelID) }
+            if batch.isEmpty { return }
+            for write in batch {
+                tried.insert(write.persistentModelID)
+                do {
+                    // A crew reply can take a while (Claude), and a clothes photo a moment; everything else should be quick.
+                    let timeout: TimeInterval = write.path.hasPrefix("api/v2/chat/") ? 120 : write.path.hasPrefix("api/v2/wardrobe/") ? 60 : 12
+                    _ = try await api.data(write.path, method: write.method, rawBody: write.body, timeout: timeout)
+                    context.delete(write)
+                    try? context.save()
+                    isOffline = false
+                } catch APIError.unreachable {
+                    isOffline = true
+                    return  // keep it, and everything after it, for later
+                } catch APIError.unauthorized {
+                    unpair()
+                    return
+                } catch {
+                    // The server refused it (e.g. the mission was deleted on the web): drop it rather than retry forever.
+                    if let error = error as? APIError, case .server = error { refusal = error.message }
+                    context.delete(write)
+                    try? context.save()
+                }
             }
         }
     }
