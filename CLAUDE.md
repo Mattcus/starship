@@ -1,6 +1,6 @@
 # CLAUDE.md — Starship
 
-Guide for any Claude (Claude Code on the Mac mini, or Claude in chat) working in this repo. Read this first, then `docs/status.md`, `docs/decisions.md` and the current phase spec in `docs/`.
+Guide for any Claude (Claude Code on the Mac mini, or Claude in chat) working in this repo. Read this first, then `docs/status.md`, `docs/decisions.md` and the current phase spec in `docs/`. Anything that needs the paid Apple Developer account or the real iPhone goes on `docs/needs-paid-account.md` and waits for the end; don't build it in the meantime.
 
 ## What Starship is
 

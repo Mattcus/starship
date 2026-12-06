@@ -17,14 +17,16 @@ from sqlmodel import Session, select
 from . import applications, crew_life, shuttle, tools
 from .models import CrewMember, Opportunity, Room
 
-SEAT = "scout"
+SEAT = "scout"  # the stored seat key stays "scout"; Marcus sees the title below
+TITLE = "Opportunities Officer"
+OLD_TITLES = ("Scout",)
 ROOM = "shuttle"
 PICKS = 5
 ANCHOR_FINANCIAL = 4  # score_dimensions "financial" out of 5: enough to anchor income
 CANDIDATE_STAGES = ("new", "interested")  # Found and Shortlisted on the phone
 
 PERSONALITY = "Sharp-eyed, upbeat and brief. Brings a short list, not a long one, and says why each one is worth a look."
-DESCRIPTION = ("The ship's Scout, in the Shuttle. Looks after the opportunity pipeline: ranks what's open with anchor income first, "
+DESCRIPTION = ("The ship's Opportunities Officer, in the Shuttle. Looks after the opportunity pipeline: ranks what's open with anchor income first, "
                "then fit, then the least effort, and brings the best few to Sunday planning. Proposes shortlisting or parking "
                "opportunities with move_opportunity; Marcus approves every move. Never invents opportunities or details.")
 
@@ -46,12 +48,12 @@ def hire(session: Session, name: str) -> CrewMember:
     """Bring the Scout aboard. There is only ever one: asking again renames the one there is."""
     name = name.strip()[:100]
     if not name:
-        raise ValueError("Give your Scout a name.")
+        raise ValueError("Give your Opportunities Officer a name.")
     existing = scout(session)
     if existing is not None:
         return rename(session, existing, name)
     template = session.exec(select(CrewMember).where(CrewMember.active.is_(True)).order_by(CrewMember.id)).first()
-    member = CrewMember(name=name, role="Scout", personality=PERSONALITY, description=DESCRIPTION,
+    member = CrewMember(name=name, role=TITLE, personality=PERSONALITY, description=DESCRIPTION,
                         backend=template.backend if template else "ollama", model_name=template.model_name if template else "",
                         seat=SEAT, home_room=ROOM, roams=False)
     member = tools.create_crew_member(session, member)
@@ -62,7 +64,7 @@ def hire(session: Session, name: str) -> CrewMember:
 def rename(session: Session, member: CrewMember, name: str) -> CrewMember:
     name = name.strip()[:100]
     if not name:
-        raise ValueError("Give your Scout a name.")
+        raise ValueError("Give your Opportunities Officer a name.")
     if member.name != name:
         member.name = name
         member.updated_at = datetime.now(timezone.utc)
@@ -171,9 +173,20 @@ def digest(session: Session, now: datetime | None = None) -> dict:
     for item in rows[:PICKS]:
         picks.append({**shuttle._row(item, checks, today, now), "reason": reason(item), "anchor": is_anchor(item),
                       "new_this_week": _aware(item.first_seen_at) >= since, "closes_this_week": _closes(item, today)})
+    retitle(session)
     return {"scout": look(scout(session)), "week_of": week_of.isoformat(), "open": len(rows),
             "new_this_week": sum(_aware(item.first_seen_at) >= since for item in rows),
             "closing": [item.id for item in rows if _closes(item, today)], "picks": picks}
+
+
+def retitle(session: Session) -> None:
+    """One brought aboard as "Scout" takes the job title. Only the old default is changed, never a role Marcus wrote."""
+    member = scout(session)
+    if member is not None and member.role in OLD_TITLES:
+        member.role, member.description = TITLE, DESCRIPTION
+        member.updated_at = datetime.now(timezone.utc)
+        session.add(member)
+        session.commit()
 
 
 def bridge_candidates(session: Session, today: date) -> list[dict]:

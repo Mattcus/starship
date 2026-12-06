@@ -58,3 +58,8 @@ Income streams are their own table, editable on the phone; they start with no am
 
 ### D14 — 2026-12-06 · Paid work and freedom milestones
 Paid hours are logged in a `worklog` table, not on missions, so time can be invoiced, edited and freed again; the mission's logged minutes still count up. The hourly rate is copied onto each log when it stops. Invoice drafts come from plain rules (unbilled hours older than 14 days, milestones due within 3 days) and Marcus sends every invoice himself. Freedom = outside income averaged over the last three full months, against the replacement target in the financial profile; each 25/50/75/100% milestone records the first date it was reached and the phone celebrates it once. On the Bridge, the Freedom card replaces the monthly-income goal when a target is set. The running timer lives on the phone, so it works with no signal.
+
+### D15 — 2026-12-06 · The Scout is the Opportunities Officer; paid-account work waits for one list
+- The Shuttle's crew seat is shown as **Opportunities Officer**, a job title like the rest of the crew (Comms Officer, Wellbeing Officer). Marcus still picks their own name. Only the words he sees changed: the stored seat key stays `scout`, and the API paths and code names stay as they are. A crew member brought aboard with the old default role "Scout" takes the new title; a role Marcus wrote himself is never changed. This overrides "Scout" in `docs/design.md`.
+- Everything that needs the paid Apple Developer account or the real iPhone (every slice H, installing, push, Live Activities, the share sheet, Reminders sync, and the acceptance checks on the phone) is kept in `docs/needs-paid-account.md` and done all together at the end. New items like that go on that list instead of being built.
+
