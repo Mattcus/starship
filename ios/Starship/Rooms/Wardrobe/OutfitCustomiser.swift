@@ -9,9 +9,9 @@ struct CustomiserStart: Identifiable, Hashable {
     var name = ""
 }
 
-/// The character customiser: Marcus's figure with the outfit on (drawn, `OutfitFigure`), one layer per row below. Swipe a layer to try another piece; the
+/// The character customiser: a mannequin with the outfit on (drawn, `OutfitFigure`), one layer per row below. Swipe a layer to try another piece; the
 /// ship checks the reason and warnings straight away. "Wearing this" logs it; "Save" names it for another day.
-/// The rows keep the real photos; the figure is the drawn version of the same pieces.
+/// The rows keep the real photos; the mannequin is the drawn version of the same pieces.
 struct OutfitCustomiser: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +31,7 @@ struct OutfitCustomiser: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // Him with the outfit on, always in view while he swipes the rows below.
+                // The mannequin with the outfit on, always in view while he swipes the rows below.
                 OutfitFigure(pieces: itemIds.compactMap { itemsById[$0] }, defaults: screen.lookDefaults)
                     .frame(height: 230)
                     .frame(maxWidth: .infinity)
@@ -178,9 +178,6 @@ struct OutfitCustomiser: View {
             if !Task.isCancelled { offline = true }
         }
     }
-
-    /// Marcus's own look for now: a steady default until he has a look of his own.
-    static let captainSeed = 1
 }
 
 /// One layer on the avatar: swipe left and right through the pieces for that slot.

@@ -1,12 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Marcus's figure wearing an outfit, drawn flat in the crew's style. Each piece is drawn from its kind, its colours
+/// A plain mannequin (no face or hair) wearing an outfit, drawn flat. Each piece is drawn from its kind, its colours
 /// and its look (sleeves, neckline, fit, length, pattern, exact colour). No images and no AI: it draws from cache.
 struct OutfitFigure: View {
     let pieces: [WardrobeItem]
     var defaults: [String: [String: [String: String]]]?
-    var spec = AvatarSpec().resolved(seed: OutfitCustomiser.captainSeed)
 
     /// Width over height.
     static let aspect: CGFloat = 1 / FigurePainter.height
@@ -16,11 +15,11 @@ struct OutfitFigure: View {
             let side = min(size.width, size.height * Self.aspect)
             var c = context
             c.translateBy(x: (size.width - side) / 2, y: (size.height - side / Self.aspect) / 2)
-            FigurePainter(c: c, s: side, spec: spec, outfit: FigureOutfit(pieces, defaults: defaults)).paint()
+            FigurePainter(c: c, s: side, outfit: FigureOutfit(pieces, defaults: defaults)).paint()
         }
         .aspectRatio(Self.aspect, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel(pieces.isEmpty ? "Your figure" : "Your figure wearing " + pieces.map(\.name).joined(separator: ", "))
+        .accessibilityLabel(pieces.isEmpty ? "Mannequin" : "Mannequin wearing " + pieces.map(\.name).joined(separator: ", "))
     }
 }
 
@@ -90,11 +89,10 @@ struct FigurePainter {
 
     let c: GraphicsContext
     let s: CGFloat
-    let spec: AvatarSpec
     let outfit: FigureOutfit
 
     private typealias A = Theme.Avatar
-    private var skin: Color { A.colour(A.skins, spec.skin) }
+    private var skin: Color { Theme.Clothing.mannequin }
 
     func paint() {
         head()
@@ -182,14 +180,18 @@ struct FigurePainter {
 
     // MARK: Head and body
 
-    /// The crew bust's head, cut off above the shoulders so the clothes take over from the neck down.
+    /// A smooth egg-shaped head on a neck: a dressmaker's mannequin, no face or hair.
     private func head() {
-        var look = spec
-        look.collar = "crew"
-        var layer = c
-        layer.translateBy(x: 0.2 * s, y: 0)
-        layer.clip(to: Path(CGRect(x: 0, y: 0, width: 0.6 * s, height: 0.48 * s)))
-        AvatarPainter(spec: look, expression: .neutral, backdrop: nil).paint(&layer, side: 0.6 * s)
+        let neck = poly([(0.455, 0.33), (0.545, 0.33), (0.555, 0.50), (0.445, 0.50)])
+        fill(neck, skin)
+        fill(poly([(0.50, 0.33), (0.545, 0.33), (0.555, 0.50), (0.50, 0.50)]), A.shade.opacity(0.08))
+        let skull = Ellipse().path(in: R(0.385, 0.07, 0.23, 0.30))
+        fill(skull, skin)
+        within(skull) { layer in
+            layer.fill(Path(R(0.5, 0, 0.5, 0.5)), with: .color(A.shade.opacity(0.08)))
+            layer.fill(Ellipse().path(in: R(0.42, 0.10, 0.07, 0.10)), with: .color(Theme.Clothing.mannequinShine))
+        }
+        edge(skull)
     }
 
     private static let arm: [(CGFloat, CGFloat)] = [(0.235, 0.515), (0.145, 1.07), (0.215, 1.085), (0.305, 0.66)]

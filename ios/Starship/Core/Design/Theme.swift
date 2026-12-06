@@ -57,6 +57,9 @@ nonisolated enum Theme {
         static let pattern = LinearGradient(colors: [Color(red: 0.82, green: 0.18, blue: 0.20), Color(red: 0.96, green: 0.83, blue: 0.25),
                                                      Color(red: 0.25, green: 0.47, blue: 0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
         static let swatchEdge = Color.white.opacity(0.35)
+        /// The dressmaker's mannequin the outfit figure is drawn on: smooth, pale, no face.
+        static let mannequin = Color(red: 0.80, green: 0.80, blue: 0.82)
+        static let mannequinShine = Color.white.opacity(0.35)
     }
 
     enum Font {
