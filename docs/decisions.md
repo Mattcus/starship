@@ -73,3 +73,8 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Photos:** each clothes photo is shrunk on the phone (longest side 1200 px, JPEG) and stored as its own file under the server's media folder (`backend/media/wardrobe/`, set by `STARSHIP_MEDIA_DIR`), named at random. The database keeps only the file name. A changed photo gets a new file; the old one is kept (nothing is lost). Files are served only to a paired device. The nightly backup copies new photo files to `backups/media/` alongside the database copies. `backend/media/` is never committed.
 - **Opening:** the first start with Phase 3 code switches the Wardrobe on (it was waiting for setup) and seats Sasha, the same way Comms opened. If Marcus has switched it off, it stays off.
 
+### D18 — 2026-12-06 · How the Stylist's photo tagging shares the Claude caps
+- Tagging is one call per piece, in the background, home model first when it can read photos. Claude calls count against the same daily, monthly and US$ caps (unchanged).
+- Tagging stops when only 10 of the day's Claude calls are left, so crew chat always has some, and tags at most 20 pieces a day (`WARDROBE_TAGGING_DAILY_MAX`). A big first closet upload is spread over a few days; Marcus can tag by hand any time.
+- Suggestions only fill empty fields with words from the Wardrobe's fixed lists, and need Marcus's Accept (or his own edit) before the outfit engine uses them.
+

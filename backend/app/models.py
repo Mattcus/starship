@@ -842,6 +842,9 @@ class WardrobeItem(Placed, table=True):
     tag_state: str = Field(default="needs_tags", index=True)
     notes: str = ""
     client_id: str = Field(default="", index=True)  # the phone's id, so a resent offline add is saved once
+    ai_attempts: int = 0  # how many times the Stylist has tried to tag it from the photo (slice B; stops at 3)
+    ai_source: str = ""  # which model suggested the tags, e.g. "claude" or "ollama:qwen3.5:9b"
+    ai_tried_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""

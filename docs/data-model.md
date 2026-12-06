@@ -111,6 +111,9 @@ Paid work (migration 0028). `worklog`: `project_id`, `task_id` (optional), `star
 ### `wardrobeitem` (Phase 3, slice A)
 The closet (migration 0029). `name`, `photo` (file name under `media/wardrobe/`, "" if none), `layer` (top / bottom / one_piece / outer / shoes / accessory, "" = not sorted yet), `category` (a kind within the layer, see `CATEGORIES` in `backend/app/wardrobe.py`), `colours` and `seasons` (JSON lists), `warmth` / `formality` / `comfort` (1–5, null = not set), `rain_ok`, `favourite`, `status` (available / wash / lent / repair / removed; removed hides, never deletes), `tag_state` (needs_tags / suggested / confirmed), `notes`, `client_id`, `created_at`, `updated_at`, plus the shared fields (`room` = wardrobe). Photos live on disk, not in the database; `backups.backup_media()` copies new ones to `backups/media/`.
 
+### `wardrobeitem.ai_attempts`, `ai_source`, `ai_tried_at` (Phase 3, slice B)
+Migration 0030. How many times the Stylist has tried to tag the piece from its photo (stops at 3), which model suggested the tags (`claude` or `ollama:<model>`, "" if none), and when it last tried. Claude calls are recorded in `claudeusage` with reason `wardrobe tagging`.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

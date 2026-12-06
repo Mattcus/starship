@@ -1,4 +1,4 @@
-"""The Wardrobe (Phase 3): the closet catalogue. Plain rules, no AI (slice A).
+"""The Wardrobe (Phase 3): the closet catalogue. Plain rules; the Stylist's photo tagging is in wardrobe_tagging.
 
 - An item is a piece of clothing with a photo and the tags the outfit engine will read (layer, category, colours,
   warmth, formality, rain, seasons, comfort). Marcus fills the tags in, or leaves them for the Stylist (slice B).
@@ -200,7 +200,8 @@ def edit_item(session: Session, item: WardrobeItem, changes: dict) -> WardrobeIt
         elif key == "notes":
             value = value.strip()[:2000]
         setattr(item, key, value)
-    if any(key in changes for key in ("layer", "category", "warmth", "formality")) or item.tag_state != "suggested":
+    if (changes.get("accept") or any(key in changes for key in ("layer", "category", "warmth", "formality"))
+            or item.tag_state != "suggested"):
         _settle_tags(item)
     item.updated_at = _now()
     session.add(item)
@@ -227,6 +228,7 @@ def item_json(item: WardrobeItem) -> dict:
         "colours": _list(item.colours), "warmth": item.warmth, "formality": item.formality, "rain_ok": item.rain_ok,
         "seasons": _list(item.seasons), "comfort": item.comfort, "favourite": item.favourite, "status": item.status,
         "status_label": STATUSES.get(item.status, item.status), "tag_state": item.tag_state, "notes": item.notes,
+        "suggested_by_ai": item.tag_state == "suggested" and bool(item.ai_source),
     }
 
 
@@ -238,6 +240,7 @@ def items(session: Session, include_removed: bool = False) -> list[WardrobeItem]
 
 
 def screen(session: Session) -> dict:
+    from . import wardrobe_tagging
     """Everything the Wardrobe room shows, in one request. Today's pick and the wishlist arrive in later slices."""
     every = items(session, include_removed=True)
     shown = [item for item in every if item.status != "removed"]
@@ -252,6 +255,8 @@ def screen(session: Session) -> dict:
             "available": sum(item.status == "available" for item in shown),
             "wash": sum(item.status == "wash" for item in shown),
             "needs_tags": sum(item.tag_state != "confirmed" for item in shown),
+            "suggested": sum(item.tag_state == "suggested" for item in shown),
+            "tagging": len(wardrobe_tagging.queue(session)) if wardrobe_tagging.available() else 0,
         },
         "pick": None,
         "wishlist": [],
@@ -265,9 +270,11 @@ def glance(session: Session) -> dict:
     if not shown:
         return {"line": "Add your first piece", "detail": "Snap a photo to start the closet", "badge": 0, "highlights": []}
     wash = sum(item.status == "wash" for item in shown)
-    untagged = sum(item.tag_state != "confirmed" for item in shown)
+    to_check = sum(item.tag_state == "suggested" for item in shown)
+    untagged = sum(item.tag_state == "needs_tags" for item in shown)
     counts = {key: sum(item.layer == key for item in shown) for key in LAYERS}
     highlights = [{"label": LAYERS[key], "value": str(count), "symbol": "tshirt.fill", "progress": None, "cents": None}
                   for key, count in counts.items() if count][:3]
-    detail = " · ".join(part for part in (f"{wash} in the wash" if wash else "", f"{untagged} to tag" if untagged else "") if part)
+    detail = " · ".join(part for part in (f"{wash} in the wash" if wash else "",
+                                         f"{to_check} to check" if to_check else "", f"{untagged} to tag" if untagged else "") if part)
     return {"line": f"{len(shown)} piece{'s' if len(shown) != 1 else ''}", "detail": detail, "badge": 0, "highlights": highlights}

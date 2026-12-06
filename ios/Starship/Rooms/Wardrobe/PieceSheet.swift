@@ -13,6 +13,14 @@ struct PieceSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if draft.suggested {
+                    Section {
+                        Label("\(screen.stylist?.name ?? "The Stylist") filled these in from the photo. Change anything that's off, then tap Accept.",
+                              systemImage: "sparkles")
+                            .font(Theme.Font.caption)
+                            .foregroundStyle(Theme.Palette.accent)
+                    }
+                }
                 photoSection
                 Section {
                     TextField("Name (for example, navy wool jumper)", text: $draft.name)
@@ -60,7 +68,7 @@ struct PieceSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(draft); dismiss() }.disabled(!draft.canSave)
+                    Button(draft.suggested ? "Accept" : "Save") { save(draft); dismiss() }.disabled(!draft.canSave)
                 }
             }
             .onChange(of: picked) { _, item in

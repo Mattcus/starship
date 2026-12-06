@@ -1,10 +1,11 @@
-"""The Wardrobe for the iPhone app (Phase 3). Every write is safe to repeat from the offline queue; no AI here."""
-from fastapi import APIRouter, Depends, HTTPException
+"""The Wardrobe for the iPhone app (Phase 3). Every write is safe to repeat from the offline queue.
+A new photo starts the Stylist's tagging in the background; the response never waits for it."""
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from ... import wardrobe
+from ... import wardrobe, wardrobe_tagging
 from ...models import WardrobeItem
 from ..common import session_dep
 from .auth import require_device
@@ -43,6 +44,7 @@ class ItemChange(BaseModel):
     favourite: bool | None = None
     status: str | None = None
     notes: str | None = Field(default=None, max_length=2000)
+    accept: bool | None = None  # Marcus accepts the Stylist's suggested tags as they are
 
 
 class NewPhoto(BaseModel):
@@ -62,11 +64,13 @@ def get_wardrobe(session: Session = Depends(session_dep)):
 
 
 @router.post("/api/v2/wardrobe/items", status_code=201)
-def add_item(body: NewItem, session: Session = Depends(session_dep)):
+def add_item(body: NewItem, background: BackgroundTasks, session: Session = Depends(session_dep)):
     try:
-        wardrobe.add_item(session, **body.model_dump())
+        item = wardrobe.add_item(session, **body.model_dump())
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    if item.tag_state == "needs_tags" and item.photo:
+        background.add_task(wardrobe_tagging.tagging_job)
     return wardrobe.screen(session)
 
 
@@ -80,11 +84,13 @@ def edit_item(item_id: int, body: ItemChange, session: Session = Depends(session
 
 
 @router.put("/api/v2/wardrobe/items/{item_id}/photo")
-def replace_photo(item_id: int, body: NewPhoto, session: Session = Depends(session_dep)):
+def replace_photo(item_id: int, body: NewPhoto, background: BackgroundTasks, session: Session = Depends(session_dep)):
     try:
-        wardrobe.replace_photo(session, _item(session, item_id), body.photo)
+        item = wardrobe.replace_photo(session, _item(session, item_id), body.photo)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    if item.tag_state == "needs_tags":
+        background.add_task(wardrobe_tagging.tagging_job)
     return wardrobe.screen(session)
 
 
