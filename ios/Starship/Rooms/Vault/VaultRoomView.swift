@@ -9,6 +9,10 @@ struct VaultRoomView: View {
     @State private var invoicing: InvoiceDraft?
     @State private var editingStream: StreamDraft?
     @State private var editingTax = false
+    @State private var editingFreedom = false
+    @State private var addingHours: PaidProject?
+    @State private var addingMilestone: Int?
+    @State private var celebrating: FreedomMilestone?
 
     var body: some View {
         ScrollView {
@@ -57,8 +61,35 @@ struct VaultRoomView: View {
                 Task { await app.setTax(percent); await settle() }
             }
         }
+        .sheet(isPresented: $editingFreedom) {
+            if let freedom = loader.value?.freedom {
+                FreedomSheet(freedom: freedom) { body in Task { await app.setFreedom(body); await settle() } }
+            }
+        }
+        .sheet(item: $addingHours) { project in
+            AddHoursSheet(title: project.title) { minutes, day in
+                Task { await app.addHours(NewHours(projectId: project.id, minutes: minutes, workedOn: day)); await settle() }
+            }
+        }
+        .sheet(isPresented: Binding(get: { addingMilestone != nil }, set: { if !$0 { addingMilestone = nil } })) {
+            if let project = addingMilestone {
+                MilestoneSheet { milestone in Task { await app.addMilestone(projectId: project, milestone); await settle() } }
+            }
+        }
+        .overlay {
+            if let celebrating {
+                MilestoneCelebration(milestone: celebrating) {
+                    Celebrated.mark(celebrating.percent)
+                    withAnimation { self.celebrating = nil }
+                }
+            }
+        }
         .task { await loader.load(using: app) }
         .onAppear { if loader.value != nil { Task { await loader.refresh(using: app) } } }  // back from the streams list
+        .onChange(of: loader.value?.freedom) { _, freedom in
+            if celebrating == nil, let next = freedom?.uncelebrated(Celebrated.seen) { celebrating = next }
+        }
+        .onChange(of: loader.value?.work?.running) { _, running in app.adoptTimer(running) }
     }
 
     private func settle() async {
@@ -71,8 +102,12 @@ struct VaultRoomView: View {
     }
 
     @ViewBuilder private func content(_ screen: VaultScreen) -> some View {
+        TimerBar { Task { await settle() } }
         summary(screen)
+        if let freedom = screen.freedom { freedomCard(freedom) }
+        if let work = screen.work { paidWork(work, screen: screen) }
         if !screen.invoices.isEmpty || !screen.paidInvoices.isEmpty { invoices(screen) }
+        ForEach(screen.commissions ?? []) { commission in commissionCard(commission, screen: screen) }
         streams(screen)
         payments(screen)
         tax(screen)
@@ -178,6 +213,157 @@ struct VaultRoomView: View {
             } else {
                 Text("Choose a percentage and the Vault shows how much of each payment to put aside for tax, and the total for the year.")
                     .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: Paid work, commissions and freedom (slice G)
+
+    private func freedomCard(_ freedom: FreedomInfo) -> some View {
+        Card {
+            HStack {
+                SectionTitle(text: "Freedom")
+                Spacer()
+                Button(freedom.targetCents == nil ? "Set it" : "Change") { editingFreedom = true }
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent).buttonStyle(.plain)
+            }
+            if let target = freedom.targetCents {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(freedom.percent ?? 0)%").font(Theme.Font.title).foregroundStyle(Theme.Palette.accent)
+                    Text("of the way to \(Vault.money(target)) a month").font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary)
+                }
+                FreedomMeter(freedom: freedom)
+                FreedomMarks(freedom: freedom)
+                Text("Outside income: \(Vault.money(freedom.currentCents)) a month, averaged over the last 3 months"
+                     + (freedom.next.map { ". \(Vault.money($0.toGoCents)) more to reach \($0.percent)%." } ?? "."))
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Set what you'd need each month to replace the day job, and the Vault tracks your outside income towards it at 25, 50, 75 and 100%.")
+                    .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let months = freedom.runwayMonths {
+                Label("Runway: \(PaidWork.runway(months)) of savings", systemImage: "airplane.departure")
+                    .font(Theme.Font.bodyStrong)
+            } else if freedom.monthlyExpensesCents != nil {
+                Label("Add your savings to see your runway.", systemImage: "airplane.departure")
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+            }
+        }
+    }
+
+    private func paidWork(_ work: WorkState, screen: VaultScreen) -> some View {
+        Card {
+            HStack {
+                SectionTitle(text: "Paid work")
+                Spacer()
+                if !work.paidProjects.isEmpty {
+                    Menu {
+                        Section("Start a timer") {
+                            ForEach(work.paidProjects) { project in
+                                Button(project.title, systemImage: "play.fill") {
+                                    Task { await app.startTimer(projectId: project.id, taskId: nil, title: project.title) }
+                                }
+                            }
+                        }
+                        Section("Add hours") {
+                            ForEach(work.paidProjects) { project in
+                                Button(project.title, systemImage: "plus") { addingHours = project }
+                            }
+                        }
+                    } label: { Label("Log time", systemImage: "timer") }
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent)
+                }
+            }
+            if work.paidProjects.isEmpty && work.recent.isEmpty {
+                Text("Mark a project as paid (open it, then How it's paid) to time it here and turn the hours into an invoice.")
+                    .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Label("\(PaidWork.hours(work.weekMinutes)) this week", systemImage: "clock")
+                    .font(Theme.Font.bodyStrong)
+            }
+            ForEach(work.unbilled) { row in
+                Divider().overlay(Theme.Palette.textFaint)
+                HStack(alignment: .top, spacing: Theme.Space.s) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.project).font(Theme.Font.bodyStrong)
+                        Text("\(row.hours) unbilled since \(Vault.day(row.since, today: screen.today).lowercased())")
+                            .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(Vault.money(row.amountCents)).font(Theme.Font.bodyStrong)
+                        Button("Make invoice draft") {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            loader.update { $0.work?.unbilled.removeAll { $0.projectId == row.projectId } }
+                            Task { await app.billHours(projectId: row.projectId); await settle() }
+                        }
+                        .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent).buttonStyle(.plain)
+                        .disabled(row.streamId == nil)
+                    }
+                }
+                if row.streamId == nil {
+                    Text("Choose which stream it pays into (open the project, How it's paid) to bill it.")
+                        .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                }
+            }
+            if !work.recent.isEmpty {
+                Divider().overlay(Theme.Palette.textFaint)
+                ForEach(work.recent.prefix(5)) { log in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(log.mission ?? log.project).font(Theme.Font.body).lineLimit(1)
+                            Text([Vault.day(log.workedOn, today: screen.today), log.mission == nil ? "" : log.project, log.billed ? "invoiced" : ""]
+                                .filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                        }
+                        Spacer()
+                        Text(PaidWork.hours(log.minutes)).font(Theme.Font.bodyStrong).monospacedDigit()
+                    }
+                    .contextMenu {
+                        if !log.billed {
+                            Button("Remove", systemImage: "trash", role: .destructive) {
+                                loader.update { $0.work?.recent.removeAll { $0.id == log.id } }
+                                Task { await app.removeHours(log.id); await settle() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func commissionCard(_ commission: CommissionInfo, screen: VaultScreen) -> some View {
+        Card {
+            HStack {
+                SectionTitle(text: commission.kind == "fixed" ? "Fixed fee" : "Commission")
+                Spacer()
+                Button { addingMilestone = commission.projectId } label: { Label("Milestone", systemImage: "plus") }
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent).buttonStyle(.plain)
+                    .disabled(commission.streamId == nil)
+            }
+            NavigationLink(value: ProjectRoute.value(for: commission.projectId)) {
+                HStack {
+                    Text(commission.title).font(Theme.Font.heading)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.Palette.textFaint)
+                }
+            }
+            .buttonStyle(.plain)
+            if let fee = commission.feeCents, fee > 0 {
+                ProgressView(value: Double(min(commission.paidCents, fee)), total: Double(fee)).tint(Theme.Palette.success)
+                Text("\(Vault.money(commission.paidCents)) of \(Vault.money(fee)) paid"
+                     + ((commission.unplannedCents ?? 0) > 0 ? " · \(Vault.money(commission.unplannedCents ?? 0)) not in a milestone yet" : ""))
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+            }
+            if commission.streamId == nil {
+                Text("Choose which stream it pays into (open the project, How it's paid) to add milestones.")
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+            } else if commission.milestones.isEmpty {
+                Text("Add the deposit and each payment step, with when it's due.")
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+            }
+            ForEach(commission.milestones) { invoice in
+                Button { invoicing = InvoiceDraft(invoice) } label: { InvoiceRow(invoice: invoice, today: screen.today) }
+                    .buttonStyle(.plain)
             }
         }
     }
@@ -474,7 +660,7 @@ struct StreamDraft: Identifiable {
 // MARK: Sheets
 
 /// A small amount field: "$" then the number pad.
-private struct AmountField: View {
+struct AmountField: View {
     let title: String
     @Binding var text: String
     var placeholder = "0"
@@ -485,7 +671,7 @@ private struct AmountField: View {
             Spacer()
             HStack(spacing: 2) {
                 Text("$").foregroundStyle(Theme.Palette.textSecondary)
-                TextField(placeholder, text: $text)
+                TextField(text.isEmpty ? placeholder : "", text: $text)  // sized to what's typed, so "$" sits right by it
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing).fixedSize()
             }
         }

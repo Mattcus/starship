@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import day_context, quests, rooms, schedule, tools
+from . import day_context, paid_work, quests, rooms, schedule, tools
 from .models import CalendarEvent, MissionStep, Project, ProjectTask, ProposedBlock
 
 STATUSES = {"todo", "in_progress", "blocked", "done"}
@@ -57,7 +57,8 @@ def project_detail(session: Session, project: Project) -> dict:
             "priority": project.priority, "quest_type": project.quest_type, "room": room, "track": track,
             "key_info": [{"label": label, "value": value} for label, value in info],
             "next_actions": next_actions, "missions_open": len(open_tasks), "missions_done": len(tasks) - len(open_tasks),
-            "missions": [mission_json(task, steps[task.id]) for task in tasks]}
+            "missions": [mission_json(task, steps[task.id]) for task in tasks],
+            "pay": paid_work.project_pay(session, project, tasks)}
 
 
 # ---------------------------------------------------------------- missions

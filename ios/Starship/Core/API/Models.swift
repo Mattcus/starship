@@ -87,6 +87,9 @@ nonisolated struct NowItem: Codable, Hashable, Sendable {
     let quest: String?
     let detail: String?
     let missionId: Int?
+    var questId: Int? = nil
+    /// Phase 2 slice G: the mission is paid by the hour, so "Doing it" starts the timer.
+    var timer: Bool? = nil
 }
 
 nonisolated struct NextEvent: Codable, Hashable, Sendable {
@@ -149,6 +152,8 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     var projects: [ProjectRef]?
     // Phase 1 slice F: habits and the routine that fit this part of the day.
     var habits: BridgeHabits?
+    // Phase 2 slice G: the freedom milestones, shown in place of the income goal.
+    var freedom: FreedomInfo?
 }
 
 /// One of the Bridge's top three: what to do now, scored by rules on the server.
@@ -218,6 +223,7 @@ nonisolated struct SuggestionAnswer: Codable, Sendable {
     let inboxId: Int?
     var opportunityId: Int? = nil
     var invoiceId: Int? = nil
+    var questId: Int? = nil
 }
 
 // MARK: Day context (what kind of day, what part of it, which tracks are awake)
@@ -589,6 +595,8 @@ nonisolated struct ProjectDetail: Codable, Hashable, Identifiable, Sendable {
     var missionsOpen: Int
     var missionsDone: Int
     var missions: [MissionDetail]
+    // Phase 2 slice G: how it's paid, its time and, for a commission, its milestones.
+    var pay: ProjectPay?
 }
 
 nonisolated struct KeyInfo: Codable, Hashable, Sendable {

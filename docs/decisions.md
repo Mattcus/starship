@@ -55,3 +55,6 @@ The old Telegram crew is not part of Starship any more. Don't plan around it, mo
 
 ### D13 — 2026-12-06 · Vault income streams
 Income streams are their own table, editable on the phone; they start with no amounts, and Marcus fills them in. Payments and invoices still need a project, so a stream without one gets a hidden holder project. Day Job salary isn't logged payment by payment: the Vault uses the monthly amount Marcus sets, so the existing income tallies stay about outside income. The tax set-aside is a percentage of outside income since 1 July (Australian financial year).
+
+### D14 — 2026-12-06 · Paid work and freedom milestones
+Paid hours are logged in a `worklog` table, not on missions, so time can be invoiced, edited and freed again; the mission's logged minutes still count up. The hourly rate is copied onto each log when it stops. Invoice drafts come from plain rules (unbilled hours older than 14 days, milestones due within 3 days) and Marcus sends every invoice himself. Freedom = outside income averaged over the last three full months, against the replacement target in the financial profile; each 25/50/75/100% milestone records the first date it was reached and the phone celebrates it once. On the Bridge, the Freedom card replaces the monthly-income goal when a target is set. The running timer lives on the phone, so it works with no signal.

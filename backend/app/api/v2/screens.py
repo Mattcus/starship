@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, comms, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, quests, rooms, schedule, scout, shuttle, studio, tools, vault
+from ... import bridge_plan, comms, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Nudge, Opportunity, Project,
                        ProjectTask, Room)
 from ..common import session_dep
@@ -195,6 +195,15 @@ def _bridge(session: Session) -> dict:
     except Exception:  # a rule failing must never stop the Bridge loading
         top = []
     shown = {row["mission_id"] for row in top if row.get("mission_id")}
+    freedom = paid_work.freedom(session, today)
+    if freedom["target_cents"]:  # the freedom card shows the income goal, with its milestones
+        goals = [goal for goal in goals if goal.get("tracks") != "monthly_income"]
+    for item in (now.get("primary"), now.get("secondary")):
+        if item and item.get("mission_id"):
+            task = session.get(ProjectTask, item["mission_id"])
+            project = session.get(Project, task.project_id) if task else None
+            item["timer"] = bool(project) and paid_work.pay(project, task)["kind"] == "hourly"
+            item.setdefault("quest_id", task.project_id if task else None)
     titles = {project.id: project.title for project in projects}
     return {
         "date": today.isoformat(),
@@ -209,6 +218,7 @@ def _bridge(session: Session) -> dict:
         "free_minutes_today": free_minutes,
         "commitments": [item.model_dump(mode="json") for item in commitments],
         "goals": goals,
+        "freedom": freedom,
         "crew_notes": notes,
         "crew_activity": activity,
         "approvals_pending": _pending_approvals(session),

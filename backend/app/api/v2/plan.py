@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, rooms, shuttle, tools, vault
+from ... import bridge_plan, crew_life, paid_work, rooms, shuttle, tools, vault
 from ...models import Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
 from ..common import session_dep
 from .auth import require_device
@@ -36,6 +36,7 @@ class Answer(BaseModel):
     inbox_id: int | None = None
     opportunity_id: int | None = None
     invoice_id: int | None = None
+    quest_id: int | None = None  # for "bill": the project whose hours become an invoice draft
 
 
 def _titles(session: Session) -> dict[int, str]:
@@ -117,6 +118,13 @@ def answer(body: Answer, session: Session = Depends(session_dep)) -> dict:
             invoice = session.get(Invoice, body.invoice_id)
             if invoice and invoice.status == "sent":
                 vault.chased(session, invoice)
+            elif invoice and invoice.status == "draft" and body.kind == "send_invoice":
+                vault.edit_invoice(session, invoice, {"status": "sent"})
+        if body.kind == "bill" and body.quest_id:
+            try:
+                paid_work.draft_from_hours(session, body.quest_id)
+            except (LookupError, ValueError):
+                pass  # already billed from the Vault
         if body.inbox_id:
             item = session.get(InboxItem, body.inbox_id)
             if item:

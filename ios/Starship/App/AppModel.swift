@@ -19,6 +19,8 @@ final class AppModel {
     /// Why the ship last refused a queued change (e.g. iCloud said no), so the screen can say so once.
     var refusal: String?
     private(set) var pendingMissionIds: Set<Int> = []
+    /// The paid-work timer, kept on the phone so it starts and stops with no signal (Phase 2, slice G).
+    private(set) var runningTimer: RunningTimer? = AppModel.loadTimer()
     private(set) var serverURL: URL?
     private var token: String?
     private var backgroundedAt: Date?
@@ -195,7 +197,7 @@ final class AppModel {
     func answer(_ item: TopItem, _ response: String) async {
         let body = SuggestionAnswer(key: item.key, kind: item.kind, response: response, missionId: item.missionId,
                                     commitmentId: item.commitmentId, inboxId: item.inboxId, opportunityId: item.opportunityId,
-                                    invoiceId: item.invoiceId)
+                                    invoiceId: item.invoiceId, questId: item.kind == "bill" ? item.questId : nil)
         enqueue(PendingWrite(method: "POST", path: "api/v2/suggestions/answer", body: Self.encode(body),
                              missionId: response == "done" ? item.missionId : nil))
         await flushQueue()
@@ -480,6 +482,92 @@ final class AppModel {
 
     func setTax(_ percent: Double?) async {
         enqueue(PendingWrite(method: "PUT", path: "api/v2/vault/tax", body: Self.encode(TaxBody(percent: percent))))
+        await flushQueue()
+    }
+
+    // MARK: Paid work (Phase 2, slice G): the timer, hours, pay, commissions and freedom, all queued
+
+    private static let timerKey = "runningTimer"
+
+    private static func loadTimer() -> RunningTimer? {
+        UserDefaults.standard.data(forKey: timerKey).flatMap { try? JSONDecoder().decode(RunningTimer.self, from: $0) }
+    }
+
+    private func keepTimer(_ timer: RunningTimer?) {
+        runningTimer = timer
+        if let timer, let data = try? JSONEncoder().encode(timer) {
+            UserDefaults.standard.set(data, forKey: Self.timerKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.timerKey)
+        }
+    }
+
+    /// Start the timer on a project or mission. Starting another stops the first, on the ship as here.
+    func startTimer(projectId: Int, taskId: Int?, title: String, at moment: Date = .now) async {
+        guard projectId > 0 else { return }
+        let timer = RunningTimer(clientId: UUID().uuidString, projectId: projectId, taskId: (taskId ?? 0) > 0 ? taskId : nil,
+                                 title: title, startedAt: moment)
+        keepTimer(timer)
+        enqueue(PendingWrite(method: "POST", path: "api/v2/work/start",
+                             body: Self.encode(StartBody(projectId: projectId, taskId: timer.taskId, startedAt: PaidWork.iso(moment), clientId: timer.clientId))))
+        await flushQueue()
+    }
+
+    func stopTimer(at moment: Date = .now) async {
+        guard let timer = runningTimer else { return }
+        keepTimer(nil)
+        enqueue(PendingWrite(method: "POST", path: "api/v2/work/stop",
+                             body: Self.encode(StopBody(clientId: timer.clientId, endedAt: PaidWork.iso(moment)))))
+        await flushQueue()
+    }
+
+    /// The ship knows of a timer this phone doesn't (started before a reinstall, say): show it so it can be stopped.
+    func adoptTimer(_ row: WorkLogRow?) {
+        guard runningTimer == nil, let row, row.running, let clientId = row.clientId, !clientId.isEmpty,
+              let started = row.startedAt.flatMap({ try? Date($0, strategy: .iso8601) }) else { return }
+        keepTimer(RunningTimer(clientId: clientId, projectId: row.projectId, taskId: row.taskId,
+                               title: row.mission ?? row.project, startedAt: started))
+    }
+
+    func addHours(_ hours: NewHours) async {
+        guard hours.projectId > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/work", body: Self.encode(hours)))
+        await flushQueue()
+    }
+
+    func removeHours(_ id: Int) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/work/\(id)"))
+        await flushQueue()
+    }
+
+    func setPay(projectId: Int, _ body: PayBody) async {
+        guard projectId > 0 else { return }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/projects/\(projectId)/pay", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func setPay(missionId: Int, _ body: PayBody) async {
+        guard missionId > 0 else { return }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/missions/\(missionId)/pay", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    /// Turn a project's unbilled hours into an invoice draft.
+    func billHours(projectId: Int) async {
+        guard projectId > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/projects/\(projectId)/bill"))
+        await flushQueue()
+    }
+
+    func addMilestone(projectId: Int, _ milestone: NewMilestone) async {
+        guard projectId > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/projects/\(projectId)/milestones", body: Self.encode(milestone)))
+        await flushQueue()
+    }
+
+    func setFreedom(_ body: FreedomBody) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/vault/freedom", body: Self.encode(body)))
         await flushQueue()
     }
 

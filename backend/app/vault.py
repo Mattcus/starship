@@ -289,6 +289,9 @@ def edit_invoice(session: Session, row: Invoice, changes: dict) -> Invoice:
             raise ValueError("This invoice is paid. Mark it unpaid first.")
         if changes["status"] == "sent" and row.status == "draft" and row.issued_on is None:
             row.issued_on = crew_life.local_today(session)
+        if changes["status"] == "cancelled" and row.status != "cancelled":
+            from . import paid_work
+            paid_work.release(session, row)
         row.status = changes["status"]
     if changes.get("title") is not None:
         if not changes["title"].strip():
@@ -324,7 +327,7 @@ def mark_paid(session: Session, row: Invoice, received_on: date) -> Invoice:
     if row.status == "paid":
         return row
     income = ReceivedIncome(project_id=row.project_id, stream_id=row.stream_id, amount_cents=row.amount_cents, received_on=received_on,
-                            receipt_type="payment", note=f"Invoice: {row.title}", room=ROOM, track=row.track or "creative", source="phone")
+                            receipt_type="milestone" if row.kind == "milestone" else "payment", note=f"Invoice: {row.title}", room=ROOM, track=row.track or "creative", source="phone")
     session.add(income)
     session.flush()
     row.status, row.paid_income_id, row.updated_at = "paid", income.id, _now()
@@ -424,7 +427,7 @@ def invoice_json(row: Invoice, today: date, names: dict[int, str], titles: dict[
             "project_id": None if row.project_id in holders else row.project_id,
             "project": None if row.project_id in holders else titles.get(row.project_id),
             "issued_on": row.issued_on, "due_on": row.due_on, "overdue_days": late, "chased_on": row.chased_on, "note": row.note,
-            "paid_on": None, "set_aside_cents": set_aside(row.amount_cents, percent)}
+            "paid_on": None, "set_aside_cents": set_aside(row.amount_cents, percent), "kind": row.kind}
 
 
 def payment_json(row: ReceivedIncome, names: dict[int, str], titles: dict[int, str], holders: set[int], percent: float | None,
@@ -440,6 +443,7 @@ def payment_json(row: ReceivedIncome, names: dict[int, str], titles: dict[int, s
 
 def screen(session: Session) -> dict:
     """Everything the Vault shows, in one request."""
+    from . import paid_work
     today = crew_life.local_today(session)
     every = streams(session, include_removed=True)
     names = {row.id: row.name for row in every}
@@ -493,6 +497,9 @@ def screen(session: Session) -> dict:
         "projects": [{"id": row.id, "title": row.title} for row in projects
                      if row.id not in holders and row.status not in quests.FINISHED and not row.is_day_job],
         "kinds": KINDS, "receipt_kinds": RECEIPT_KINDS,
+        "work": paid_work.work(session, today),
+        "commissions": [paid_work.commission_json(session, row, today, names, titles, holders, percent) for row in paid_work.commissions(session)],
+        "freedom": paid_work.freedom(session, today),
     }
 
 

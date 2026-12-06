@@ -18,6 +18,10 @@ struct ProjectDetailView: View {
     @State private var editing: MissionDetail?
     @State private var reordering = false
     @State private var flagging: NewIdea?
+    @State private var editingPay: PayDraft?
+    @State private var editingMissionPay: (MissionDetail, PayDraft)?
+    @State private var addingHours: (title: String, taskId: Int?)?
+    @State private var addingMilestone = false
     @FocusState private var missionFieldFocused: Bool
 
     init(id: Int) {
@@ -69,6 +73,30 @@ struct ProjectDetailView: View {
             MissionEditSheet(mission: mission) { edit, steps in save(mission, edit: edit, steps: steps) }
                 .presentationDetents([.medium, .large])
         }
+        .sheet(item: $editingPay) { draft in
+            PaySheet(draft: draft, streams: loader.value?.pay?.streams ?? []) { saved in
+                change { $0.pay?.kind = saved.kind; $0.pay?.rateCents = saved.body.rateCents; $0.pay?.feeCents = saved.body.feeCents
+                         $0.pay?.streamId = saved.body.streamId }
+                Task { await app.setPay(projectId: id, saved.body); await settle() }
+            }
+        }
+        .sheet(isPresented: Binding(get: { editingMissionPay != nil }, set: { if !$0 { editingMissionPay = nil } })) {
+            if let pair = editingMissionPay {
+                PaySheet(draft: pair.1, streams: loader.value?.pay?.streams ?? [], forMission: true) { saved in
+                    Task { await app.setPay(missionId: pair.0.id, saved.body); await settle() }
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { addingHours != nil }, set: { if !$0 { addingHours = nil } })) {
+            if let target = addingHours {
+                AddHoursSheet(title: target.title) { minutes, day in
+                    Task { await app.addHours(NewHours(projectId: id, taskId: target.taskId, minutes: minutes, workedOn: day)); await settle() }
+                }
+            }
+        }
+        .sheet(isPresented: $addingMilestone) {
+            MilestoneSheet { milestone in Task { await app.addMilestone(projectId: id, milestone); await settle() } }
+        }
         .task { await loader.load(using: app) }
     }
 
@@ -101,6 +129,8 @@ struct ProjectDetailView: View {
                 }
             }
         }
+        TimerBar { Task { await settle() } }
+        if let pay = project.pay, id > 0 { payCard(project, pay) }
         if !project.nextActions.isEmpty {
             Card {
                 SectionTitle(text: "Next up")
@@ -180,8 +210,16 @@ struct ProjectDetailView: View {
                                 .submitLabel(.done)
                                 .onSubmit { addStep(to: mission) }
                         }
-                        Button("Edit mission") { editing = mission }
-                            .font(Theme.Font.caption).foregroundStyle(tint)
+                        HStack(spacing: Theme.Space.m) {
+                            Button("Edit mission") { editing = mission }
+                            if timed(mission) {
+                                if app.runningTimer?.taskId != mission.id {
+                                    Button("Start timer", systemImage: "play.fill") { startTimer(mission) }
+                                }
+                                Button("Add hours", systemImage: "plus") { addingHours = (mission.title, mission.id) }
+                            }
+                        }
+                        .font(Theme.Font.caption).foregroundStyle(tint)
                     }
                 }
                 .padding(.leading, 42)
@@ -193,6 +231,89 @@ struct ProjectDetailView: View {
             if !mission.isLocal {
                 Button("Edit mission", systemImage: "pencil") { editing = mission }
                 Button("Post-worthy", systemImage: "megaphone") { flagging = NewIdea(title: mission.title, origin: "mission:\(mission.id)") }
+                if let pay = loader.value?.pay {
+                    let own = pay.forMission(mission.id)
+                    Button("How it's paid", systemImage: "dollarsign.circle") {
+                        editingMissionPay = (mission, own?.own == true ? PayDraft(kind: own?.kind ?? "", rateCents: own?.rateCents, feeCents: own?.feeCents)
+                                                                       : PayDraft())
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Pay (slice G)
+
+    private func timed(_ mission: MissionDetail) -> Bool {
+        !mission.isLocal && !mission.isDone && loader.value?.pay?.forMission(mission.id)?.kind == "hourly"
+    }
+
+    private func startTimer(_ mission: MissionDetail) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Task { await app.startTimer(projectId: id, taskId: mission.id, title: mission.title) }
+    }
+
+    @ViewBuilder private func payCard(_ project: ProjectDetail, _ pay: ProjectPay) -> some View {
+        Card {
+            HStack {
+                SectionTitle(text: "How it's paid")
+                Spacer()
+                Button(pay.kind.isEmpty ? "Set it" : "Change") {
+                    editingPay = PayDraft(kind: pay.kind, rateCents: pay.rateCents, feeCents: pay.feeCents, streamId: pay.streamId)
+                }
+                .font(Theme.Font.caption).foregroundStyle(tint).buttonStyle(.plain)
+            }
+            Text(PaidWork.summary(kind: pay.kind, rateCents: pay.rateCents, feeCents: pay.feeCents, stream: pay.stream))
+                .font(Theme.Font.bodyStrong)
+            if !pay.kind.isEmpty && pay.streamId == nil {
+                Text("Choose which income stream it pays into, so it can be invoiced.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.warning)
+            }
+            if pay.kind == "hourly" {
+                HStack(spacing: Theme.Space.m) {
+                    if !(app.runningTimer?.projectId == id && app.runningTimer?.taskId == nil) {  // the timer bar above stops it
+                        Button {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            Task { await app.startTimer(projectId: id, taskId: nil, title: project.title) }
+                        } label: { Label("Start timer", systemImage: "play.fill") }
+                        .buttonStyle(.borderedProminent).tint(tint).foregroundStyle(Theme.Palette.background)
+                    }
+                    Button { addingHours = (project.title, nil) } label: { Label("Add hours", systemImage: "plus") }
+                        .buttonStyle(.bordered).tint(tint)
+                }
+                if pay.loggedMinutes > 0 {
+                    Text("\(PaidWork.hours(pay.loggedMinutes)) logged" + (pay.unbilledMinutes > 0 ? " · \(PaidWork.hours(pay.unbilledMinutes)) unbilled, \(Vault.money(pay.unbilledCents))" : ""))
+                        .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                }
+                if pay.unbilledCents > 0 {
+                    Button("Make invoice draft", systemImage: "doc.badge.plus") {
+                        change { $0.pay?.unbilledMinutes = 0; $0.pay?.unbilledCents = 0 }
+                        Task { await app.billHours(projectId: id); await settle() }
+                    }
+                    .font(Theme.Font.caption).foregroundStyle(tint).disabled(pay.streamId == nil)
+                }
+            }
+            if let commission = pay.commission {
+                if let fee = commission.feeCents, fee > 0 {
+                    ProgressView(value: Double(min(commission.paidCents, fee)), total: Double(fee)).tint(Theme.Palette.success)
+                    Text("\(Vault.money(commission.paidCents)) of \(Vault.money(fee)) paid").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                }
+                ForEach(commission.milestones) { invoice in
+                    HStack {
+                        Image(systemName: Vault.stateSymbol(invoice.state)).foregroundStyle(invoice.state == "paid" ? Theme.Palette.success : tint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(invoice.title).font(Theme.Font.body)
+                            Text(Vault.when(invoice, today: NavCalendar.key(.now))).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                        }
+                        Spacer()
+                        Text(Vault.money(invoice.amountCents)).font(Theme.Font.bodyStrong)
+                    }
+                }
+                Button("Add a milestone", systemImage: "plus") { addingMilestone = true }
+                    .font(Theme.Font.caption).foregroundStyle(tint).disabled(pay.streamId == nil)
+                if !commission.milestones.isEmpty {
+                    NavigationLink(value: "vault") { Text("Send or mark them paid in the Vault") }
+                        .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                }
             }
         }
     }
