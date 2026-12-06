@@ -1,0 +1,97 @@
+"""The Wardrobe for the iPhone app (Phase 3). Every write is safe to repeat from the offline queue; no AI here."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlmodel import Session
+
+from ... import wardrobe
+from ...models import WardrobeItem
+from ..common import session_dep
+from .auth import require_device
+
+router = APIRouter(dependencies=[Depends(require_device)])
+
+PHOTO_FIELD = Field(default="", max_length=6_000_000)  # base64 of a photo the phone has already shrunk
+
+
+class NewItem(BaseModel):
+    name: str = Field(default="", max_length=120)
+    layer: str = ""
+    category: str = ""
+    colours: list[str] = Field(default_factory=list, max_length=6)
+    warmth: int | None = None
+    formality: int | None = None
+    rain_ok: bool = False
+    seasons: list[str] = Field(default_factory=list, max_length=4)
+    comfort: int | None = None
+    favourite: bool = False
+    notes: str = Field(default="", max_length=2000)
+    photo: str = PHOTO_FIELD
+    client_id: str = Field(default="", max_length=120)
+
+
+class ItemChange(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    layer: str | None = None
+    category: str | None = None
+    colours: list[str] | None = Field(default=None, max_length=6)
+    warmth: int | None = None
+    formality: int | None = None
+    rain_ok: bool | None = None
+    seasons: list[str] | None = Field(default=None, max_length=4)
+    comfort: int | None = None
+    favourite: bool | None = None
+    status: str | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class NewPhoto(BaseModel):
+    photo: str = Field(min_length=1, max_length=6_000_000)
+
+
+def _item(session: Session, item_id: int) -> WardrobeItem:
+    row = session.get(WardrobeItem, item_id)
+    if row is None:
+        raise HTTPException(404, "That piece isn't in the Wardrobe.")
+    return row
+
+
+@router.get("/api/v2/wardrobe")
+def get_wardrobe(session: Session = Depends(session_dep)):
+    return wardrobe.screen(session)
+
+
+@router.post("/api/v2/wardrobe/items", status_code=201)
+def add_item(body: NewItem, session: Session = Depends(session_dep)):
+    try:
+        wardrobe.add_item(session, **body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.patch("/api/v2/wardrobe/items/{item_id}")
+def edit_item(item_id: int, body: ItemChange, session: Session = Depends(session_dep)):
+    try:
+        wardrobe.edit_item(session, _item(session, item_id), body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.put("/api/v2/wardrobe/items/{item_id}/photo")
+def replace_photo(item_id: int, body: NewPhoto, session: Session = Depends(session_dep)):
+    try:
+        wardrobe.replace_photo(session, _item(session, item_id), body.photo)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.get("/api/v2/wardrobe/photos/{name}")
+def get_photo(name: str):
+    path = wardrobe.photo_path(name)
+    if path is None:
+        raise HTTPException(404, "Photo not found")
+    # Stored photos never change (a new photo gets a new name), so the phone can keep them for good.
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})

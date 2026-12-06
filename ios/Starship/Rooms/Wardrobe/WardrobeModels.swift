@@ -1,0 +1,189 @@
+import Foundation
+
+/// The Wardrobe from `GET /api/v2/wardrobe`: the closet, with the words for every tag. One request; renders from cache.
+nonisolated struct WardrobeScreen: Codable, Hashable, Sendable {
+    var stylist: CrewInfo?
+    var items: [WardrobeItem]
+    var removed: [RemovedPiece]
+    var counts: WardrobeCounts
+    var layers: [String: String]
+    var categories: [String: [String: String]]
+    var colours: [String: String]
+    var seasons: [String: String]
+    var statuses: [String: String]
+}
+
+nonisolated struct WardrobeCounts: Codable, Hashable, Sendable {
+    var total: Int
+    var available: Int
+    var wash: Int
+    var needsTags: Int
+}
+
+nonisolated struct RemovedPiece: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var name: String
+}
+
+nonisolated struct WardrobeItem: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var clientId: String
+    var name: String
+    var photo: String?
+    var layer: String
+    var layerLabel: String
+    var category: String
+    var categoryLabel: String
+    var colours: [String]
+    var warmth: Int?
+    var formality: Int?
+    var rainOk: Bool
+    var seasons: [String]
+    var comfort: Int?
+    var favourite: Bool
+    var status: String
+    var statusLabel: String
+    var tagState: String
+    var notes: String
+
+    var needsTags: Bool { tagState != "confirmed" }
+    var isAvailable: Bool { status == "available" }
+}
+
+// MARK: Writes (all queued, so they work offline)
+
+/// A new piece. The photo is a shrunk JPEG as base64, sent in the same request so an offline add is one write.
+nonisolated struct NewWardrobeItem: Codable, Hashable, Sendable {
+    var name = ""
+    var layer = ""
+    var category = ""
+    var colours: [String] = []
+    var warmth: Int?
+    var formality: Int?
+    var rainOk = false
+    var seasons: [String] = []
+    var comfort: Int?
+    var favourite = false
+    var notes = ""
+    var photo = ""
+    var clientId = UUID().uuidString
+}
+
+/// A change to a piece. Only what's set is sent.
+nonisolated struct WardrobeItemEdit: Encodable, Sendable {
+    var name: String?
+    var layer: String?
+    var category: String?
+    var colours: [String]?
+    var warmth: Int?
+    var formality: Int?
+    var rainOk: Bool?
+    var seasons: [String]?
+    var comfort: Int?
+    var favourite: Bool?
+    var status: String?
+    var notes: String?
+}
+
+// MARK: Words, order and the editable copy
+
+enum Wardrobe {
+    static let layerOrder = ["top", "bottom", "one_piece", "outer", "shoes", "accessory"]
+    static let colourOrder = ["black", "white", "grey", "navy", "blue", "denim", "green", "olive", "brown", "tan", "beige",
+                              "cream", "red", "burgundy", "pink", "purple", "yellow", "orange", "pattern"]
+    static let seasonOrder = ["summer", "autumn", "winter", "spring"]
+    static let statusOrder = ["available", "wash", "lent", "repair"]
+    static let statusSymbols = ["available": "checkmark.circle", "wash": "washer", "lent": "person.2", "repair": "wrench.adjustable",
+                                "removed": "trash"]
+    static let layerSymbols = ["top": "tshirt", "bottom": "figure.walk", "one_piece": "figure.stand", "outer": "cloud.rain",
+                               "shoes": "shoe", "accessory": "eyeglasses"]
+    static let scales: [(key: String, title: String, low: String, high: String)] = [
+        ("warmth", "Warmth", "Light", "Heavy"), ("formality", "Dressiness", "Lounge", "Formal"), ("comfort", "Comfort", "Stiff", "Comfy"),
+    ]
+
+    /// The kinds of piece for a layer, in a steady order with "other" last.
+    static func categories(_ layer: String, in screen: WardrobeScreen) -> [(key: String, label: String)] {
+        (screen.categories[layer] ?? [:]).map { ($0.key, $0.value) }
+            .sorted { ($0.key == "other" ? 1 : 0, $0.label) < ($1.key == "other" ? 1 : 0, $1.label) }
+    }
+}
+
+/// The editable copy behind the piece sheet, for a new piece or an existing one.
+struct PieceDraft: Identifiable, Hashable {
+    var id: String
+    var itemId: Int?
+    var name = ""
+    var layer = ""
+    var category = ""
+    var colours: [String] = []
+    var warmth: Int?
+    var formality: Int?
+    var rainOk = false
+    var seasons: [String] = []
+    var comfort: Int?
+    var favourite = false
+    var notes = ""
+    var status = "available"
+    var photo: Data?  // a new photo picked in the sheet (already shrunk)
+    var photoPath: String?
+    var clientId: String
+
+    init(photo: Data? = nil) {
+        clientId = UUID().uuidString
+        id = clientId
+        self.photo = photo
+    }
+
+    init(_ item: WardrobeItem) {
+        id = "item-\(item.id)"
+        itemId = item.id
+        name = item.name
+        layer = item.layer
+        category = item.category
+        colours = item.colours
+        warmth = item.warmth
+        formality = item.formality
+        rainOk = item.rainOk
+        seasons = item.seasons
+        comfort = item.comfort
+        favourite = item.favourite
+        notes = item.notes
+        status = item.status
+        photoPath = item.photo
+        clientId = item.clientId
+    }
+
+    var isNew: Bool { itemId == nil }
+    var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty || photo != nil || photoPath != nil }
+
+    func scale(_ key: String) -> Int? {
+        switch key { case "warmth": warmth; case "formality": formality; default: comfort }
+    }
+
+    mutating func setScale(_ key: String, _ value: Int?) {
+        switch key { case "warmth": warmth = value; case "formality": formality = value; default: comfort = value }
+    }
+
+    var newItem: NewWardrobeItem {
+        NewWardrobeItem(name: name.trimmingCharacters(in: .whitespaces), layer: layer, category: category, colours: colours,
+                        warmth: warmth, formality: formality, rainOk: rainOk, seasons: seasons, comfort: comfort,
+                        favourite: favourite, notes: notes, photo: photo?.base64EncodedString() ?? "", clientId: clientId)
+    }
+
+    var edit: WardrobeItemEdit {
+        WardrobeItemEdit(name: name.trimmingCharacters(in: .whitespaces), layer: layer, category: category, colours: colours,
+                         warmth: warmth, formality: formality, rainOk: rainOk, seasons: seasons, comfort: comfort,
+                         favourite: favourite, status: status, notes: notes)
+    }
+
+    /// How the piece shows straight away, before the ship has it (an optimistic add or edit).
+    func preview(in screen: WardrobeScreen, id localId: Int) -> WardrobeItem {
+        let complete = !layer.isEmpty && !category.isEmpty && warmth != nil && formality != nil
+        let kind = screen.categories[layer]?[category] ?? ""
+        return WardrobeItem(id: itemId ?? localId, clientId: clientId, name: name.isEmpty ? (kind.isEmpty ? "New piece" : kind) : name,
+                            photo: photoPath, layer: layer, layerLabel: screen.layers[layer] ?? "Not sorted yet", category: category,
+                            categoryLabel: kind, colours: colours, warmth: warmth, formality: formality, rainOk: rainOk,
+                            seasons: seasons, comfort: comfort, favourite: favourite, status: status,
+                            statusLabel: screen.statuses[status] ?? status, tagState: complete ? "confirmed" : "needs_tags", notes: notes)
+    }
+}

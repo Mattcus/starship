@@ -2,6 +2,18 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 3 slice A (the closet) built
+
+- **The Wardrobe opens:** the room switches on by itself the first time the server starts with this code, and Sasha (Stylist) is seated. A Wardrobe Marcus has switched off stays off. The carousel line reads "Add your first piece", then "N pieces" with what's in the wash and still to tag.
+- **Adding clothes:** + in the room: choose a photo, take one (when there's a camera), or add without a photo. The phone shrinks each photo (1200 px JPEG) and sends it with the piece, so an offline add is one queued write and shows its photo straight away.
+- **Tags by hand for now:** layer, kind, colours (up to 6), warmth, dressiness, comfort, rain, seasons, favourite, notes. A piece with layer, kind, warmth and dressiness is "tagged"; the rest show "To tag". AI tagging is slice B.
+- **Looking after it:** long-press a piece for Ready / In the wash / Lent out / Needs repair, Favourite, or Remove. Remove only hides it ("Removed" list, Bring back). Filter by layer, ready only, colour or season.
+- **Photos:** stored in `backend/media/wardrobe/` (preview: `backend/preview/media/`), never in the database, served to the app with the device token. A new photo gets a new file; old ones are kept. The nightly backup now copies new photo files into `backups/media/`. Decision D17.
+- Server: `backend/app/wardrobe.py`, `backend/app/api/v2/wardrobe.py`, migration 0029. Phone: `Rooms/Wardrobe/`.
+- Tests: backend 343 pass (the same 2 known date failures); iPhone 57 pass. Checked in the simulator on a fresh copy of the live data: add from a photo, tag it, wash and remove and bring back, an offline add that synced with its photo once the ship came back, and wide photos cropped to square tiles.
+
+**Next:** slice B (AI tagging, once per piece, Marcus confirms) on `phase-3/tagging`.
+
 ## 2026-12-06: Phase 3 (Wardrobe) spec written
 
 - `docs/phase-3.md`: the closet from photos, tagging once with the AI, Melbourne weather (Open-Meteo until WeatherKit), the outfit engine (no AI), the customiser view with "Wearing this", and the wishlist and gap finder. Slice G (WeatherKit, real camera, outfit notification) is on `docs/needs-paid-account.md`.
