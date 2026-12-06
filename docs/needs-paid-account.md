@@ -25,7 +25,13 @@ Everything we've skipped because it needs the paid Apple Developer account or te
 - [ ] 33. Push notifications for follow-ups, invoice chases and the weekly digest, using the Phase 1 push work.
 - [ ] Marcus ticks the Phase 2 acceptance checklist on the phone.
 
-## 5. Checks only the real iPhone can prove
+## 5. Phase 3, slice G (`docs/phase-3.md`)
+- [ ] 23. WeatherKit in place of Open-Meteo, if Marcus wants it.
+- [ ] 24. Taking clothes photos with the real camera, and how the cut-outs look on the phone.
+- [ ] 25. Morning outfit notification with "Wearing this" and "Change" buttons, using the Phase 1 push work.
+- [ ] Marcus ticks the Phase 3 acceptance checklist on the phone.
+
+## 6. Checks only the real iPhone can prove
 Built and checked in the simulator already; still worth a look on the phone.
 - [ ] Face ID on open and after 5 minutes away.
 - [ ] Offline over a real connection: open in flight mode, tick a mission, capture on the train, then it syncs through Tailscale.
