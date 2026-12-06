@@ -207,6 +207,11 @@ def _bridge(session: Session) -> dict:
             item["timer"] = bool(project) and paid_work.pay(project, task)["kind"] == "hourly"
             item.setdefault("quest_id", task.project_id if task else None)
     titles = {project.id: project.title for project in projects}
+    try:
+        from ... import outfits
+        outfit = outfits.bridge_now(session, moment)
+    except Exception:  # the morning outfit is a nice-to-have; it must never stop the Bridge
+        outfit = None
     return {
         "date": today.isoformat(),
         "context": context,
@@ -221,6 +226,7 @@ def _bridge(session: Session) -> dict:
         "commitments": [item.model_dump(mode="json") for item in commitments],
         "goals": goals,
         "freedom": freedom,
+        "outfit": outfit,
         "crew_notes": notes,
         "crew_activity": activity,
         "approvals_pending": _pending_approvals(session),

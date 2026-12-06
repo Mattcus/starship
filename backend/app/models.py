@@ -879,6 +879,19 @@ class WearLog(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
 
 
+class Outfit(Placed, table=True):
+    """An outfit Marcus saved and named (Phase 3, slice E). Offered first on days it fits. Removing hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(default="", max_length=80)
+    item_ids: str = "[]"  # wardrobeitem ids, JSON
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
 class StyleRule(SQLModel, table=True):
     """One of the outfit engine's weights or preferences (Phase 3). Missing keys use the engine's defaults.
 

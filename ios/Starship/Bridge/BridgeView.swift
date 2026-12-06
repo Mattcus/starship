@@ -71,6 +71,15 @@ struct BridgeView: View {
                     bridge.habits?.habits[index].setToday(done)
                 }
                 Task { await app.setHabitDay(habit.id, done: done); await afterWrite() }
+            },
+            wearOutfit: { outfit in
+                let pick = outfit.pick
+                loader.update { $0.outfit?.worn = WearRecord(id: nil, date: outfit.date, itemIds: pick.itemIds, outfitId: pick.saved?.id,
+                                                             source: pick.saved == nil ? "pick" : "saved") }
+                Task {
+                    await app.wear(pick.itemIds, date: outfit.date, source: pick.saved == nil ? "pick" : "saved", outfitId: pick.saved?.id)
+                    await afterWrite()
+                }
             })
     }
 }
@@ -84,6 +93,7 @@ struct BridgeActions {
     var moveInbox: (InboxEntry, String) -> Void = { _, _ in }
     var inboxToMission: (InboxEntry, ProjectRef) -> Void = { _, _ in }
     var tickHabit: (HabitRow) -> Void = { _ in }
+    var wearOutfit: (BridgeOutfit) -> Void = { _ in }
 }
 
 struct BridgeContent: View {
@@ -110,6 +120,10 @@ struct BridgeContent: View {
                 if let secondary = bridge.now.secondary {
                     Divider().overlay(Theme.Palette.textFaint)
                     nowRow(secondary, prominent: false)
+                }
+                if let outfit = bridge.outfit {
+                    Divider().overlay(Theme.Palette.textFaint)
+                    BridgeOutfitRow(outfit: outfit, wear: actions.wearOutfit)
                 }
             }
 

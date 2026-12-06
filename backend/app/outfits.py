@@ -2,7 +2,8 @@
 
 Inputs: the forecast (how cold it feels while Marcus is out, and rain), the day type, the dressiest event of the day,
 the season, what's available (tagged, accepted, not in the wash, lent or in repair), recent wears, favourites and
-comfort. Output: a pick and two alternatives, each with a one-line reason and any warnings.
+comfort. Output: a pick and two alternatives, each with a one-line reason and any warnings. Saved outfits that fit the day
+come first (slice E). The customiser swaps single pieces and asks `check` for the reason and warnings.
 
 The weights and preferences are style rules (plain data, `stylerule`). Marcus can change them; the Stylist can only
 propose a change, which waits for his approval (see `suggest_style_rule`).
@@ -16,7 +17,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlmodel import Session, select
 
 from . import day_context, schedule, wardrobe, weather
-from .models import CalendarRole, EventRule, StyleRule, WardrobeItem, WearLog
+from .models import CalendarRole, EventRule, Outfit, Room, StyleRule, SuggestionFeedback, WardrobeItem, WearLog
 
 # ---------------------------------------------------------------- the rules (plain data)
 
@@ -194,7 +195,10 @@ def _recent(session: Session, day: date, days: int) -> dict[int, int]:
         return {}
     since = (day - timedelta(days=days)).isoformat()
     worn: dict[int, int] = {}
-    for log in session.exec(select(WearLog).where(WearLog.worn_on >= since, WearLog.worn_on < day.isoformat())).all():
+    latest: dict[str, WearLog] = {}
+    for log in session.exec(select(WearLog).where(WearLog.worn_on >= since, WearLog.worn_on < day.isoformat()).order_by(WearLog.id)).all():
+        latest[log.worn_on] = log  # if he changed his mind, the last one that day is what he wore
+    for log in latest.values():
         ago = (day - date.fromisoformat(log.worn_on)).days
         for item_id in json.loads(log.item_ids or "[]"):
             worn[item_id] = min(ago, worn.get(item_id, ago))
@@ -237,6 +241,29 @@ def _item_score(item: WardrobeItem, slot: str, needs: DayNeeds, values: dict, re
 def _clashes(items: list[WardrobeItem]) -> int:
     colours = [c for c in (_main_colour(item) for item in items) if c and c not in NEUTRAL]
     return sum(1 for a, b in itertools.combinations(colours, 2) if frozenset((a, b)) in CLASHES)
+
+
+def _total(outfit: dict[str, WardrobeItem], needs: DayNeeds, values: dict, recent: dict[int, int]) -> float:
+    """An outfit's score: its pieces, an outer layer when needed (and not when not), and colour clashes."""
+    total = sum(_item_score(item, slot, needs, values, recent) for slot, item in outfit.items())
+    if "outer" in outfit:
+        total += 0 if needs.need_outer else -3
+    elif needs.need_outer:
+        total -= 4
+    return round(total - 3 * _clashes(list(outfit.values())), 3)
+
+
+def _arrange(items: list[WardrobeItem]) -> dict[str, WardrobeItem]:
+    """Pieces → slots (the first piece for each slot wins; accessories aren't part of the outfit engine)."""
+    outfit: dict[str, WardrobeItem] = {}
+    for item in items:
+        if item.layer in SLOTS and item.layer not in outfit:
+            outfit[item.layer] = item
+    return outfit
+
+
+def _wearable(outfit: dict[str, WardrobeItem]) -> bool:
+    return ("top" in outfit and "bottom" in outfit) or "one_piece" in outfit
 
 
 # ---------------------------------------------------------------- building outfits
@@ -283,7 +310,7 @@ def _warnings(needs: DayNeeds, outfit: dict[str, WardrobeItem]) -> list[str]:
     if needs.need_rain and not any(piece.rain_ok for piece in outfit.values()):
         warnings.append(f"Nothing for the rain ({needs.rain}%)")
     if needs.need_outer and not layer:
-        warnings.append("No outer layer to add")
+        warnings.append("Could use an outer layer")
     dressiness = [piece.formality or 2 for slot, piece in outfit.items() if slot in ("top", "bottom", "one_piece")]
     if needs.event_level and dressiness and min(dressiness) < needs.formality - 1:
         warnings.append(f"Casual for {needs.event.title}")
@@ -303,9 +330,11 @@ def build(session: Session, day: date, forecast_day: dict | None, season: str, *
     recent = _recent(session, day, int(values["repeat_days"]))
     pool = _candidates(session)
     keep = keep or {}
+    options: dict[str, list[int]] = {}
     ranked: dict[str, list[tuple[float, WardrobeItem]]] = {}
     for slot, items in pool.items():
         scored = sorted(((_item_score(item, slot, needs, values, recent), item) for item in items), key=lambda pair: (-pair[0], pair[1].id))
+        options[slot] = [item.id for _, item in scored]
         if slot in keep:
             scored = [pair for pair in scored if pair[1].id == keep[slot]] or scored[:0]
         ranked[slot] = scored[:6]
@@ -322,29 +351,44 @@ def build(session: Session, day: date, forecast_day: dict | None, season: str, *
         for chosen in itertools.product(*(ranked[slot] for slot in slots)):
             for outer in outer_options:
                 outfit = dict(zip(slots, (item for _, item in chosen)))
-                total = sum(score for score, _ in chosen)
                 if outer is not None:
                     outfit["outer"] = outer[1]
-                    total += outer[0] + (0 if needs.need_outer else -3)
-                elif needs.need_outer:
-                    total -= 4
                 if "outer" in keep and "outer" not in outfit:
                     continue
-                total -= 3 * _clashes(list(outfit.values()))
-                combos.append((round(total, 3), outfit))
+                combos.append((_total(outfit, needs, values, recent), outfit))
     combos.sort(key=lambda pair: (-pair[0], sorted(item.id for item in pair[1].values())))
 
-    picked: list[tuple[float, dict]] = []
-    for total, outfit in combos:
-        core = {slot: item.id for slot, item in outfit.items() if slot in ("top", "bottom", "one_piece")}
-        if any(core == {slot: item.id for slot, item in other.items() if slot in ("top", "bottom", "one_piece")} for _, other in picked):
+    # Saved outfits come first when they fit the day: every piece ready, nothing to warn about, and close to the best.
+    ready = {item.id: item for items in pool.values() for item in items}
+    best = combos[0][0] if combos else None
+    fitting: list[tuple[float, dict, Outfit]] = []
+    for row in ([] if keep else session.exec(select(Outfit).where(Outfit.archived.is_(False)).order_by(Outfit.id)).all()):
+        ids = json.loads(row.item_ids or "[]")
+        if not ids or any(item_id not in ready for item_id in ids):
+            continue
+        outfit = _arrange([ready[item_id] for item_id in ids])
+        if not _wearable(outfit) or [w for w in _warnings(needs, outfit) if not w.startswith("No shoes")]:
+            continue
+        total = _total(outfit, needs, values, recent)
+        if best is None or total >= best - SAVED_SLACK:
+            fitting.append((total, outfit, row))
+    fitting.sort(key=lambda entry: (-entry[0], entry[2].id))
+
+    def core_of(outfit: dict) -> dict:
+        return {slot: item.id for slot, item in outfit.items() if slot in ("top", "bottom", "one_piece")}
+
+    picked: list[tuple[float, dict, Outfit | None]] = []
+    for total, outfit, row in [*fitting, *((total, outfit, None) for total, outfit in combos)]:
+        if any(core_of(outfit) == core_of(other) for _, other, _ in picked):
             continue  # alternatives change the main pieces, not just the shoes
-        picked.append((total, outfit))
+        picked.append((total, outfit, row))
         if len(picked) == 3:
             break
 
-    def outfit_json(index: int, total: float, outfit: dict) -> dict:
+    def outfit_json(index: int, total: float, outfit: dict, row: Outfit | None = None) -> dict:
         reason = _reason(needs, outfit)
+        if row is not None:
+            reason = f"Your saved “{row.name}” · {reason}"
         if index:
             main = picked[0][1]
             dressier = sum(p.formality or 2 for p in outfit.values()) - sum(p.formality or 2 for p in main.values())
@@ -352,7 +396,8 @@ def build(session: Session, day: date, forecast_day: dict | None, season: str, *
             reason = ("A bit dressier" if dressier > 0 else "More relaxed" if dressier < 0 else "Comfier" if comfier > 0 else "Another way") + " · " + reason
         return {"pieces": [_piece_json(slot, outfit[slot]) for slot in SLOTS if slot in outfit],
                 "item_ids": [outfit[slot].id for slot in SLOTS if slot in outfit],
-                "reason": reason, "warnings": _warnings(needs, outfit), "score": total}
+                "reason": reason, "warnings": _warnings(needs, outfit), "score": total,
+                "saved": {"id": row.id, "name": row.name} if row is not None else None}
 
     missing = [label for slot, label in (("top", "a top"), ("bottom", "a bottom"), ("shoes", "shoes"))
                if not pool[slot] and not (slot != "shoes" and pool["one_piece"])]
@@ -362,23 +407,192 @@ def build(session: Session, day: date, forecast_day: dict | None, season: str, *
                   "formality": needs.formality},
         "warmth": needs.warmth, "need_outer": needs.need_outer,
         "pick": outfit_json(0, *picked[0]) if picked else None,
-        "alternatives": [outfit_json(i, total, outfit) for i, (total, outfit) in enumerate(picked[1:], start=1)],
+        "alternatives": [outfit_json(i, *entry) for i, entry in enumerate(picked[1:], start=1)],
         "missing": missing,
+        "options": [{"slot": slot, "slot_label": SLOT_LABELS[slot], "item_ids": options[slot]} for slot in SLOTS if options.get(slot)],
+        "worn": worn(session, day),
     }
+
+
+def _inputs(session: Session, now: datetime | None = None, day: date | None = None) -> tuple[date, dict | None, str]:
+    """Which day to dress for (today until 7pm, then tomorrow, matching the weather card), its forecast and its name."""
+    now = now or datetime.now(timezone.utc)
+    today = now.astimezone(day_context.zone_for(session)).date()
+    forecast = weather.forecast(session, now=now)
+    if day is None:
+        day = today + timedelta(days=1) if now.astimezone(day_context.zone_for(session)).hour >= 19 else today
+    if day == today:
+        return day, (forecast["today"] if not forecast["stale"] else None), "Today"
+    if day == today + timedelta(days=1):
+        return day, forecast["tomorrow"], "Tomorrow"
+    return day, None, day.strftime("%A")
 
 
 def for_screen(session: Session, now: datetime | None = None) -> dict:
     """Today's pick until 7pm, then tomorrow's, matching the weather card."""
-    now = now or datetime.now(timezone.utc)
-    local = now.astimezone(day_context.zone_for(session))
-    forecast = weather.forecast(session, now=now)
-    evening = local.hour >= 19
-    day = local.date() + timedelta(days=1) if evening else local.date()
-    forecast_day = forecast["tomorrow"] if evening else (forecast["today"] if not forecast["stale"] else None)
+    day, forecast_day, title = _inputs(session, now)
     result = build(session, day, forecast_day, weather.season_for(day))
-    result["title"] = "Tomorrow" if evening else "Today"
+    result["title"] = title
     result["weather_line"] = weather.line(forecast_day)
     return result
+
+
+def check(session: Session, item_ids: list[int], day: date | None = None, now: datetime | None = None) -> dict:
+    """The customiser's answer for pieces Marcus put together himself: the reason and any warnings, straight away."""
+    day, forecast_day, _title = _inputs(session, now, day)
+    values = rules(session)
+    needs = DayNeeds(session, day, values, forecast_day, weather.season_for(day))
+    rows = [session.get(WardrobeItem, item_id) for item_id in item_ids]
+    outfit = _arrange([row for row in rows if row is not None and row.status != "removed"])
+    warnings = _warnings(needs, outfit)
+    if not _wearable(outfit):
+        warnings.insert(0, "Needs a top and a bottom (or a one-piece)")
+    return {"date": day.isoformat(), "item_ids": [outfit[slot].id for slot in SLOTS if slot in outfit],
+            "reason": _reason(needs, outfit), "warnings": warnings}
+
+
+# ---------------------------------------------------------------- wearing it, and saved outfits
+
+SAVED_SLACK = 4.0  # a saved outfit is offered first if it scores within this of the best pick
+WEAR_SOURCES = ("pick", "custom", "saved")
+
+
+def _ids(session: Session, item_ids: list[int]) -> list[int]:
+    """The pieces that exist and aren't removed, in order, once each."""
+    seen, out = set(), []
+    for item_id in item_ids:
+        row = session.get(WardrobeItem, item_id)
+        if row is not None and row.status != "removed" and item_id not in seen:
+            seen.add(item_id)
+            out.append(item_id)
+    return out
+
+
+def _wear_json(log: WearLog) -> dict:
+    return {"id": log.id, "date": log.worn_on, "item_ids": json.loads(log.item_ids or "[]"), "outfit_id": log.outfit_id,
+            "source": log.source, "client_id": log.client_id}
+
+
+def worn(session: Session, day: date) -> dict | None:
+    """What he said he's wearing that day (the last one, if he changed his mind)."""
+    log = session.exec(select(WearLog).where(WearLog.worn_on == day.isoformat()).order_by(WearLog.id.desc())).first()
+    return _wear_json(log) if log else None
+
+
+def wear(session: Session, *, item_ids: list[int], day: date | None = None, source: str = "pick",
+         outfit_id: int | None = None, client_id: str = "") -> dict:
+    """"Wearing this": log it. Safe to resend (the phone's offline queue); a second outfit that day replaces the first."""
+    if client_id:
+        existing = session.exec(select(WearLog).where(WearLog.client_id == client_id)).first()
+        if existing is not None:
+            return _wear_json(existing)
+    ids = _ids(session, item_ids)
+    if not ids:
+        raise ValueError("Pick at least one piece.")
+    if source not in WEAR_SOURCES:
+        raise ValueError("Unknown source.")
+    day = day or datetime.now(timezone.utc).astimezone(day_context.zone_for(session)).date()
+    log = WearLog(worn_on=day.isoformat(), item_ids=json.dumps(ids), source=source,
+                  outfit_id=outfit_id if outfit_id and session.get(Outfit, outfit_id) else None, client_id=client_id[:80])
+    session.add(log)
+    session.commit()
+    session.refresh(log)
+    return _wear_json(log)
+
+
+def saved_json(session: Session, row: Outfit) -> dict:
+    items = [session.get(WardrobeItem, item_id) for item_id in json.loads(row.item_ids or "[]")]
+    outfit = _arrange([item for item in items if item is not None and item.status != "removed"])
+    return {"id": row.id, "client_id": row.client_id, "name": row.name, "item_ids": json.loads(row.item_ids or "[]"),
+            "pieces": [_piece_json(slot, outfit[slot]) for slot in SLOTS if slot in outfit],
+            "ready": all(item is not None and item.status == "available" for item in items)}
+
+
+def saved(session: Session) -> list[dict]:
+    return [saved_json(session, row) for row in session.exec(select(Outfit).where(Outfit.archived.is_(False)).order_by(Outfit.name, Outfit.id)).all()]
+
+
+def save(session: Session, *, name: str, item_ids: list[int], client_id: str = "") -> Outfit:
+    """Save and name an outfit he likes. Safe to resend."""
+    if client_id:
+        existing = session.exec(select(Outfit).where(Outfit.client_id == client_id)).first()
+        if existing is not None:
+            return existing
+    name = name.strip()[:80]
+    if not name:
+        raise ValueError("Give the outfit a name.")
+    ids = _ids(session, item_ids)
+    if not _wearable(_arrange([session.get(WardrobeItem, item_id) for item_id in ids])):
+        raise ValueError("An outfit needs a top and a bottom (or a one-piece).")
+    row = Outfit(name=name, item_ids=json.dumps(ids), client_id=client_id[:80], room="wardrobe")
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def edit_saved(session: Session, outfit_id: int, *, name: str | None = None, archived: bool | None = None) -> Outfit:
+    row = session.get(Outfit, outfit_id)
+    if row is None:
+        raise LookupError("Outfit not found")
+    if name is not None and name.strip():
+        row.name = name.strip()[:80]
+    if archived is not None:
+        row.archived = archived  # removing hides it; nothing is deleted
+    row.updated_at = datetime.now(timezone.utc)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+# ---------------------------------------------------------------- on the Bridge
+
+MORNING = (5, 11)  # the Bridge's morning segment, local hours [start, end)
+
+
+def _room_on(session: Session) -> bool:
+    room = session.get(Room, wardrobe.ROOM)
+    return room is not None and room.state == "on"
+
+
+def bridge_now(session: Session, now: datetime | None = None) -> dict | None:
+    """In the morning, the Now card carries today's pick with "Wearing this" and "Change". Quiet otherwise."""
+    now = now or datetime.now(timezone.utc)
+    local = now.astimezone(day_context.zone_for(session))
+    if not (MORNING[0] <= local.hour < MORNING[1]) or not _room_on(session):
+        return None
+    day, forecast_day, _title = _inputs(session, now, local.date())
+    result = build(session, day, forecast_day, weather.season_for(day))
+    if not result["pick"]:
+        return None
+    return {"date": result["date"], "pick": result["pick"], "worn": result["worn"], "dress": result["dress"]}
+
+
+def bridge_candidates(session: Session, today: date, now: datetime | None = None) -> list[dict]:
+    """An event dressier than the day usually is brings a look for it, inside the Bridge's top three (its budget)."""
+    now = now or datetime.now(timezone.utc)
+    if not _room_on(session):
+        return []
+    day, forecast_day, _title = _inputs(session, now, today)
+    values = rules(session)
+    needs = DayNeeds(session, day, values, forecast_day, weather.season_for(day))
+    base = values[DAY_BASE.get(needs.day_type, "home_formality")]
+    event = needs.event
+    if event is None or DRESS_FORMALITY[needs.event_level] <= base or schedule.aware(event.end_at) <= now:
+        return []
+    key = f"outfit-event-{day.isoformat()}-{schedule.rule_key(event.title or '')}"
+    if worn(session, day) is not None or session.exec(select(SuggestionFeedback).where(SuggestionFeedback.key == key)).first():
+        return []  # he's dressed, or he's seen it
+    result = build(session, day, forecast_day, weather.season_for(day))
+    if not result["pick"]:
+        return []
+    start = schedule.aware(event.start_at).astimezone(day_context.zone_for(session))
+    when = "tonight" if start.hour >= 17 else f"at {start.strftime('%-I:%M %p').lower().replace(':00 ', ' ')}"
+    names = ", ".join(piece["item"]["name"] for piece in result["pick"]["pieces"])
+    return [{"key": key, "kind": "outfit", "track": "life",
+             "base": 50.0, "title": f"{event.title} {when}: here's a look", "detail": f"{DRESS_LEVELS[needs.event_level]} · {names}",
+             "room": wardrobe.ROOM, "bonus": 0.0}]
 
 
 # ---------------------------------------------------------------- what the Stylist sees in chat

@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 3 slice E (try it on, wearing it, saved outfits) built
+
+- **Wearing this:** one tap on today's pick (or an alternative, a saved outfit, or his own mix) logs it. The recent-wears rule uses it. A second log the same day replaces the first; both rows are kept.
+- **Try it on (Change):** Marcus's figure with one row per layer (outer, top, bottom, one-piece, shoes). Swipe a row through every ready piece, best first; the ship checks the reason and warnings straight away ("Light for 7° while you're out"). Offline it says it can't check but still lets him wear or save. His figure uses a default look for now; the pieces are photo cards (real cut-outs wait for the real camera, paid list item 24).
+- **Saved outfits:** name an outfit from Try it on. They're listed in the Wardrobe (rename, remove, wear today) and come first on days they fit: every piece ready, no warnings, and close to the best pick.
+- **On the Bridge:** 5–11am, the Now card shows today's outfit with "Wearing this" and "Change" (opens the Wardrobe) once the Wardrobe is switched on. An event dressier than the day ("Anniversary dinner tonight: here's a look") joins the top three, so it's inside the suggestion budget; it goes once he taps Done or logs what he's wearing.
+- Server: `outfits.py` (saved, wear, check, bridge_now, bridge_candidates), `outfit` table (migration 0033, checked on a copy of live). `POST /api/v2/wardrobe/wear`, `POST …/outfit/check`, `POST …/outfits`, `PATCH …/outfits/{id}`; the Bridge has an `outfit` key. Phone: `OutfitCustomiser.swift`, additions in `OutfitPickCard.swift`, `WardrobeRoomView.swift`, `BridgeView.swift`.
+- Tests: backend 395 pass (the known date failure); iPhone 71 pass. Checked in the simulator: swiping, the live check, saving and wearing all reach the ship. The Bridge's morning card was only checked by tests (it was after midnight).
+
+**Next:** slice F (wishlist and the gap finder) on `phase-3/wishlist`.
+
 ## 2026-12-07: Phase 3 slice D (the outfit engine) built
 
 - **Today's outfit** in the Wardrobe, under the weather: a pick and two other ways to go ("A bit dressier", "More relaxed"…), each with a one-line reason and any warnings. After 7pm it's tomorrow's. Tap a piece to open it.
