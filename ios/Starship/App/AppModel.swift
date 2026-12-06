@@ -169,7 +169,7 @@ final class AppModel {
         await flushQueue()
     }
 
-    private static func encode<T: Encodable>(_ value: T) -> Data? {
+    static func encode<T: Encodable>(_ value: T) -> Data? {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         return try? encoder.encode(value)
@@ -640,6 +640,116 @@ final class AppModel {
     private func sendHealth(_ rows: [HealthDayRow], source: String) {
         struct Body: Encodable { let days: [HealthDayRow]; let source: String }
         enqueue(PendingWrite(method: "POST", path: "api/v2/health/days", body: Self.encode(Body(days: rows, source: source))))
+    }
+
+    // MARK: Kitchen (Phase 4, slice D): every log is queued, so food can be logged with no signal
+
+    /// A food as the ship takes it (keys spelled out: "kj_100g" can't come from a Swift name).
+    nonisolated struct FoodBody: Encodable, Sendable {
+        let food: FoodRecord
+        enum CodingKeys: String, CodingKey {
+            case name, brand, code, source
+            case kj = "kj_100g", protein = "protein_100g", carbs = "carbs_100g", fat = "fat_100g"
+            case servingG = "serving_g", servingLabel = "serving_label"
+        }
+        func encode(to encoder: Encoder) throws {
+            var box = encoder.container(keyedBy: CodingKeys.self)
+            try box.encode(food.name, forKey: .name); try box.encode(food.brand, forKey: .brand)
+            try box.encode(food.code, forKey: .code); try box.encode(food.source, forKey: .source)
+            try box.encode(food.kj100g, forKey: .kj); try box.encode(food.protein100g, forKey: .protein)
+            try box.encode(food.carbs100g, forKey: .carbs); try box.encode(food.fat100g, forKey: .fat)
+            try box.encodeIfPresent(food.servingG, forKey: .servingG); try box.encode(food.servingLabel, forKey: .servingLabel)
+        }
+    }
+
+    private struct MealLogBody: Encodable {
+        let clientId: String
+        let day: String
+        let meal: String
+        var foodId: Int?
+        var food: FoodBody?
+        var grams: Double?
+        var recipeId: Int?
+        var portion: Double?
+        var name: String?
+        var kj: Double?
+        var proteinG: Double?
+        var carbsG: Double?
+        var fatG: Double?
+    }
+
+    private func logMeal(_ body: MealLogBody) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/kitchen/log", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func logFood(_ food: FoodRecord, grams: Double, meal: String) async {
+        var body = MealLogBody(clientId: UUID().uuidString, day: Observatory.todayISO(.now), meal: meal, grams: grams)
+        if let id = food.id { body.foodId = id } else { body.food = FoodBody(food: food) }
+        await logMeal(body)
+    }
+
+    func logSavedMeal(_ id: Int, meal: String, portion: Double = 1) async {
+        await logMeal(MealLogBody(clientId: UUID().uuidString, day: Observatory.todayISO(.now), meal: meal, recipeId: id, portion: portion))
+    }
+
+    func quickAdd(name: String, kj: Double, protein: Double?, carbs: Double?, fat: Double?, meal: String) async {
+        await logMeal(MealLogBody(clientId: UUID().uuidString, day: Observatory.todayISO(.now), meal: meal,
+                                  name: name, kj: kj, proteinG: protein, carbsG: carbs, fatG: fat))
+    }
+
+    func removeMealEntry(_ id: Int) async {
+        struct Body: Encodable { let archived: Bool }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/kitchen/log/\(id)", body: Self.encode(Body(archived: true))))
+        await flushQueue()
+    }
+
+    func setFavourite(_ foodId: Int, _ on: Bool) async {
+        struct Body: Encodable { let favourite: Bool }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/kitchen/foods/\(foodId)", body: Self.encode(Body(favourite: on))))
+        await flushQueue()
+    }
+
+    func saveMeal(from meal: String, name: String) async {
+        struct Body: Encodable { let meal: String; let name: String; let day: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/kitchen/meals",
+                             body: Self.encode(Body(meal: meal, name: name, day: Observatory.todayISO(.now)))))
+        await flushQueue()
+    }
+
+    func removeSavedMeal(_ id: Int) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/kitchen/meals/\(id)", body: nil))
+        await flushQueue()
+    }
+
+    nonisolated struct EnergyProfileBody: Encodable, Sendable {
+        var heightCm: Double?
+        var weightKg: Double?
+        var birthYear: Int?
+        var body: String
+        var activity: String
+        var overrideKj: Int?
+        var eveningCheck: Bool
+        func encode(to encoder: Encoder) throws {  // nil fields are sent as null so they can be cleared
+            var box = encoder.container(keyedBy: CodingKeys.self)
+            try box.encode(heightCm, forKey: .heightCm); try box.encode(weightKg, forKey: .weightKg)
+            try box.encode(birthYear, forKey: .birthYear); try box.encode(body, forKey: .body)
+            try box.encode(activity, forKey: .activity); try box.encode(overrideKj, forKey: .overrideKj)
+            try box.encode(eveningCheck, forKey: .eveningCheck)
+        }
+        enum CodingKeys: String, CodingKey { case heightCm, weightKg, birthYear, body, activity, overrideKj, eveningCheck }
+    }
+
+    func setEnergyProfile(_ body: EnergyProfileBody) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/kitchen/profile", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    /// Search his own foods and Open Food Facts (through the ship). Needs a connection; the sheet falls back to recent foods.
+    func searchFoods(_ query: String) async throws -> FoodSearchResult {
+        guard let api else { throw APIError.unauthorized }
+        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+=?"))) ?? ""
+        return try await api.get("api/v2/kitchen/foods/search?q=\(encoded)")
     }
 
     // MARK: Observatory slice B: the captain's log, wins, the week, rest and wind-down (all queued)

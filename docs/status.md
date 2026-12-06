@@ -2,6 +2,18 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice D (Kitchen: energy gauge and logging without AI) built
+
+- **The Kitchen opens itself** with Remy in it. The carousel shows kilojoules left and a plain-words line.
+- **Energy budget** (the slider button, or the setup card): height, weight, year born, body and an ordinary day work out the daily kilojoules, or "Use my own number" (say, Lifesum's). Weight comes from Apple Health when it's there.
+- **The gauge:** budget plus what he burnt in workouts (Apple Health), filled by what he eats. Protein, carbs and fat rings underneath. No red: "Room for a proper meal", "Room for about a snack", and over budget is a soft second lap with "Tomorrow's a fresh start." If Apple Health has more food energy than his log (Lifesum), it uses that and says so.
+- **Logging:** search Open Food Facts (Australian products first) or his own foods, Recent (remembers the last amount), Favourites, Saved meals, or Quick add (just kJ). Serves or grams, and the meal it belongs to. Every log is queued, so it works on the train. Long-press to remove; "Save as a meal" from a meal's + menu.
+- **Remy** knows today's gauge in chat when food comes up. One optional evening "Log dinner?" (off by default, 7:30–9 pm, quiet in calm mode).
+- Server: `kitchen.py`, `food_search.py`, tables `energyprofile`, `food`, `meallog`, `recipe` (migration 0039). Routes under `/api/v2/kitchen` (`profile`, `foods/search`, `foods/barcode/{code}`, `foods`, `foods/{id}`, `log`, `log/{id}`, `meals`, `meals/{id}`). Health now also sends `workout_kj`. Phone: `Rooms/Kitchen/`.
+- Tests: backend 434 pass (the known date failure); iPhone 92 pass. Checked in the simulator: setup (10,130 kJ worked out), a live Open Food Facts search, logging Weet-Bix by serves, the gauge, rings and carousel moving, Recent remembering the amount.
+
+**Next:** slice E (photo logging and meal plans) on `phase-4/kitchen-plans`.
+
 ## 2026-12-07: Phase 4 slice C (Apple Health bridge) built
 
 - **Settings → Apple Health:** "Connect Apple Health" shows Apple's own permission sheet (read only). After that the phone sends daily totals when the app opens: sleep, resting heart rate, active energy, steps, weight, food energy and workouts. Never the raw readings. "Send today's totals now" and "Last sent" are there too.

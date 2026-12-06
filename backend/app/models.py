@@ -987,7 +987,78 @@ class HealthDay(SQLModel, table=True):
     A resend replaces the day's value (the phone always sends the whole day's total)."""
     id: Optional[int] = Field(default=None, primary_key=True)
     day: date = Field(index=True)  # Melbourne date
-    kind: str = Field(index=True)  # sleep_minutes, resting_hr, active_kj, steps, weight_kg, dietary_kj, workout_minutes, workouts
+    kind: str = Field(index=True)  # see health.KINDS: sleep, heart rate, energy, steps, weight, food, workouts
     value: float = 0
     source: str = "health"  # health (Apple Health) or sample (the simulator's debug button)
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class EnergyProfile(SQLModel, table=True):
+    """The Kitchen's daily energy budget (Phase 4, slice D). One row. Worked out from height, weight, age and activity
+    (Mifflin-St Jeor), unless Marcus types his own number."""
+    id: Optional[int] = Field(default=1, primary_key=True)
+    height_cm: Optional[float] = None
+    weight_kg: Optional[float] = None  # used when Apple Health has no weight
+    birth_year: Optional[int] = None
+    body: str = ""  # male or female (the formula differs); empty until set up
+    activity: str = "light"  # an ordinary day without workouts: sitting, light, on_feet, physical
+    override_kj: Optional[int] = None  # his own base budget, replacing the worked-out one
+    evening_check: bool = False  # one optional evening "log dinner?" from the Cook
+    updated_at: datetime = Field(default_factory=now_utc)
+
+
+class Food(Placed, table=True):
+    """A food Marcus has used or made (Phase 4, slice D): cached from Open Food Facts, or his own. Values per 100 g."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, max_length=200)
+    brand: str = ""
+    code: str = Field(default="", index=True)  # Open Food Facts barcode; empty for his own
+    kj_100g: float = 0
+    protein_100g: float = 0
+    carbs_100g: float = 0
+    fat_100g: float = 0
+    serving_g: Optional[float] = None
+    serving_label: str = ""
+    favourite: bool = False
+    archived: bool = False
+    last_used_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "own"  # own or off (Open Food Facts)
+
+
+class MealLog(Placed, table=True):
+    """One thing eaten (Phase 4, slice D). Totals are stored, so a later change to the food doesn't rewrite history.
+    Removing hides it. `status` suggested (a photo guess, slice E) doesn't count until accepted."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(index=True)  # Melbourne date
+    meal: str = "snack"  # breakfast, lunch, dinner, snack
+    name: str = Field(default="", max_length=200)
+    food_id: Optional[int] = Field(default=None, foreign_key="food.id")
+    recipe_id: Optional[int] = Field(default=None, foreign_key="recipe.id")
+    grams: Optional[float] = None
+    kj: float = 0
+    protein_g: float = 0
+    carbs_g: float = 0
+    fat_g: float = 0
+    status: str = "logged"  # logged or suggested
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"  # phone, quick, meal, photo
+
+
+class Recipe(Placed, table=True):
+    """A saved meal or recipe (Phase 4, slice D): a list of foods and amounts, logged in one tap. Slice E plans dinners
+    from these. `items` is JSON: [{food_id, name, grams, kj, protein_g, carbs_g, fat_g}] for the whole recipe."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(max_length=200)
+    items: str = "[]"
+    serves: int = 1
+    method: str = ""
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

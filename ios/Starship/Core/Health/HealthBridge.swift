@@ -4,7 +4,7 @@ import HealthKit
 /// One day's total for one kind of reading, as the ship stores it (`healthday`). Raw samples never leave the phone.
 nonisolated struct HealthDayRow: Codable, Hashable, Sendable {
     let day: String   // Melbourne date, YYYY-MM-DD
-    let kind: String  // sleep_minutes, resting_hr, active_kj, steps, weight_kg, dietary_kj, workout_minutes, workouts
+    let kind: String  // sleep_minutes, resting_hr, active_kj, steps, weight_kg, dietary_kj, workout_minutes, workouts, workout_kj
     let value: Double
 }
 
@@ -118,13 +118,18 @@ enum HealthBridge {
         guard let samples = try? await descriptor.result(for: store) else { return [] }
         var minutes: [String: Double] = [:]
         var counts: [String: Double] = [:]
+        var energy: [String: Double] = [:]
         for workout in samples {
             let key = day(workout.startDate, calendar)
             minutes[key, default: 0] += workout.duration / 60
             counts[key, default: 0] += 1
+            if let burnt = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity() {
+                energy[key, default: 0] += burnt.doubleValue(for: kilojoules)  // the Kitchen adds this to the day's budget
+            }
         }
         return minutes.map { HealthDayRow(day: $0.key, kind: "workout_minutes", value: $0.value.rounded()) }
             + counts.map { HealthDayRow(day: $0.key, kind: "workouts", value: $0.value) }
+            + energy.map { HealthDayRow(day: $0.key, kind: "workout_kj", value: $0.value.rounded()) }
     }
 }
 
@@ -148,6 +153,7 @@ enum HealthSample {
             if offset % 3 == 1 {
                 rows.append(HealthDayRow(day: key, kind: "workout_minutes", value: wobble(35, 60, 7).rounded()))
                 rows.append(HealthDayRow(day: key, kind: "workouts", value: 1))
+                rows.append(HealthDayRow(day: key, kind: "workout_kj", value: wobble(1100, 2200, 8).rounded()))
             }
         }
         return rows

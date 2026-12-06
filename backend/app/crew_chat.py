@@ -72,6 +72,10 @@ def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Pr
         from . import outfits
         opportunity_context += "\n\nWardrobe (what Marcus can wear):\n" + outfits.chat_context(session)
     needs_wellbeing = member.seat == "wellbeing_officer" or bool(re.search(r"\b(tired|exhausted|busy|overwhelm\w*|stress\w*|rest|break|evening off|load|burn\w*|calm|mood|energy|wins?)\b", latest_message, re.I))
+    needs_kitchen = member.seat == "cook" or bool(re.search(r"\b(kj|kilojoules?|calories?|ate|eaten|eat|food|meal|snack|dinner|lunch|breakfast|protein|budget|hungry)\b", latest_message, re.I))
+    if needs_kitchen:
+        from . import kitchen
+        opportunity_context += "\n\nThe Kitchen (today's energy gauge, read only):\n" + kitchen.chat_context(session)
     if needs_wellbeing:
         from . import week_load
         opportunity_context += "\n\nThe Observatory (how Marcus's week looks and how he's going):\n" + week_load.chat_context(session)

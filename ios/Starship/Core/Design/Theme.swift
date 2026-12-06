@@ -42,6 +42,11 @@ nonisolated enum Theme {
         static let loadLight = Color(red: 0.36, green: 0.86, blue: 0.56).opacity(0.75)
         static let loadNormal = Color(red: 0.45, green: 0.66, blue: 0.98).opacity(0.85)
         static let loadHeavy = Color(red: 0.98, green: 0.62, blue: 0.27)
+        // The Kitchen (Phase 4, slice D): calm food colours, never red
+        static let kitchen = Color(red: 0.55, green: 0.84, blue: 0.29)
+        static let protein = Color(red: 0.45, green: 0.66, blue: 0.98)
+        static let carbs = Color(red: 0.96, green: 0.72, blue: 0.24)
+        static let fat = Color(red: 0.80, green: 0.55, blue: 0.95)
         // Tracks: the day job, creative work and the rest of life
         static let trackDayJob = Color(red: 0.45, green: 0.66, blue: 0.98)
         static let trackCreative = Color(red: 0.96, green: 0.72, blue: 0.24)
