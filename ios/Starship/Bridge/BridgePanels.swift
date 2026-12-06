@@ -69,6 +69,12 @@ struct TopThreeCard: View {
                                     .multilineTextAlignment(.leading)
                             }
                             .buttonStyle(.plain)
+                        } else if item.invoiceId != nil {
+                            NavigationLink(value: "vault") {
+                                Text(item.title).font(Theme.Font.bodyStrong).fixedSize(horizontal: false, vertical: true)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .buttonStyle(.plain)
                         } else {
                             Text(item.title).font(Theme.Font.bodyStrong).fixedSize(horizontal: false, vertical: true)
                         }
@@ -77,7 +83,7 @@ struct TopThreeCard: View {
                         }
                         HStack(spacing: Theme.Space.s) {
                             if item.kind != "warning" {
-                                answerButton(item.kind == "follow_up" ? "Followed up" : "Done", "checkmark", item, "done", prominent: true)
+                                answerButton(item.kind == "follow_up" ? "Followed up" : item.kind == "chase" ? "Chased" : "Done", "checkmark", item, "done", prominent: true)
                             }
                             answerButton("Later", "clock", item, "later")
                             answerButton("Skip", "xmark", item, "skip")
@@ -111,6 +117,7 @@ struct TopThreeCard: View {
         case "follow_up": "arrow.uturn.forward"
         case "deadline": "calendar.badge.exclamationmark"
         case "scout": "binoculars.fill"
+        case "chase": "envelope.badge.fill"
         default: "sparkles"
         }
     }

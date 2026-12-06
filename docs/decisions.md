@@ -52,3 +52,6 @@ Phase 0 uses simple layered placeholder dioramas (flat shapes + parallax) so the
 
 ### D12 — 2026-12-06 · The Telegram system is retired
 The old Telegram crew is not part of Starship any more. Don't plan around it, move anything from it, or keep it as a channel. The Scout starts fresh in the Shuttle. This overrides the Telegram mentions in `docs/design.md` (sections 2, 9, 11 and 12).
+
+### D13 — 2026-12-06 · Vault income streams
+Income streams are their own table, editable on the phone; they start with no amounts, and Marcus fills them in. Payments and invoices still need a project, so a stream without one gets a hidden holder project. Day Job salary isn't logged payment by payment: the Vault uses the monthly amount Marcus sets, so the existing income tallies stay about outside income. The tax set-aside is a percentage of outside income since 1 July (Australian financial year).

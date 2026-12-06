@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import daily_briefings, quests, rooms, schedule, scout, shuttle, suggestions
+from . import daily_briefings, quests, rooms, schedule, scout, shuttle, suggestions, vault
 from .models import ChecklistHold, Commitment, DailyBriefing, InboxItem, ProjectTask, SuggestionFeedback
 
 LEVEL_WEIGHT = {"off": 0.0, "low": 0.5, "on": 1.0, "boost": 1.5}
@@ -149,6 +149,7 @@ def candidates(session: Session, today: date) -> list[dict]:
                       "title": item.text, "detail": "From your inbox", "room": item.room or "bridge", "inbox_id": item.id, "bonus": 0.0})
     found += shuttle.follow_up_candidates(session, datetime.now(timezone.utc))
     found += scout.bridge_candidates(session, today)
+    found += vault.chase_candidates(session, today)
     try:
         for row in suggestions.build(session)[:2]:
             found.append({"key": f"suggestion-{row['key']}", "kind": "warning", "track": "creative", "base": row["weight"] * 0.6,

@@ -164,6 +164,7 @@ nonisolated struct TopItem: Codable, Hashable, Identifiable, Sendable {
     let commitmentId: Int?
     let inboxId: Int?
     var opportunityId: Int? = nil
+    var invoiceId: Int? = nil
     var id: String { key }
 }
 
@@ -216,6 +217,7 @@ nonisolated struct SuggestionAnswer: Codable, Sendable {
     let commitmentId: Int?
     let inboxId: Int?
     var opportunityId: Int? = nil
+    var invoiceId: Int? = nil
 }
 
 // MARK: Day context (what kind of day, what part of it, which tracks are awake)

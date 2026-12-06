@@ -194,7 +194,8 @@ final class AppModel {
     /// Done, later or skip on one of the top three.
     func answer(_ item: TopItem, _ response: String) async {
         let body = SuggestionAnswer(key: item.key, kind: item.kind, response: response, missionId: item.missionId,
-                                    commitmentId: item.commitmentId, inboxId: item.inboxId, opportunityId: item.opportunityId)
+                                    commitmentId: item.commitmentId, inboxId: item.inboxId, opportunityId: item.opportunityId,
+                                    invoiceId: item.invoiceId)
         enqueue(PendingWrite(method: "POST", path: "api/v2/suggestions/answer", body: Self.encode(body),
                              missionId: response == "done" ? item.missionId : nil))
         await flushQueue()
@@ -420,6 +421,66 @@ final class AppModel {
         guard let api, id > 0 else { throw APIError.unauthorized }
         let data = try await api.data("api/v2/comms/posts/\(id)/caption", method: "POST", rawBody: nil, timeout: 90)
         return try APIClient.decoder.decode(CommsScreen.self, from: data)
+    }
+
+    // MARK: Vault (Phase 2, slice F): income streams, payments, invoices and the tax set-aside, all queued
+
+    func addStream(_ new: NewStream) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/vault/streams", body: Self.encode(new)))
+        await flushQueue()
+    }
+
+    /// Fill in, change, pause, bring back or remove (hide) an income stream.
+    func editStream(_ id: Int, _ edit: StreamEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/vault/streams/\(id)", body: Self.encode(edit)))
+        await flushQueue()
+    }
+
+    func orderStreams(_ ids: [Int]) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/vault/streams/order", body: Self.encode(Order(ids: ids.filter { $0 > 0 }))))
+        await flushQueue()
+    }
+
+    func logPayment(_ payment: NewPayment) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/vault/payments", body: Self.encode(payment)))
+        await flushQueue()
+    }
+
+    func editPayment(_ id: Int, _ edit: PaymentEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/vault/payments/\(id)", body: Self.encode(edit)))
+        await flushQueue()
+    }
+
+    func removePayment(_ id: Int) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/vault/payments/\(id)", body: nil))
+        await flushQueue()
+    }
+
+    func addInvoice(_ invoice: NewInvoice) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/vault/invoices", body: Self.encode(invoice)))
+        await flushQueue()
+    }
+
+    func editInvoice(_ id: Int, _ edit: InvoiceEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/vault/invoices/\(id)", body: Self.encode(edit)))
+        await flushQueue()
+    }
+
+    /// "paid", "unpaid" or "chased". Paid logs the payment against the invoice's stream.
+    func markInvoice(_ id: Int, _ action: String, on day: String? = nil) async {
+        struct Body: Encodable { let receivedOn: String? }
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/vault/invoices/\(id)/\(action)", body: Self.encode(Body(receivedOn: day))))
+        await flushQueue()
+    }
+
+    func setTax(_ percent: Double?) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/vault/tax", body: Self.encode(TaxBody(percent: percent))))
+        await flushQueue()
     }
 
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline

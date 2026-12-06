@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, comms, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, quests, rooms, schedule, scout, shuttle, studio, tools
-from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Invoice, Nudge, Opportunity, Project,
-                       ProjectTask, ReceivedIncome, Room)
+from ... import bridge_plan, comms, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, quests, rooms, schedule, scout, shuttle, studio, tools, vault
+from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Nudge, Opportunity, Project,
+                       ProjectTask, Room)
 from ..common import session_dep
 from ..progress import goal_json
 from ..today import CREW_KINDS, _pending_approvals
@@ -142,16 +142,7 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
         return {"line": f"Next: {hero['title']}" if hero else "No objective set", "detail": hero.get("quest_title", "") if hero else "",
                 "badge": len(overdue), "highlights": highlights[:3]}
     if key == "vault":
-        month = sum(row.amount_cents for row in session.exec(select(ReceivedIncome).where(ReceivedIncome.received_on >= today.replace(day=1))).all())
-        overdue = [row for row in session.exec(select(Invoice).where(Invoice.status == "sent")).all() if row.due_on and row.due_on < today]
-        tally = money_view.tally(session)
-        average = tally.get("average_cents") or 0
-        highlights = [_highlight("This month", _money(month), "arrow.down.circle", cents=month),
-                      _highlight("Monthly average", _money(average), "chart.line.uptrend.xyaxis", cents=average)]
-        if overdue:
-            highlights.append(_highlight("Overdue", f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''}", "exclamationmark.triangle.fill"))
-        return {"line": f"{_money(month)} in this month", "detail": f"{len(overdue)} invoice{'s' if len(overdue) != 1 else ''} overdue" if overdue else "",
-                "badge": len(overdue), "highlights": highlights}
+        return vault.glance(session, today)
     if key == "comms":
         return comms.glance(session, today)
     if key == "shuttle":

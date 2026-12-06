@@ -65,6 +65,8 @@ struct CarouselView: View {
                     PostDetailView(id: post)
                 } else if key == CommsRoute.channels {
                     ChannelsView()
+                } else if key == VaultRoute.streams {
+                    StreamsView()
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {
@@ -75,6 +77,8 @@ struct CarouselView: View {
                             ShuttleRoomView()
                         } else if key == "comms" {
                             CommsRoomView()
+                        } else if key == "vault" {
+                            VaultRoomView()
                         } else {
                             RoomView(key: key)
                         }
