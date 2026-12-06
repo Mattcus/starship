@@ -1100,3 +1100,59 @@ class GroceryItem(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"  # phone or plan
+
+
+class TrainingPlan(Placed, table=True):
+    """The Gym's training plan (Phase 4, slice F), as plain data. Written with the Coach in chat (approval card) or
+    picked from a starter plan by Marcus. One is active; a new one archives the old (kept, never deleted).
+    `days` is JSON: [{key, name, kind (strength or run), minutes, outdoor, exercises: [{name, sets, reps, weight_kg,
+    step_kg, rest_s}]}] in the order they rotate."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(default="", max_length=120)
+    goal: str = Field(default="", max_length=300)
+    days_per_week: int = 3
+    place: str = "gym"  # gym or home
+    equipment: str = "[]"  # JSON list of words
+    injuries: str = Field(default="", max_length=500)
+    days: str = "[]"
+    status: str = Field(default="active", index=True)  # active or archived
+    written_by: str = ""  # a crew member's name, or "you" for a starter plan
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"  # phone (starter) or crew
+
+
+class Workout(Placed, table=True):
+    """One workout (slice F): done (with its sets) or skipped. The phone sends a finished workout in one write, so it
+    can be logged with no signal. `kj` is a plain estimate so the Kitchen's gauge can count it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(index=True)  # Melbourne date
+    plan_id: Optional[int] = Field(default=None, foreign_key="trainingplan.id")
+    day_key: str = ""
+    name: str = Field(default="", max_length=120)
+    kind: str = "strength"  # strength or run
+    status: str = "done"  # done or skipped
+    shortened: bool = False
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    minutes: int = 0
+    kj: float = 0
+    note: str = Field(default="", max_length=500)
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class WorkoutSet(SQLModel, table=True):
+    """One set in a workout (slice F): what was aimed for and what he did."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    workout_id: int = Field(foreign_key="workout.id", index=True)
+    exercise: str = Field(max_length=120, index=True)
+    set_no: int = 1
+    target_reps: int = 0
+    reps: int = 0
+    weight_kg: float = 0
+    done: bool = False
