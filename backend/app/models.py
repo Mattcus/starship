@@ -817,3 +817,32 @@ class WorkLog(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class WardrobeItem(Placed, table=True):
+    """One piece of clothing in the Wardrobe (Phase 3, slice A).
+
+    Tags are what the outfit engine reads. `tag_state` is needs_tags (not enough to use yet), suggested (the Stylist
+    filled them in, waiting for Marcus) or confirmed (Marcus filled them in or accepted them). Removing an item hides
+    it (status "removed"); its wear history stays. Lists (colours, seasons) are stored as JSON text.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(default="", max_length=120)
+    photo: str = ""  # file name under the media folder; never a path from the phone
+    layer: str = Field(default="", index=True)  # top, bottom, one_piece, outer, shoes or accessory
+    category: str = ""  # t_shirt, jeans, sneakers …
+    colours: str = "[]"
+    warmth: Optional[int] = None  # 1 light … 5 heavy
+    formality: Optional[int] = None  # 1 lounge … 5 formal
+    rain_ok: bool = False
+    seasons: str = "[]"  # summer, autumn, winter, spring; empty means any season
+    comfort: Optional[int] = None  # 1 … 5
+    favourite: bool = False
+    status: str = Field(default="available", index=True)  # available, wash, lent, repair or removed (hidden, never deleted)
+    tag_state: str = Field(default="needs_tags", index=True)
+    notes: str = ""
+    client_id: str = Field(default="", index=True)  # the phone's id, so a resent offline add is saved once
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

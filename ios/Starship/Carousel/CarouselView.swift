@@ -79,6 +79,8 @@ struct CarouselView: View {
                             CommsRoomView()
                         } else if key == "vault" {
                             VaultRoomView()
+                        } else if key == "wardrobe" {
+                            WardrobeRoomView()
                         } else {
                             RoomView(key: key)
                         }

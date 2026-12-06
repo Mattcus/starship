@@ -41,6 +41,24 @@ nonisolated enum Theme {
         static let trackLife = Color(red: 0.36, green: 0.86, blue: 0.56)
     }
 
+    /// The Wardrobe's clothing colours (the server's fixed list), drawn as small swatches.
+    enum Clothing {
+        static let swatches: [String: Color] = [
+            "black": Color(red: 0.08, green: 0.08, blue: 0.09), "white": Color(red: 0.96, green: 0.96, blue: 0.95),
+            "grey": Color(red: 0.55, green: 0.56, blue: 0.58), "navy": Color(red: 0.12, green: 0.17, blue: 0.36),
+            "blue": Color(red: 0.25, green: 0.47, blue: 0.85), "denim": Color(red: 0.30, green: 0.42, blue: 0.60),
+            "green": Color(red: 0.22, green: 0.58, blue: 0.33), "olive": Color(red: 0.42, green: 0.45, blue: 0.22),
+            "brown": Color(red: 0.42, green: 0.27, blue: 0.16), "tan": Color(red: 0.76, green: 0.60, blue: 0.42),
+            "beige": Color(red: 0.88, green: 0.81, blue: 0.68), "cream": Color(red: 0.97, green: 0.94, blue: 0.84),
+            "red": Color(red: 0.82, green: 0.18, blue: 0.20), "burgundy": Color(red: 0.47, green: 0.10, blue: 0.18),
+            "pink": Color(red: 0.95, green: 0.60, blue: 0.70), "purple": Color(red: 0.48, green: 0.28, blue: 0.66),
+            "yellow": Color(red: 0.96, green: 0.83, blue: 0.25), "orange": Color(red: 0.95, green: 0.52, blue: 0.18),
+        ]
+        static let pattern = LinearGradient(colors: [Color(red: 0.82, green: 0.18, blue: 0.20), Color(red: 0.96, green: 0.83, blue: 0.25),
+                                                     Color(red: 0.25, green: 0.47, blue: 0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        static let swatchEdge = Color.white.opacity(0.35)
+    }
+
     enum Font {
         static let hero = SwiftUI.Font.system(size: 40, weight: .heavy, design: .rounded)
         static let title = SwiftUI.Font.system(size: 28, weight: .bold, design: .rounded)

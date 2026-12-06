@@ -571,6 +571,30 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Wardrobe (Phase 3, slice A): the closet, all queued so it works offline
+
+    /// Add a piece. Its photo rides in the same write, and is kept on the phone so it shows before the ship has it.
+    func addWardrobeItem(_ item: NewWardrobeItem, photo: Data?) async {
+        if let photo { WardrobePhotos.keepLocal(photo, clientId: item.clientId) }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/wardrobe/items", body: Self.encode(item)))
+        await flushQueue()
+    }
+
+    /// Change tags, mark it in the wash, lent, needing repair or ready again, or remove (hide) it.
+    func editWardrobeItem(_ id: Int, _ edit: WardrobeItemEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/wardrobe/items/\(id)", body: Self.encode(edit)))
+        await flushQueue()
+    }
+
+    func replaceWardrobePhoto(_ id: Int, clientId: String, photo: Data) async {
+        guard id > 0 else { return }
+        WardrobePhotos.keepLocal(photo, clientId: clientId)
+        struct Body: Encodable { let photo: String }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/wardrobe/items/\(id)/photo", body: Self.encode(Body(photo: photo.base64EncodedString()))))
+        await flushQueue()
+    }
+
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
 
     func addOpportunity(_ new: NewOpportunity) async {
@@ -711,8 +735,8 @@ final class AppModel {
         let descriptor = FetchDescriptor<PendingWrite>(sortBy: [SortDescriptor(\.createdAt)])
         for write in (try? context.fetch(descriptor)) ?? [] {
             do {
-                // A crew reply can take a while (Claude); everything else should be quick.
-                let timeout: TimeInterval = write.path.hasPrefix("api/v2/chat/") ? 120 : 12
+                // A crew reply can take a while (Claude), and a clothes photo a moment; everything else should be quick.
+                let timeout: TimeInterval = write.path.hasPrefix("api/v2/chat/") ? 120 : write.path.hasPrefix("api/v2/wardrobe/") ? 60 : 12
                 _ = try await api.data(write.path, method: write.method, rawBody: write.body, timeout: timeout)
                 context.delete(write)
                 try? context.save()
