@@ -20,11 +20,19 @@ struct OutfitPickCard: View {
             }
             Text(context).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             if let main = pick.pick {
-                HStack(alignment: .top, spacing: Theme.Space.s) {
-                    OutfitFigure(pieces: main.pieces.map(\.item))
-                        .frame(width: 52, height: 114)
-                        .onTapGesture { change(main) }
-                    OutfitRow(outfit: main, size: 76, open: open)
+                HStack(alignment: .center, spacing: Theme.Space.m) {
+                    // The mannequin wearing it, big; tap it to try other pieces.
+                    Button { change(main) } label: {
+                        OutfitFigure(pieces: main.pieces.map(\.item))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Self.figureHeight)
+                            .padding(.vertical, Theme.Space.s)
+                            .background(Theme.Palette.background.opacity(0.35),
+                                        in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens Try it on")
+                    OutfitColumn(outfit: main, size: Self.squareSize, open: open)
                 }
                 Text(main.reason).font(Theme.Font.body).foregroundStyle(Theme.Palette.textPrimary)
                 ForEach(main.warnings, id: \.self) { warning in
@@ -56,6 +64,9 @@ struct OutfitPickCard: View {
             }
         }
     }
+
+    static let figureHeight: CGFloat = 340
+    static let squareSize: CGFloat = 72
 
     /// "A bit dressier · Cold and wet…" → "A bit dressier" when the rest repeats the main pick's reason.
     static func short(_ reason: String, main: String?) -> String {
@@ -97,6 +108,38 @@ struct OutfitRow: View {
                 }
             }
         }
+    }
+}
+
+/// An outfit's pieces stacked head to toe (outer layer to shoes), each photo square with its name, beside the mannequin.
+struct OutfitColumn: View {
+    let outfit: Outfit
+    var size: CGFloat = 72
+    var open: (WardrobeItem) -> Void = { _ in }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            ForEach(outfit.pieces, id: \.item.id) { piece in
+                Button { open(piece.item) } label: {
+                    HStack(spacing: Theme.Space.s) {
+                        Color.clear.frame(width: size, height: size)
+                            .overlay { WardrobePhotoView(path: piece.item.photo, clientId: piece.item.clientId, layer: piece.item.layer) }
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(piece.slotLabel.uppercased()).font(Theme.Font.displayLabel).tracking(1)
+                                .foregroundStyle(Theme.Palette.textFaint)
+                            Text(piece.item.name).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textPrimary)
+                                .lineLimit(2).multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(piece.slotLabel): \(piece.item.name)")
+            }
+        }
+        .frame(width: size + 84)
     }
 }
 
