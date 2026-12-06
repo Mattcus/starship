@@ -49,8 +49,8 @@ struct ChatView: View {
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             if let crewId = Int(key) {
-                NavigationLink(value: LookRoute.value(crewId)) { Image(systemName: "paintbrush.pointed") }
-                    .accessibilityLabel("Change \(title)'s look")
+                NavigationLink(value: LookRoute.value(crewId)) { Text("Customise") }
+                    .accessibilityLabel("Customise \(title): name and look")
             }
         }
         .task { await loader.load(using: app) }
