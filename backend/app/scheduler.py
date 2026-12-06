@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, comms, crew_moments, crew_rhythm, observatory, proactive, week_load, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, comms, crew_moments, crew_rhythm, kitchen, observatory, proactive, week_load, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -247,6 +247,21 @@ async def scheduler_tick() -> None:
         # evening review from being deduplicated against the morning one.
         # Calm mode (the Observatory) quiets the whole crew, like quiet hours do.
         crew_quiet = in_quiet_hours(now, settings) or observatory.is_calm(session, now)
+        # The Cook's one optional evening question (the Kitchen): only if Marcus switched it on, and the Cook is crew,
+        # so calm mode and quiet hours hold it back like any crew message.
+        if count < settings.max_per_day and not crew_quiet and kitchen.evening_check_due(session, now):
+            key = f"kitchen-evening-{local_today.isoformat()}"
+            if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
+                cook = session.exec(select(CrewMember).where(CrewMember.seat == "cook", CrewMember.active.is_(True))).first()
+                budget = kitchen.gauge(session, local_today)
+                nudge = Nudge(title="Log dinner?", message=f"A quick add is fine. {budget['words'].rstrip('.')}.",
+                              kind="kitchen_evening", source_key=key, room="kitchen",
+                              crew_member_id=cook.id if cook else None, source=f"crew:{cook.name}" if cook else "rule:kitchen")
+                session.add(nudge)
+                session.flush()
+                if nudge.id is not None:
+                    new_nudge_ids.append(nudge.id)
+                count += 1
         if local_now.hour >= 10 and count < settings.max_per_day and not crew_quiet:
             for nudge in proactive.follow_ups(session, local_today, budget=min(2, settings.max_per_day - count)):
                 if nudge.id is not None:

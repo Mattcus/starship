@@ -106,3 +106,12 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Sample data** (simulator only, debug builds) is marked `source` "sample", never overwrites real Health rows, and can be cleared in one tap.
 - **Entitlement:** HealthKit is switched on for simulator builds only, because the free Personal Team can't sign it for the phone. The phone build gets it with the paid account (paid list, Phase 4 item 24).
 - **Plain rules use it:** under 6 hours' sleep is a "short night" (Observatory note now; the Gym planner goes easier in slice F).
+
+### D24 — 2026-12-07 · How the Kitchen's energy gauge works
+- **Base budget:** Mifflin-St Jeor from height, weight (Apple Health's latest, else the number he typed), age and body, times an ordinary day without workouts (mostly sitting 1.2, some walking 1.375, on my feet a lot 1.55, physical work 1.725), in kJ. His own number replaces it if he sets one. Until either is set, 8,700 kJ (Australia's reference adult) shows as a "starting budget".
+- **The max** is the base plus what he burnt in workouts today (Apple Health's workout energy; logged Gym workouts join in slice F). Ordinary walking isn't added again, because the activity level already covers it.
+- **Eaten** is his Kitchen log, or Apple Health's food energy if that's more (so Lifesum keeps working alongside). Never both added together.
+- **Macro rings:** protein 1.6 g per kg, fat 30% of the max, carbs the rest. Information only.
+- **Tone:** no red, no warnings. Plain words for what's left ("Room for about a snack"); going over shows a soft second lap and "Tomorrow's a fresh start."
+- **Food search** goes through the ship to Open Food Facts (au first, no key, the app names itself; no personal details sent). A food is only stored on the ship once he uses it. If search can't be reached, his own, recent and favourite foods, saved meals and quick add all still work offline.
+- **The Cook's evening check** is off until he turns it on, and it's crew, so calm mode and quiet hours hold it back.

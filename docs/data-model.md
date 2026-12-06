@@ -151,7 +151,19 @@ Migration 0037. A win Marcus added himself: `title`, `day`, `archived`, `client_
 Migration 0037. One row: `winddown_time` ("HH:MM" Melbourne, empty = off), `winddown_routine_id`, `log_prompt` (show the evening question), `log_prompt_hidden_on` ("Not today").
 
 ### `healthday` (Phase 4, slice C)
-Migration 0038. One daily total from Apple Health: `day` (Melbourne date), `kind` (`sleep_minutes`, `resting_hr`, `active_kj`, `steps`, `weight_kg`, `dietary_kj`, `workout_minutes`, `workouts`), `value`, `source` ("health" or "sample"), `updated_at`. One row per day and kind; a new reading replaces the old, except sample rows never replace real ones. Values outside sensible ranges are refused.
+Migration 0038. One daily total from Apple Health: `day` (Melbourne date), `kind` (`sleep_minutes`, `resting_hr`, `active_kj`, `steps`, `weight_kg`, `dietary_kj`, `workout_minutes`, `workouts`, `workout_kj` (slice D)), `value`, `source` ("health" or "sample"), `updated_at`. One row per day and kind; a new reading replaces the old, except sample rows never replace real ones. Values outside sensible ranges are refused.
+
+### `energyprofile` (Phase 4, slice D)
+Migration 0039. One row: `height_cm`, `weight_kg` (used when Apple Health has no weight), `birth_year`, `body` (male/female, for the formula), `activity` (sitting, light, on_feet, physical), `override_kj` (his own base budget), `evening_check`.
+
+### `food` (Phase 4, slice D)
+Migration 0039. A food he used or made, values per 100 g: `name`, `brand`, `code` (Open Food Facts barcode; one row per barcode), `kj_100g`, `protein_100g`, `carbs_100g`, `fat_100g`, `serving_g`, `serving_label`, `favourite`, `archived`, `last_used_at`, plus the shared fields (`room` "kitchen", `source` own/off).
+
+### `meallog` (Phase 4, slice D)
+Migration 0039. One thing eaten: `day`, `meal` (breakfast, lunch, dinner, snack), `name`, `food_id` or `recipe_id`, `grams`, and the totals `kj`, `protein_g`, `carbs_g`, `fat_g` (stored, so editing a food never rewrites history), `status` (logged, or suggested for photo guesses in slice E), `archived`, `client_id`, plus the shared fields (`source` phone/quick/meal/photo).
+
+### `recipe` (Phase 4, slice D)
+Migration 0039. A saved meal or recipe: `name`, `items` (JSON list of foods with grams and totals), `serves`, `method`, `archived`. Slice E plans dinners from these.
 
 Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "rule:rest".
 

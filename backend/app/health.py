@@ -22,6 +22,7 @@ KINDS = {
     "weight_kg": ("Weight", "kg", 20, 400),
     "dietary_kj": ("Food energy", "kJ", 0, 60000),
     "workout_minutes": ("Workouts", "min", 0, 24 * 60),
+    "workout_kj": ("Burnt in workouts", "kJ", 0, 40000),
     "workouts": ("Workouts", "count", 0, 30),
 }
 SOURCES = {"health", "sample"}
