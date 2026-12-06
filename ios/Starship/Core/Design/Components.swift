@@ -107,3 +107,31 @@ struct CrewChatLink<Label: View>: View {
         }
     }
 }
+
+/// The same in every room: the room's crew member floating in the corner, with their name.
+/// Tap to open their chat; customising them lives in the chat.
+struct RoomCrewButton: View {
+    let crew: CrewInfo?
+    var note: Bool = false
+
+    var body: some View {
+        if let crew {
+            NavigationLink(value: ChatRoute.value(for: String(crew.id))) {
+                VStack(spacing: 2) {
+                    CrewBubble(crew: crew, size: 60)
+                        .overlay(alignment: .topTrailing) {
+                            if note { Circle().fill(Theme.Palette.badge).frame(width: 14, height: 14) }
+                        }
+                        .shadow(color: Theme.Palette.roomShadow.opacity(0.5), radius: 8, y: 4)
+                    Text(LookBook.shared.name(for: crew))
+                        .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textPrimary)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Chat with \(LookBook.shared.name(for: crew)), \(crew.role)")
+        }
+    }
+}

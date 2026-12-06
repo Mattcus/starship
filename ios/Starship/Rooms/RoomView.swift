@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every room uses this template: a header with its name and crew bubble, then its modules as cards.
+/// Every room uses this template: a header with its name and crew member (their bubble floats in the corner), then its modules as cards.
 struct RoomView: View {
     @Environment(AppModel.self) private var app
     let key: String
@@ -81,7 +81,6 @@ struct RoomView: View {
                     .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             }
             Spacer()
-            CrewChatLink(crew: loader.value?.crew) { CrewBubble(crew: loader.value?.crew, size: 52) }
         }
     }
 }

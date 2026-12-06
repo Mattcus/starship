@@ -24,8 +24,10 @@ struct RoomInteriorView: View {
                         .frame(width: back.width * 0.9, height: back.height * 0.58, alignment: .top)
                         .position(x: back.midX, y: back.minY + back.height * 0.06 + back.height * 0.29)
                 }
-                CrewSpot(crew: room.crew, size: size.width * 0.14, speaking: showsData && room.note != nil)
-                    .position(x: size.width * 0.82 + parallax * size.width * 0.04, y: size.height * 0.85)
+                if room.crewSeat != nil {  // the Bridge is the captain's: no crew seat there
+                    CrewSpot(crew: room.crew, size: size.width * 0.14, speaking: showsData && room.note != nil)
+                        .position(x: size.width * 0.82 + parallax * size.width * 0.04, y: size.height * 0.85)
+                }
                 if showsData, room.crew != nil, let note = room.note {
                     NoteBubble(text: note.text, tint: colour)
                         .frame(width: size.width * 0.62, alignment: .trailing)

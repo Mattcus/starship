@@ -2,6 +2,14 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Every room's crew member works the same way
+
+- **Seats fill themselves:** each room that's on has its crew member, brought aboard automatically with a default name and job title. Today that adds Nova (Navigator), Juno (Opportunities Officer) and Quinn (Quartermaster) next to Eleanor and Clara. Switching a dimmed room on brings its member aboard. Nothing Marcus has named or styled is changed. Decision D16.
+- **Same in every room:** the member's bubble floats in the bottom-right corner with their name; tap it to chat. The chat's **Customise** button opens their name and look. They're all on the Crew screen.
+- **Extras stay:** Juno's picks card stays in the Shuttle as the Officer's extra; the old "Choose your Opportunities Officer" card is gone. The Bridge has no crew seat, so it no longer shows an empty one.
+- Server: `backend/app/crew_seats.py` (run at startup and when a room is switched on). Phone: `RoomCrewButton` in `Core/Design/Components.swift`, used by `Rooms/RoomStage.swift` for every room.
+- Tests: backend 331 pass (the same 2 known date failures); iPhone 57 pass. Checked in the simulator on a fresh copy of the live data: Nova in Navigation and Juno in the Shuttle, each bubble opens their chat, and Customise opens name and look.
+
 ## 2026-12-06: The Scout is now the Opportunities Officer; one list for paid-account work
 
 - **New job title:** the Shuttle's crew member shows as "Opportunities Officer", to match the rest of the crew. Marcus still picks their name ("Choose your Opportunities Officer" card in the Shuttle). One already aboard as "Scout" takes the title the next time the Shuttle loads. The data underneath (seat `scout`) is unchanged. Decision D15.

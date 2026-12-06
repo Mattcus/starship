@@ -37,7 +37,7 @@ Eleanor, Clara and Maya keep their names, personalities and chat history. Seats 
 - Eleanor (execution & project planning) → **Project Lead**, Studio
 - Clara (publicity & marketing) → **Comms Officer**, Comms
 - Maya (wellbeing, capacity, career alignment) → **Wellbeing Officer**, Observatory (roams)
-The other crew seats start empty and are filled during each room's setup.
+The other crew seats start empty and are filled during each room's setup. (Superseded by D16: seats in rooms that are on fill themselves.)
 
 ### D10 — 2026-12-04 · Phase 0 diorama art is placeholder
 Phase 0 uses simple layered placeholder dioramas (flat shapes + parallax) so the carousel mechanics can be tested. Final 2.5D art and Rive animation come in a later phase.
@@ -63,3 +63,8 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - The Shuttle's crew seat is shown as **Opportunities Officer**, a job title like the rest of the crew (Comms Officer, Wellbeing Officer). Marcus still picks their own name. Only the words he sees changed: the stored seat key stays `scout`, and the API paths and code names stay as they are. A crew member brought aboard with the old default role "Scout" takes the new title; a role Marcus wrote himself is never changed. This overrides "Scout" in `docs/design.md`.
 - Everything that needs the paid Apple Developer account or the real iPhone (every slice H, installing, push, Live Activities, the share sheet, Reminders sync, and the acceptance checks on the phone) is kept in `docs/needs-paid-account.md` and done all together at the end. New items like that go on that list instead of being built.
 
+
+### D16 — 2026-12-06 · Every room's crew member works the same way
+- **Automatic:** every room that is switched on has its crew member. An empty seat is filled with that seat's default name, job title and brief (Navigator Nova, Opportunities Officer Juno, Quartermaster Quinn, Coach Rafe, Cook Remy, Stylist Sasha, Steward Hugo, Rec Officer Kit, Librarian Iris; Eleanor, Clara and Maya keep their seats). Switching a room on brings its member aboard. Dimmed and switched-off rooms wait. Rules only, in `backend/app/crew_seats.py`; never overwrites a name, role or look Marcus has set. This replaces "the other crew seats start empty" (D9) and the "Choose your Opportunities Officer" step (D15).
+- **Same presentation:** in every room the member's bubble floats in the bottom corner with their name; tap it for their chat. The chat has a **Customise** button for name and look. Everyone aboard is on the Crew screen.
+- **Extras on top:** a member can add room-specific features (the Opportunities Officer's weekly picks in the Shuttle), but these sit alongside the shared structure, not instead of it.

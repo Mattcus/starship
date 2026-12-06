@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, comms, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault
+from ... import bridge_plan, comms, crew_seats, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Nudge, Opportunity, Project,
                        ProjectTask, Room)
 from ..common import session_dep
@@ -366,6 +366,8 @@ def edit_room(key: str, body: RoomChange, session: Session = Depends(session_dep
     room.updated_at = now
     session.add(room)
     session.commit()
+    if body.state == "on":
+        crew_seats.fill(session)  # switching a room on brings its crew member aboard
     members = {member.id: member for member in session.exec(select(CrewMember)).all()}
     return _room_json(session.get(Room, key), members)
 
