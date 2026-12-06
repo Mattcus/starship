@@ -60,6 +60,16 @@ TOOLS = [
             "revisit_on": {"type": ["string", "null"], "description": "When parked: a date to look again, YYYY-MM-DD"},
         }, "required": ["opportunity_id", "to", "reason"], "additionalProperties": False},
     }},
+    {"type": "function", "function": {
+        "name": "suggest_content_idea",
+        "description": ("Suggest one idea for something Marcus could post (Comms). It goes into his ideas inbox only if he accepts. "
+                        "Base it on real work, projects or news you were given; never invent results or events."),
+        "parameters": {"type": "object", "properties": {
+            "title": {"type": "string", "description": "The idea in a few words."},
+            "notes": {"type": "string", "description": "One or two sentences: the angle, and why now."},
+            "side": {"type": "string", "enum": ["personal", "business"], "description": "Marcus personally, or Flammington Studios."},
+        }, "required": ["title", "side"], "additionalProperties": False},
+    }},
 ]
 
 HANDOFF_TOOL = {"type": "function", "function": {
@@ -281,6 +291,23 @@ def _apply_move_opportunity(session: Session, args: dict) -> None:
         applications.not_this_time(session, item, args.get("reason", ""), _date(args.get("revisit_on")))
 
 
+def _build_suggest_content_idea(session: Session, args: dict) -> dict:
+    title = str(args.get("title", "")).strip()[:200]
+    if not title:
+        return {"error": "Say what the idea is in a few words."}
+    side = args.get("side") if args.get("side") in {"personal", "business"} else "personal"
+    payload = {"title": title, "notes": str(args.get("notes", "")).strip()[:1000], "side": side,
+               "suggested_by": str(args.get("created_by", "") or args.get("from_member", "")).strip()[:80]}
+    return {"summary": f"Idea for Comms: {title}", "action": {"tool": "suggest_content_idea", "arguments": payload}}
+
+
+def _apply_suggest_content_idea(session: Session, args: dict) -> None:
+    from . import comms
+    who = args.get("suggested_by") or "Clara"
+    comms.add_idea(session, args["title"], args.get("notes", ""), args.get("side", "personal"), origin=f"crew:{who}"[:40],
+                   source=f"crew:{who}"[:80])
+
+
 def _build_plan_day(session: Session, args: dict) -> dict:
     from . import day_plan
     return day_plan.build(session, args)
@@ -310,7 +337,7 @@ def _apply_bring_in_crew(session: Session, args: dict) -> None:
 
 
 def register(builders: dict, appliers: dict) -> None:
-    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "bring_in_crew"):
+    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "suggest_content_idea", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]
     # Plans write to iCloud, so day_plan.resolve applies them rather than an applier here.

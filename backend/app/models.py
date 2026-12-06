@@ -708,3 +708,45 @@ class RoutineRun(SQLModel, table=True):
     done_on: date = Field(index=True)
     minutes: Optional[int] = None
     created_at: datetime = Field(default_factory=now_utc)
+
+
+class ContentChannel(Placed, table=True):
+    """Where Marcus posts (Phase 2, slice E). Set up in the Comms room; removing one hides it so its posts keep their history."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(min_length=1, max_length=80)
+    kind: str = "social"  # social, video, blog, newsletter or other
+    side: str = "personal"  # personal or business (Flammington Studios)
+    link: str = ""
+    cadence: str = ""  # "" (no target), daily, three_weekly, twice_weekly, weekly, fortnightly or monthly
+    status: str = Field(default="active", index=True)  # active, paused or removed (hidden, never deleted)
+    position: int = 0
+    client_id: str = Field(default="", index=True)  # the phone's id, so a resent offline add is saved once
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class ContentPost(Placed, table=True):
+    """One idea or post on the content calendar. Without a channel it waits in the ideas inbox.
+
+    One idea planned for several channels becomes one post per channel, sharing a group_id. The app never posts:
+    Marcus posts outside it and ticks it as posted.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(min_length=1, max_length=200)
+    notes: str = ""
+    caption: str = ""  # Marcus's caption, or Clara's draft for him to edit
+    status: str = Field(default="idea", index=True)  # idea, drafting, ready, posted or dismissed
+    side: str = "personal"  # personal or business
+    channel_id: Optional[int] = Field(default=None, foreign_key="contentchannel.id", index=True)
+    group_id: Optional[int] = Field(default=None, index=True)  # the post it was planned from, shared by its siblings
+    planned_on: Optional[date] = Field(default=None, index=True)
+    posted_on: Optional[date] = None
+    post_url: str = ""
+    origin: str = ""  # typed, project:<id>, mission:<id>, inbox:<id> or crew:<name>
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

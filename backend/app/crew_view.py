@@ -74,6 +74,9 @@ def proposal(session: Session, action_text: str) -> dict | None:
         verb = "Shortlist" if args.get("to") == "shortlisted" else "Park"
         title = f"{verb} {item.title if item else 'an opportunity'}"
         lines = [args.get("reason", "")[:200], f"Look again {_when(args['revisit_on'])}" if args.get("revisit_on") else ""]
+    elif tool == "suggest_content_idea":
+        side = "Flammington Studios" if args.get("side") == "business" else "Personal"
+        title, lines = f"Add an idea to Comms: {args.get('title', '')}", [args.get("notes", "")[:200], side]
     elif tool == "bring_in_crew":
         title, lines = "Bring other crew into this", [args.get("summary", "")[:200]]
     elif "calendar" in tool or "block" in tool:

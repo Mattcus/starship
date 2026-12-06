@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, crew_moments, crew_rhythm, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, comms, crew_moments, crew_rhythm, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -70,6 +70,7 @@ async def scheduler_tick() -> None:
             session.commit()
             applications.close_expired(session, local_today)
             applications.bring_back_due(session, local_today)
+            comms.offer_content_day(session, local_today, now)  # a quiet ghost block, at most one a week
         except Exception:
             session.rollback()
             log.exception("Daily tidying failed")

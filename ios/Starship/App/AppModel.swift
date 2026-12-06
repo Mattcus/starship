@@ -378,6 +378,50 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Comms (Phase 2, slice E): channels, ideas and the content calendar, all queued except a caption draft
+
+    func addChannel(_ new: NewChannel) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/comms/channels", body: Self.encode(new)))
+        await flushQueue()
+    }
+
+    /// Rename, change, pause, bring back or remove (hide) a channel.
+    func editChannel(_ id: Int, _ change: ChannelEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/comms/channels/\(id)", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    func orderChannels(_ ids: [Int]) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/comms/channels/order", body: Self.encode(Order(ids: ids.filter { $0 > 0 }))))
+        await flushQueue()
+    }
+
+    /// Flag something as post-worthy, from any room. It lands in the Comms ideas inbox.
+    func addIdea(_ idea: NewIdea) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/comms/ideas", body: Self.encode(idea)))
+        await flushQueue()
+    }
+
+    func planPost(_ id: Int, _ plan: PlanRequest) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/comms/posts/\(id)/plan", body: Self.encode(plan)))
+        await flushQueue()
+    }
+
+    func editPost(_ id: Int, _ edit: PostEdit) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/comms/posts/\(id)", body: Self.encode(edit)))
+        await flushQueue()
+    }
+
+    /// Clara drafts a caption (AI, within the caps). Needs the ship, so it isn't queued.
+    func writeCaption(_ id: Int) async throws -> CommsScreen {
+        guard let api, id > 0 else { throw APIError.unauthorized }
+        let data = try await api.data("api/v2/comms/posts/\(id)/caption", method: "POST", rawBody: nil, timeout: 90)
+        return try APIClient.decoder.decode(CommsScreen.self, from: data)
+    }
+
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
 
     func addOpportunity(_ new: NewOpportunity) async {
