@@ -100,3 +100,9 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Rest blocks** are ghost blocks tagged `rest`. Confirming one writes it to his calendar like any block, but skips the "is this time free?" check, because rest protects time rather than booking it; clashes are listed on the block instead. A confirmed rest block quiets the crew exactly like calm mode (D21) and ends by itself.
 - **Wind-down** is Marcus's own reminder, so calm and rest don't hold it back; quiet hours and the daily limit still do.
 
+### D23 — 2026-12-07 · How Apple Health reaches the ship
+- **Read only, daily totals only:** sleep (minutes, counted toward the morning it ends, Watch and phone overlap counted once), resting heart rate (the day's average), active energy and food energy (kJ), steps, weight (the day's last reading), workout minutes and count. Raw samples never leave the phone. Nothing is written to Health yet (that's slice I).
+- **When:** once he taps "Connect Apple Health" in Settings, the phone sends the last 14 days, then the last 3 days each time the app opens (at most every 30 minutes), through the same offline queue as every other change.
+- **Sample data** (simulator only, debug builds) is marked `source` "sample", never overwrites real Health rows, and can be cleared in one tap.
+- **Entitlement:** HealthKit is switched on for simulator builds only, because the free Personal Team can't sign it for the phone. The phone build gets it with the paid account (paid list, Phase 4 item 24).
+- **Plain rules use it:** under 6 hours' sleep is a "short night" (Observatory note now; the Gym planner goes easier in slice F).

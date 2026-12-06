@@ -260,6 +260,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Starship;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Starship uses Face ID to keep your life admin private.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Starship uses the camera to photograph clothes for your Wardrobe.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Starship reads daily totals (sleep, resting heart rate, active energy, steps, weight, food energy and workouts) for the Kitchen, Gym and Observatory.";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Config/StarshipSimulator.entitlements;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -293,6 +295,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Starship;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Starship uses Face ID to keep your life admin private.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Starship uses the camera to photograph clothes for your Wardrobe.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Starship reads daily totals (sleep, resting heart rate, active energy, steps, weight, food energy and workouts) for the Kitchen, Gym and Observatory.";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Config/StarshipSimulator.entitlements;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

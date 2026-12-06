@@ -150,6 +150,9 @@ Migration 0037. A win Marcus added himself: `title`, `day`, `archived`, `client_
 ### `observatorysettings` (Phase 4, slice B)
 Migration 0037. One row: `winddown_time` ("HH:MM" Melbourne, empty = off), `winddown_routine_id`, `log_prompt` (show the evening question), `log_prompt_hidden_on` ("Not today").
 
+### `healthday` (Phase 4, slice C)
+Migration 0038. One daily total from Apple Health: `day` (Melbourne date), `kind` (`sleep_minutes`, `resting_hr`, `active_kj`, `steps`, `weight_kg`, `dietary_kj`, `workout_minutes`, `workouts`), `value`, `source` ("health" or "sample"), `updated_at`. One row per day and kind; a new reading replaces the old, except sample rows never replace real ones. Values outside sensible ranges are refused.
+
 Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "rule:rest".
 
 ### `rule` (Phase 2+, shape now)

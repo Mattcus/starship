@@ -18,6 +18,14 @@ nonisolated struct ObservatoryScreen: Codable, Sendable {
     var load: WeekLoad?
     var restOptions: [CalmOption]?
     var winddown: WindDownState?
+    var health: ObservatoryHealth?  // slice C: last night's sleep and resting heart rate, if Health is connected
+}
+
+nonisolated struct ObservatoryHealth: Codable, Hashable, Sendable {
+    let sleepMinutes: Double?
+    let sleep: String?
+    let restingHr: Int?
+    let poorSleep: Bool
 }
 
 /// A captain's log entry.
