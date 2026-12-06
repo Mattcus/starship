@@ -78,3 +78,8 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - Tagging stops when only 10 of the day's Claude calls are left, so crew chat always has some, and tags at most 20 pieces a day (`WARDROBE_TAGGING_DAILY_MAX`). A big first closet upload is spread over a few days; Marcus can tag by hand any time.
 - Suggestions only fill empty fields with words from the Wardrobe's fixed lists, and need Marcus's Accept (or his own edit) before the outfit engine uses them.
 
+
+### D19 — 2026-12-07 · How outfits are picked, and who sets the rules
+- **Rules only:** the outfit pick is plain code on the ship (`backend/app/outfits.py`), from accepted, ready-to-wear pieces, the weather, the day type and the dressiest event. No AI, so it's there every morning even with Claude off.
+- **Style rules:** eight settings (office and other-day dressiness, layer-up temperature, rain threshold, resting worn pieces, comfort first, colour lean, favourites). Marcus changes them in "How Sasha picks". Sasha can only propose a change in chat (`suggest_style_rule`), which waits for Marcus's approval like every other crew change.
+- **Dress level lives on titles and calendars, not on event rows:** calendar sync replaces an event's row when it moves, so a level set on the row would be lost. It is stored on `eventrule` by title (like the rest of the event rules) and on `calendarrole` for a whole calendar. An event's own level wins over its calendar's.

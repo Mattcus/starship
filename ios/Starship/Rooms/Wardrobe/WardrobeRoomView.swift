@@ -15,6 +15,7 @@ struct WardrobeRoomView: View {
     @State private var picked: PhotosPickerItem?
     @State private var choosingPhoto = false
     @State private var takingPhoto = false
+    @State private var showingStyle = false
 
     var body: some View {
         ScrollView {
@@ -66,6 +67,7 @@ struct WardrobeRoomView: View {
                 PieceSheet(draft: draft, screen: screen, save: save)
             }
         }
+        .sheet(isPresented: $showingStyle, onDismiss: { Task { await loader.refresh(using: app) } }) { StyleSheet() }
         .task { await loader.load(using: app) }
     }
 
@@ -73,6 +75,9 @@ struct WardrobeRoomView: View {
 
     @ViewBuilder private func content(_ screen: WardrobeScreen) -> some View {
         if let weather = screen.weather { WeatherCard(forecast: weather) }
+        if let pick = screen.pick, !screen.items.isEmpty {
+            OutfitPickCard(pick: pick, showRules: { showingStyle = true }, open: { editing = PieceDraft($0) })
+        }
         summary(screen)
         if screen.items.isEmpty {
             emptyCloset

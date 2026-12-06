@@ -77,6 +77,12 @@ def proposal(session: Session, action_text: str) -> dict | None:
     elif tool == "suggest_content_idea":
         side = "Flammington Studios" if args.get("side") == "business" else "Personal"
         title, lines = f"Add an idea to Comms: {args.get('title', '')}", [args.get("notes", "")[:200], side]
+    elif tool == "suggest_style_rule":
+        from . import outfits
+        label = outfits.RULES.get(args.get("key", ""), (None, "a style rule"))[1]
+        value = args.get("value")
+        shown = outfits.COLOUR_MOODS.get(value, value) if args.get("key") == "colour_mood" else ("on" if value is True else "off" if value is False else value)
+        title, lines = f"Wardrobe: set {label} to {shown}", [args.get("why", "")[:200]]
     elif tool == "bring_in_crew":
         title, lines = "Bring other crew into this", [args.get("summary", "")[:200]]
     elif "calendar" in tool or "block" in tool:

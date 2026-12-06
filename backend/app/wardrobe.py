@@ -240,7 +240,7 @@ def items(session: Session, include_removed: bool = False) -> list[WardrobeItem]
 
 
 def screen(session: Session) -> dict:
-    from . import wardrobe_tagging, weather
+    from . import outfits, wardrobe_tagging, weather
     """Everything the Wardrobe room shows, in one request. Today's pick and the wishlist arrive in later slices."""
     every = items(session, include_removed=True)
     shown = [item for item in every if item.status != "removed"]
@@ -259,7 +259,7 @@ def screen(session: Session) -> dict:
             "tagging": len(wardrobe_tagging.queue(session)) if wardrobe_tagging.available() else 0,
         },
         "weather": weather.forecast(session) | {"hourly": []},
-        "pick": None,
+        "pick": outfits.for_screen(session),
         "wishlist": [],
         "layers": LAYERS, "categories": CATEGORIES, "colours": COLOURS, "seasons": SEASONS, "statuses": STATUSES,
     }

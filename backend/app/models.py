@@ -470,6 +470,7 @@ class CalendarRole(SQLModel, table=True):
     calendar_name: str = Field(primary_key=True)
     role: str = "personal"  # project, day_job, personal or reminder
     project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+    dress_level: str = ""  # Wardrobe (Phase 3): casual, smart_casual, smart or formal for this calendar's events; "" = not set
 
 
 class EventRule(SQLModel, table=True):
@@ -479,6 +480,7 @@ class EventRule(SQLModel, table=True):
     title: str = ""
     important: bool = False
     project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+    dress_level: str = ""  # Wardrobe (Phase 3): casual, smart_casual, smart or formal for events with this title; "" = not set
 
 
 class ChecklistHold(SQLModel, table=True):
@@ -864,3 +866,27 @@ class WeatherCache(SQLModel, table=True):
     summary: str = "{}"
     hourly: str = "[]"
     fetched_at: datetime = Field(default_factory=now_utc, index=True)
+
+
+class WearLog(SQLModel, table=True):
+    """What Marcus wore on a day (Phase 3). The outfit engine ranks recently worn pieces lower. Never deleted."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    worn_on: str = Field(index=True)  # Melbourne date, YYYY-MM-DD
+    item_ids: str = "[]"  # wardrobeitem ids, JSON
+    outfit_id: Optional[int] = None  # a saved outfit, if it was one
+    source: str = "pick"  # pick (the day's pick or an alternative), custom (changed in the customiser) or saved
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+class StyleRule(SQLModel, table=True):
+    """One of the outfit engine's weights or preferences (Phase 3). Missing keys use the engine's defaults.
+
+    Marcus can change these himself; the Stylist can only propose a change, which waits for his approval.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(unique=True, index=True)
+    value: str = "null"  # JSON
+    set_by: str = "marcus"  # marcus, or the crew member whose approved proposal set it
+    why: str = ""
+    updated_at: datetime = Field(default_factory=now_utc)

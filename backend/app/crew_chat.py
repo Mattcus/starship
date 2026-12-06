@@ -67,6 +67,10 @@ def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Pr
     if needs_comms:
         from . import comms
         opportunity_context += "\n\nComms (what Marcus posts and where):\n" + comms.chat_context(session, crew_life.local_today(session))
+    needs_wardrobe = member.seat == "stylist" or bool(re.search(r"\b(wardrobe|outfit|outfits|clothes|wear|wearing|dress|jacket|stylist)\b", latest_message, re.I))
+    if needs_wardrobe:
+        from . import outfits
+        opportunity_context += "\n\nWardrobe (what Marcus can wear):\n" + outfits.chat_context(session)
     calendar_context = calendar_service.context(session) if needs_calendar else "Not loaded for this turn; consult calendar records only if the user's request makes them relevant."
     crew = tools.list_crew(session)
     history_lines = crew_life.relevant_history(session, latest_message, exclude_ids) if latest_message else []
@@ -282,7 +286,7 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     args = dict(args)
                     if name in {"set_commitment", "plan_day"}:
                         args["crew_member_id"] = member.id
-                    if name in {"plan_day", "suggest_content_idea"}:
+                    if name in {"plan_day", "suggest_content_idea", "suggest_style_rule"}:
                         args["created_by"] = member.name
                     if name == "add_opportunity":
                         args["recommended_by"] = member.name

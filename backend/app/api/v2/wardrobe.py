@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from ... import wardrobe, wardrobe_tagging, weather
+from ... import outfits, wardrobe, wardrobe_tagging, weather
 from ...models import WardrobeItem
 from ..common import session_dep
 from .auth import require_device
@@ -45,6 +45,16 @@ class ItemChange(BaseModel):
     status: str | None = None
     notes: str | None = Field(default=None, max_length=2000)
     accept: bool | None = None  # Marcus accepts the Stylist's suggested tags as they are
+
+
+class RuleChange(BaseModel):
+    value: bool | int | str
+
+
+class DressLevel(BaseModel):
+    title: str = Field(default="", max_length=200)
+    calendar_name: str = Field(default="", max_length=200)
+    level: str = ""  # casual, smart_casual, smart, formal, or "" to clear
 
 
 class NewPhoto(BaseModel):
@@ -103,3 +113,28 @@ def get_photo(name: str):
         raise HTTPException(404, "Photo not found")
     # Stored photos never change (a new photo gets a new name), so the phone can keep them for good.
     return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
+@router.get("/api/v2/wardrobe/style")
+def get_style(session: Session = Depends(session_dep)):
+    """How Sasha picks outfits (the style rules) and the dress level of upcoming events and calendars."""
+    return {"rules": outfits.rules_json(session), "dress": outfits.dress_screen(session)}
+
+
+@router.put("/api/v2/wardrobe/style/rules/{key}")
+def set_style_rule(key: str, body: RuleChange, session: Session = Depends(session_dep)):
+    """Marcus changes a rule himself (no approval needed: he's the captain)."""
+    try:
+        outfits.set_rule(session, key, body.value, set_by="marcus")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return get_style(session)
+
+
+@router.put("/api/v2/wardrobe/style/dress")
+def set_dress_level(body: DressLevel, session: Session = Depends(session_dep)):
+    try:
+        outfits.set_dress_level(session, title=body.title, calendar_name=body.calendar_name, level=body.level)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return get_style(session)

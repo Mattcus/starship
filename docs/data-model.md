@@ -117,6 +117,15 @@ Migration 0030. How many times the Stylist has tried to tag the piece from its p
 ### `weathercache` (Phase 3, slice C)
 Migration 0031. One row per Melbourne forecast day (`forecast_date`, YYYY-MM-DD), replaced by newer fetches: `source` (open-meteo), `summary` (JSON: label, symbol, high, low, rain_chance, rain_mm, wind_kmh, feels_morning, feels_evening, coldest_out, warmest_out, rain_out), `hourly` (JSON list of hours: time, temp, feels, rain_chance, wind, code), `fetched_at`. Not Marcus's data; safe to refetch. See `backend/app/weather.py`.
 
+### `wearlog` (Phase 3, slice D)
+Migration 0032. What Marcus wore on a day: `worn_on` (YYYY-MM-DD), `item_ids` (JSON list), `outfit_id?`, `source` (`pick`, `custom`, `saved`), `client_id` (so a queued write isn't counted twice), `created_at`. The outfit engine ranks recently worn pieces lower. Written by "Wearing this" (slice E).
+
+### `stylerule` (Phase 3, slice D)
+Migration 0032. One row per changed style rule (unchanged rules use their defaults in `outfits.RULES`): `key` (unique), `value` (JSON), `set_by` (`marcus` or the crew member whose approved proposal set it), `why`, `updated_at`.
+
+### `dress_level` on `eventrule` and `calendarrole` (Phase 3, slice D)
+Migration 0032. `casual`, `smart_casual`, `smart`, `formal` or empty. On `eventrule` it applies to every event with that title; on `calendarrole` to the whole calendar. See D19.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

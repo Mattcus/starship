@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 3 slice D (the outfit engine) built
+
+- **Today's outfit** in the Wardrobe, under the weather: a pick and two other ways to go ("A bit dressier", "More relaxed"…), each with a one-line reason and any warnings. After 7pm it's tomorrow's. Tap a piece to open it.
+- **How it picks (no AI):** only accepted, ready-to-wear pieces. Warmth from the coldest feels-like while he's out (or the season with no forecast), an outer layer below 15° or when rain is likely, a rain-friendly layer and shoes past the rain threshold, dressiness from the day type and the dressiest event, comfort first on sick and low-energy days, clashing colours kept apart, recently worn pieces ranked lower. It names what's missing ("Missing: shoes").
+- **How Sasha picks** (button on the card): the eight style rules, plus how dressy each event in the next two weeks and each calendar is. Sasha can propose a rule change in chat; it waits for approval (D19).
+- Server: `backend/app/outfits.py`, `wearlog` and `stylerule` tables, `dress_level` on `eventrule` and `calendarrole` (migration 0032, checked on a copy of live). `GET /api/v2/wardrobe/style`, `PUT …/style/rules/{key}`, `PUT …/style/dress`. Phone: `OutfitPickCard.swift`, `StyleSheet.swift`, `OutfitModels.swift`.
+- Tests: backend 15 new example-day tests; iPhone 68 pass. Checked in the simulator with a test closet and the live Melbourne forecast.
+
+**Next:** slice E (customiser, "Wearing this", saved outfits, Bridge morning card) on `phase-3/wear`.
+
 ## 2026-12-06: Phase 3 slice C (Melbourne weather) built
 
 - **Forecast on the ship:** the server fetches Melbourne's forecast from Open-Meteo at 5:30 each morning, and tops it up at most once an hour when a screen asks and it's over an hour old. Screens read the cache and never wait. Only the rough location (-37.81, 144.96) is sent.

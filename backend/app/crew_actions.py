@@ -61,6 +61,16 @@ TOOLS = [
         }, "required": ["opportunity_id", "to", "reason"], "additionalProperties": False},
     }},
     {"type": "function", "function": {
+        "name": "suggest_style_rule",
+        "description": ("Stylist: propose changing one of the Wardrobe's style rules (how outfits are picked), for example comfort first or darker colours. "
+                        "Use a rule key and value from the Wardrobe context you were given. Nothing changes until Marcus approves the card."),
+        "parameters": {"type": "object", "properties": {
+            "key": {"type": "string", "description": "The rule key, e.g. comfort_first, colour_mood, outer_below."},
+            "value": {"description": "The new value: true/false, a number, or one of the listed choices."},
+            "why": {"type": "string", "description": "One short sentence Marcus will see: why this helps."},
+        }, "required": ["key", "value", "why"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
         "name": "suggest_content_idea",
         "description": ("Suggest one idea for something Marcus could post (Comms). It goes into his ideas inbox only if he accepts. "
                         "Base it on real work, projects or news you were given; never invent results or events."),
@@ -308,6 +318,25 @@ def _apply_suggest_content_idea(session: Session, args: dict) -> None:
                    source=f"crew:{who}"[:80])
 
 
+def _build_suggest_style_rule(session: Session, args: dict) -> dict:
+    from . import outfits
+    key = str(args.get("key", "")).strip()
+    try:
+        value = outfits.check_rule(key, args.get("value"))
+    except ValueError as exc:
+        return {"error": str(exc)}
+    label = outfits.RULES[key][1]
+    shown = outfits.COLOUR_MOODS.get(value, value) if key == "colour_mood" else ("on" if value is True else "off" if value is False else value)
+    payload = {"key": key, "value": value, "why": str(args.get("why", "")).strip()[:300],
+               "suggested_by": str(args.get("created_by", "")).strip()[:80] or "Stylist"}
+    return {"summary": f"Wardrobe: set {label} to {shown}", "action": {"tool": "suggest_style_rule", "arguments": payload}}
+
+
+def _apply_suggest_style_rule(session: Session, args: dict) -> None:
+    from . import outfits
+    outfits.set_rule(session, args["key"], args["value"], set_by=args.get("suggested_by") or "Stylist", why=args.get("why", ""))
+
+
 def _build_plan_day(session: Session, args: dict) -> dict:
     from . import day_plan
     return day_plan.build(session, args)
@@ -337,7 +366,7 @@ def _apply_bring_in_crew(session: Session, args: dict) -> None:
 
 
 def register(builders: dict, appliers: dict) -> None:
-    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "suggest_content_idea", "bring_in_crew"):
+    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "suggest_content_idea", "suggest_style_rule", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]
     # Plans write to iCloud, so day_plan.resolve applies them rather than an applier here.
