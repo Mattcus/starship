@@ -14,10 +14,12 @@ struct ShuttleRoomView: View {
                 OfflineBanner()
                 if let refusal = app.refusal { RefusalCard(text: refusal) { app.refusal = nil } }
                 if let digest = scout.value {
-                    ScoutCard(digest: digest) { crew in
+                    ScoutCard(digest: digest, chosen: { crew in
                         withAnimation(.snappy) { scout.update { $0.scout = crew } }
                         Task { await scout.refresh(using: app) }
-                    }
+                    }, stoodDown: {
+                        withAnimation(.snappy) { scout.update { $0.scout = nil } }
+                    })
                 }
                 if let board = loader.value {
                     content(board)

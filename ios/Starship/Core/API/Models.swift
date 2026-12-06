@@ -10,6 +10,7 @@ nonisolated struct CrewInfo: Codable, Hashable, Sendable {
     let seat: String?
     let color: String?
     var avatarSpec: AvatarSpec? = nil  // the crew member's look, from the avatar builder
+    var active: Bool? = nil  // false once they have stood down (kept on the ship, out of sight)
 }
 
 /// A short fact shown floating inside a room's window on the carousel.

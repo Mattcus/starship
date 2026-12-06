@@ -705,6 +705,12 @@ final class AppModel {
         return try APIClient.decoder.decode(CrewInfo.self, from: data)
     }
 
+    /// Choose someone else: the current one stands down (kept on the ship, chats and all). Queued, so it works offline.
+    func standDownScout() async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/scout"))
+        await flushQueue()
+    }
+
     private struct Order: Encodable { let ids: [Int] }
     private struct NewStep: Encodable { let title: String; let clientId: String }
 

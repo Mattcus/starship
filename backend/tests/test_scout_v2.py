@@ -92,6 +92,17 @@ def test_one_brought_aboard_as_scout_takes_the_job_title(client, db):
     assert client.get("/api/v2/scout").json()["scout"]["role"] == "Gig hunter"
 
 
+def test_choosing_someone_else_frees_the_seat_and_keeps_the_old_one(client, db):
+    juno = client.post("/api/v2/scout", json={"name": "Juno"}).json()["id"]
+    assert client.delete("/api/v2/scout").json()["scout"] is None
+    assert client.delete("/api/v2/scout").status_code == 200  # a resend is harmless
+    assert db.get(CrewMember, juno).active is False and db.get(Room, "shuttle").crew_member_id is None
+    rex = client.post("/api/v2/scout", json={"name": "Rex"}).json()
+    assert rex["id"] != juno and rex["role"] == "Opportunities Officer"
+    assert db.get(Room, "shuttle").crew_member_id == rex["id"]
+    assert client.get("/api/v2/scout").json()["scout"]["name"] == "Rex"
+
+
 def test_the_weekly_picks(client, db):
     for index in range(7):
         _opp(db, f"Thing {index}", fit=50 + index)

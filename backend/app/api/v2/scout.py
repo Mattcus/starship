@@ -19,6 +19,13 @@ def picks(session: Session = Depends(session_dep)) -> dict:
     return scout.digest(session)
 
 
+@router.delete("/api/v2/scout")
+def stand_down(session: Session = Depends(session_dep)) -> dict:
+    """Choose someone else: the current one stands down (kept, with their chats) and the seat is free. Safe to resend."""
+    scout.stand_down(session)
+    return scout.digest(session)
+
+
 @router.post("/api/v2/scout")
 def choose(body: ScoutName, session: Session = Depends(session_dep)) -> dict:
     """Bring the Scout aboard, or rename them. Safe to resend: there is only ever one Scout."""

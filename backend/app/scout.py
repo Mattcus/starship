@@ -179,6 +179,22 @@ def digest(session: Session, now: datetime | None = None) -> dict:
             "closing": [item.id for item in rows if _closes(item, today)], "picks": picks}
 
 
+def stand_down(session: Session) -> None:
+    """Marcus chooses someone else: the current one steps out of the Shuttle seat. Never deleted: their chats stay."""
+    member = scout(session)
+    if member is None:
+        return
+    member.active = False
+    member.updated_at = datetime.now(timezone.utc)
+    session.add(member)
+    room = session.get(Room, ROOM)
+    if room is not None and room.crew_member_id == member.id:
+        room.crew_member_id = None
+        room.updated_at = datetime.now(timezone.utc)
+        session.add(room)
+    session.commit()
+
+
 def retitle(session: Session) -> None:
     """One brought aboard as "Scout" takes the job title. Only the old default is changed, never a role Marcus wrote."""
     member = scout(session)

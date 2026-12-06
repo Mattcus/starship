@@ -6,11 +6,21 @@ struct ScoutCard: View {
     @Environment(AppModel.self) private var app
     let digest: ScoutDigest
     var chosen: (CrewInfo) -> Void
+    var stoodDown: () -> Void = {}
     @State private var naming = false
+    @State private var confirmStandDown = false
 
     var body: some View {
         Group {
             if let scout = digest.scout { picks(scout) } else { choose }
+        }
+        .confirmationDialog("Choose someone else?", isPresented: $confirmStandDown, titleVisibility: .visible) {
+            Button("Stand \(digest.scout.map { LookBook.shared.name(for: $0) } ?? "them") down", role: .destructive) {
+                Task { await app.standDownScout() }
+                stoodDown()
+            }
+        } message: {
+            Text("They leave the Shuttle seat but stay on the ship, with their chats kept. Then you choose a new Opportunities Officer.")
         }
         .sheet(isPresented: $naming) {
             ScoutNameSheet { name in
@@ -56,6 +66,7 @@ struct ScoutCard: View {
                 .accessibilityLabel("Chat with \(scout.name)")
                 Menu {
                     NavigationLink(value: LookRoute.value(scout.id)) { Label("Name and look", systemImage: "paintbrush.pointed") }
+                    Button("Choose someone else", systemImage: "person.2.badge.gearshape") { confirmStandDown = true }
                 } label: {
                     Image(systemName: "ellipsis").foregroundStyle(Theme.Palette.textSecondary).frame(width: 30, height: 36)
                 }
@@ -127,7 +138,7 @@ private struct ScoutNameSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Palette.background)
-            .navigationTitle("Opportunities Officer")
+            .navigationTitle("New officer")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

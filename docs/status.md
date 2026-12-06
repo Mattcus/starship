@@ -5,6 +5,8 @@ Where things stand, so any Claude session can pick up without the earlier chats.
 ## 2026-12-06: The Scout is now the Opportunities Officer; one list for paid-account work
 
 - **New job title:** the Shuttle's crew member shows as "Opportunities Officer", to match the rest of the crew. Marcus still picks their name ("Choose your Opportunities Officer" card in the Shuttle). One already aboard as "Scout" takes the title the next time the Shuttle loads. The data underneath (seat `scout`) is unchanged. Decision D15.
+- **Choose someone else:** the officer's "…" menu in the Shuttle has "Choose someone else". After a confirm, the current one stands down (kept on the ship with their chats, hidden from the crew screen) and the "Choose your Opportunities Officer" card comes back. Works offline.
+- **Juno was test data:** Juno only ever existed on the preview copy, from checking slice D. The live ship has no officer yet. The preview snapshot is now refreshed from live.
 - **`docs/needs-paid-account.md`:** every slice H and every check that needs the paid account or the real iPhone, across Phases 0–2, in one list to do together at the end. New items like that go there.
 - Tests: backend 325 pass (the same 2 known date failures); iPhone 57 pass.
 

@@ -10,8 +10,9 @@ struct CrewListView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 OfflineBanner()
                 if let rows = loader.value {
-                    looks(rows.compactMap(\.member))
-                    ForEach(rows) { row in
+                    let aboard = rows.filter { $0.member?.active != false }  // stood-down crew keep their chats on the ship, out of sight
+                    looks(aboard.compactMap(\.member))
+                    ForEach(aboard) { row in
                         NavigationLink(value: ChatRoute.value(for: row.key)) { conversationRow(row) }
                             .buttonStyle(.plain)
                     }
