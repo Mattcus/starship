@@ -151,7 +151,7 @@ def test_a_light_outfit_warns_on_a_cold_day(db):
     piece(db, "Sneakers", "shoes", "sneakers", 2, 2)
     result = outfits.build(db, DAY, COLD_WET, "summer")
     assert "Light for 8° while you're out" in result["pick"]["warnings"]
-    assert "No outer layer to add" in result["pick"]["warnings"] and "Nothing for the rain (70%)" in result["pick"]["warnings"]
+    assert "Could use an outer layer" in result["pick"]["warnings"] and "Nothing for the rain (70%)" in result["pick"]["warnings"]
 
 
 def test_style_rules_change_the_pick(db, closet):

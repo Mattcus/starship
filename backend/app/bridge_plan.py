@@ -152,6 +152,11 @@ def candidates(session: Session, today: date) -> list[dict]:
     found += vault.chase_candidates(session, today)
     found += paid_work.bridge_candidates(session, today)
     try:
+        from . import outfits
+        found += outfits.bridge_candidates(session, today)
+    except Exception:  # the outfit card is a nice-to-have; it must never stop the Bridge
+        pass
+    try:
         for row in suggestions.build(session)[:2]:
             found.append({"key": f"suggestion-{row['key']}", "kind": "warning", "track": "creative", "base": row["weight"] * 0.6,
                           "title": row["title"], "detail": row["body"], "room": "studio", "quest_id": row.get("quest_id"), "bonus": 0.0})

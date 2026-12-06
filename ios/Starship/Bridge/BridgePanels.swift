@@ -118,6 +118,7 @@ struct TopThreeCard: View {
         case "deadline": "calendar.badge.exclamationmark"
         case "scout": "binoculars.fill"
         case "chase": "envelope.badge.fill"
+        case "outfit": "tshirt.fill"
         default: "sparkles"
         }
     }

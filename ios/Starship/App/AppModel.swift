@@ -609,6 +609,36 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// "Wearing this": logged once even if the queue resends it.
+    func wear(_ itemIds: [Int], date: String?, source: String, outfitId: Int? = nil) async {
+        struct Body: Encodable { let itemIds: [Int]; let date: String?; let source: String; let outfitId: Int?; let clientId: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/wardrobe/wear",
+                             body: Self.encode(Body(itemIds: itemIds, date: date, source: source, outfitId: outfitId, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    func saveOutfit(name: String, itemIds: [Int]) async {
+        struct Body: Encodable { let name: String; let itemIds: [Int]; let clientId: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/wardrobe/outfits", body: Self.encode(Body(name: name, itemIds: itemIds, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    /// Rename a saved outfit, or remove it (hidden, never deleted).
+    func changeOutfit(_ id: Int, name: String? = nil, archived: Bool? = nil) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let name: String?; let archived: Bool? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/wardrobe/outfits/\(id)", body: Self.encode(Body(name: name, archived: archived))))
+        await flushQueue()
+    }
+
+    /// The customiser's check needs the ship, so it isn't queued; offline the phone just says it can't check.
+    func checkOutfit(_ itemIds: [Int], date: String?) async throws -> OutfitCheck {
+        guard let api else { throw APIError.unauthorized }
+        struct Body: Encodable { let itemIds: [Int]; let date: String? }
+        return try APIClient.decoder.decode(OutfitCheck.self, from: try await api.data("api/v2/wardrobe/outfit/check", method: "POST",
+                                                                                           body: Body(itemIds: itemIds, date: date), timeout: 6))
+    }
+
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
 
     func addOpportunity(_ new: NewOpportunity) async {

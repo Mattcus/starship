@@ -13,6 +13,9 @@ nonisolated struct OutfitPick: Codable, Hashable, Sendable {
     var alternatives: [Outfit]
     var missing: [String]
     var weatherLine: String
+    // Slice E. Optional, so a Wardrobe cached by an older build still opens.
+    var options: [OutfitOptions]?  // every ready piece per slot, best first, for the customiser
+    var worn: WearRecord?  // what he said he's wearing that day
 }
 
 nonisolated struct DressNeed: Codable, Hashable, Sendable {
@@ -28,12 +31,60 @@ nonisolated struct Outfit: Codable, Hashable, Sendable {
     var reason: String
     var warnings: [String]
     var score: Double
+    var saved: SavedRef?  // set when this is one of his saved outfits (slice E)
+
+    /// Whether he's already said he's wearing exactly this.
+    func isWorn(_ worn: WearRecord?) -> Bool { worn.map { Set($0.itemIds) == Set(itemIds) } ?? false }
 }
 
 nonisolated struct OutfitPiece: Codable, Hashable, Sendable {
     var slot: String
     var slotLabel: String
     var item: WardrobeItem
+}
+
+nonisolated struct OutfitOptions: Codable, Hashable, Sendable {
+    var slot: String
+    var slotLabel: String
+    var itemIds: [Int]
+}
+
+nonisolated struct WearRecord: Codable, Hashable, Sendable {
+    var id: Int?
+    var date: String
+    var itemIds: [Int]
+    var outfitId: Int?
+    var source: String
+}
+
+nonisolated struct SavedRef: Codable, Hashable, Sendable {
+    var id: Int
+    var name: String
+}
+
+nonisolated struct SavedOutfit: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    var clientId: String
+    var name: String
+    var itemIds: [Int]
+    var pieces: [OutfitPiece]
+    var ready: Bool
+}
+
+/// The ship's answer for pieces Marcus put together in the customiser.
+nonisolated struct OutfitCheck: Codable, Hashable, Sendable {
+    var date: String
+    var itemIds: [Int]
+    var reason: String
+    var warnings: [String]
+}
+
+/// The Bridge's morning outfit (slice E): on the Now card with "Wearing this" and "Change".
+nonisolated struct BridgeOutfit: Codable, Hashable, Sendable {
+    var date: String
+    var pick: Outfit
+    var worn: WearRecord?
+    var dress: DressNeed
 }
 
 /// How Sasha picks (`GET /api/v2/wardrobe/style`): the style rules and the dress level of events and calendars.

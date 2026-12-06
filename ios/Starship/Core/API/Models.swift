@@ -154,6 +154,8 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     var habits: BridgeHabits?
     // Phase 2 slice G: the freedom milestones, shown in place of the income goal.
     var freedom: FreedomInfo?
+    // Phase 3 slice E: today's outfit on the Now card in the morning.
+    var outfit: BridgeOutfit?
 }
 
 /// One of the Bridge's top three: what to do now, scored by rules on the server.

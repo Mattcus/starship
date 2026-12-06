@@ -260,6 +260,7 @@ def screen(session: Session) -> dict:
         },
         "weather": weather.forecast(session) | {"hourly": []},
         "pick": outfits.for_screen(session),
+        "saved": outfits.saved(session),
         "wishlist": [],
         "layers": LAYERS, "categories": CATEGORIES, "colours": COLOURS, "seasons": SEASONS, "statuses": STATUSES,
     }

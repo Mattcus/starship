@@ -16,6 +16,9 @@ struct WardrobeRoomView: View {
     @State private var choosingPhoto = false
     @State private var takingPhoto = false
     @State private var showingStyle = false
+    @State private var customising: CustomiserStart?
+    @State private var renaming: SavedOutfit?
+    @State private var newName = ""
 
     var body: some View {
         ScrollView {
@@ -67,6 +70,18 @@ struct WardrobeRoomView: View {
                 PieceSheet(draft: draft, screen: screen, save: save)
             }
         }
+        .sheet(item: $customising) { start in
+            if let screen = loader.value {
+                OutfitCustomiser(screen: screen, start: start,
+                                 wear: { ids, source, outfitId in wear(ids, source: source, outfitId: outfitId) },
+                                 save: saveOutfit)
+            }
+        }
+        .alert("Rename outfit", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Save") { if let outfit = renaming { rename(outfit, to: newName) } }
+            Button("Cancel", role: .cancel) {}
+        }
         .sheet(isPresented: $showingStyle, onDismiss: { Task { await loader.refresh(using: app) } }) { StyleSheet() }
         .task { await loader.load(using: app) }
     }
@@ -76,8 +91,14 @@ struct WardrobeRoomView: View {
     @ViewBuilder private func content(_ screen: WardrobeScreen) -> some View {
         if let weather = screen.weather { WeatherCard(forecast: weather) }
         if let pick = screen.pick, !screen.items.isEmpty {
-            OutfitPickCard(pick: pick, showRules: { showingStyle = true }, open: { editing = PieceDraft($0) })
+            OutfitPickCard(pick: pick, showRules: { showingStyle = true }, open: { editing = PieceDraft($0) },
+                           wear: { outfit in wear(outfit.itemIds, source: outfit.saved == nil ? "pick" : "saved", outfitId: outfit.saved?.id) },
+                           change: { outfit in
+                               customising = CustomiserStart(itemIds: outfit.itemIds, source: outfit.saved == nil ? "pick" : "saved",
+                                                             outfitId: outfit.saved?.id, name: outfit.saved?.name ?? "")
+                           })
         }
+        if let saved = screen.saved, !saved.isEmpty { savedOutfits(saved) }
         summary(screen)
         if screen.items.isEmpty {
             emptyCloset
@@ -288,6 +309,69 @@ struct WardrobeRoomView: View {
             recount(&screen)
         }
         Task { await app.editWardrobeItem(item.id, body); await settle() }
+    }
+
+    // MARK: Outfits (slice E)
+
+    private func savedOutfits(_ saved: [SavedOutfit]) -> some View {
+        Card {
+            SectionTitle(text: "Saved outfits")
+            ForEach(saved) { outfit in
+                Button {
+                    customising = CustomiserStart(itemIds: outfit.itemIds, source: "saved", outfitId: outfit.id, name: outfit.name)
+                } label: {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        HStack {
+                            Text(outfit.name).font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
+                            if !outfit.ready {
+                                Text("Something's not ready").font(Theme.Font.caption).foregroundStyle(Theme.Palette.warning)
+                            }
+                        }
+                        HStack(spacing: Theme.Space.xs) {
+                            ForEach(outfit.pieces, id: \.item.id) { piece in
+                                Color.clear.frame(width: 44, height: 44)
+                                    .overlay { WardrobePhotoView(path: piece.item.photo, clientId: piece.item.clientId, layer: piece.item.layer) }
+                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Wearing this today", systemImage: "checkmark") { wear(outfit.itemIds, source: "saved", outfitId: outfit.id) }
+                    Button("Rename", systemImage: "pencil") { newName = outfit.name; renaming = outfit }
+                    Button("Remove", systemImage: "trash", role: .destructive) { remove(outfit) }
+                }
+            }
+        }
+    }
+
+    private func wear(_ ids: [Int], source: String, outfitId: Int?) {
+        let date = loader.value?.pick?.date
+        loader.update { $0.pick?.worn = WearRecord(id: nil, date: date ?? "", itemIds: ids, outfitId: outfitId, source: source) }
+        Task { await app.wear(ids, date: date, source: source, outfitId: outfitId); await settle() }
+    }
+
+    private func saveOutfit(_ name: String, _ ids: [Int]) {
+        guard let screen = loader.value else { return }
+        let pieces = ids.compactMap { id in screen.items.first { $0.id == id } }
+            .map { OutfitPiece(slot: $0.layer, slotLabel: screen.layers[$0.layer] ?? $0.layer, item: $0) }
+        loader.update { $0.saved = ($0.saved ?? []) + [SavedOutfit(id: AppModel.localId(), clientId: "", name: name, itemIds: ids, pieces: pieces, ready: true)] }
+        Task { await app.saveOutfit(name: name, itemIds: ids); await settle() }
+    }
+
+    private func rename(_ outfit: SavedOutfit, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        loader.update { screen in
+            if let index = screen.saved?.firstIndex(where: { $0.id == outfit.id }) { screen.saved?[index].name = trimmed }
+        }
+        Task { await app.changeOutfit(outfit.id, name: trimmed); await settle() }
+    }
+
+    private func remove(_ outfit: SavedOutfit) {
+        withAnimation(.snappy) { loader.update { $0.saved?.removeAll { $0.id == outfit.id } } }
+        Task { await app.changeOutfit(outfit.id, archived: true); await settle() }
     }
 
     private func bringBack(_ piece: RemovedPiece) {

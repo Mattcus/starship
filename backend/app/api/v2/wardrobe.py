@@ -1,5 +1,7 @@
 """The Wardrobe for the iPhone app (Phase 3). Every write is safe to repeat from the offline queue.
 A new photo starts the Stylist's tagging in the background; the response never waits for it."""
+from datetime import date as date_type
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -138,3 +140,63 @@ def set_dress_level(body: DressLevel, session: Session = Depends(session_dep)):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return get_style(session)
+
+
+# ---------------------------------------------------------------- slice E: trying on, wearing it, saved outfits
+
+class OutfitCheck(BaseModel):
+    item_ids: list[int] = Field(default_factory=list, max_length=12)
+    date: date_type | None = None
+
+
+class Wearing(BaseModel):
+    item_ids: list[int] = Field(min_length=1, max_length=12)
+    date: date_type | None = None
+    source: str = "pick"
+    outfit_id: int | None = None
+    client_id: str = Field(default="", max_length=80)
+
+
+class SaveOutfit(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    item_ids: list[int] = Field(min_length=1, max_length=12)
+    client_id: str = Field(default="", max_length=80)
+
+
+class OutfitChange(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    archived: bool | None = None
+
+
+@router.post("/api/v2/wardrobe/outfit/check")
+def check_outfit(body: OutfitCheck, session: Session = Depends(session_dep)):
+    """The customiser: the reason and warnings for pieces Marcus put together."""
+    return outfits.check(session, body.item_ids, body.date)
+
+
+@router.post("/api/v2/wardrobe/wear")
+def wearing_this(body: Wearing, session: Session = Depends(session_dep)):
+    """"Wearing this": logs the outfit for the recent-wears rule. Safe to resend."""
+    try:
+        outfits.wear(session, item_ids=body.item_ids, day=body.date, source=body.source, outfit_id=body.outfit_id, client_id=body.client_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.post("/api/v2/wardrobe/outfits")
+def save_outfit(body: SaveOutfit, session: Session = Depends(session_dep)):
+    try:
+        outfits.save(session, name=body.name, item_ids=body.item_ids, client_id=body.client_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.patch("/api/v2/wardrobe/outfits/{outfit_id}")
+def change_outfit(outfit_id: int, body: OutfitChange, session: Session = Depends(session_dep)):
+    try:
+        outfits.edit_saved(session, outfit_id, name=body.name, archived=body.archived)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return wardrobe.screen(session)
