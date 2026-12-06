@@ -595,6 +595,20 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// Marcus changes one of the outfit engine's style rules himself (no approval: he's the captain).
+    func setStyleRule(_ key: String, _ value: StyleValue) async {
+        struct Body: Encodable { let value: StyleValue }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/wardrobe/style/rules/\(key)", body: Self.encode(Body(value: value))))
+        await flushQueue()
+    }
+
+    /// Tag events with this title, or a whole calendar, casual … formal ("" clears it).
+    func setDressLevel(title: String = "", calendar: String = "", level: String) async {
+        struct Body: Encodable { let title: String; let calendarName: String; let level: String }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/wardrobe/style/dress", body: Self.encode(Body(title: title, calendarName: calendar, level: level))))
+        await flushQueue()
+    }
+
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
 
     func addOpportunity(_ new: NewOpportunity) async {
