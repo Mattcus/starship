@@ -97,11 +97,11 @@ struct CarouselView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(date.formatted(.dateTime.weekday(.wide))).font(Theme.Font.date).foregroundStyle(Theme.Palette.textPrimary)
                     HStack(spacing: Theme.Space.s) {
-                        Text(date.formatted(.dateTime.day().month(.wide)))
+                        Text(date.formatted(.dateTime.day().month(.wide))).lineLimit(1).fixedSize()
                         if let day = loader.value?.context, day.isToday(at: date) {
                             Label(day.dayType.label, systemImage: DayCard.symbol(for: day.dayType.key))
                                 .foregroundStyle(Theme.Palette.accent)
-                                .lineLimit(1)
+                                .lineLimit(1).minimumScaleFactor(0.8)
                         } else {
                             Label(part.label, systemImage: part.symbol).foregroundStyle(Theme.Palette.accent)
                         }
@@ -115,7 +115,7 @@ struct CarouselView: View {
                         Image(systemName: loader.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
                     }
                     .accessibilityLabel("Refresh")
-                    Button { path.append(ChatRoute.list) } label: { Image(systemName: "bubble.left.and.bubble.right") }
+                    Button { path.append(ChatRoute.list) } label: { Image(systemName: "person.3") }
                         .accessibilityLabel("Crew")
                     Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Arrange rooms")
