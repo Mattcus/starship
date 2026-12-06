@@ -31,7 +31,14 @@ Everything we've skipped because it needs the paid Apple Developer account or te
 - [ ] 25. Morning outfit notification with "Wearing this" and "Change" buttons, using the Phase 1 push work.
 - [ ] Marcus ticks the Phase 3 acceptance checklist on the phone.
 
-## 6. Checks only the real iPhone can prove
+## 6. Phase 4, slice I (`docs/phase-4.md`)
+- [ ] 24. Apple Health with real data on the phone: switch on the HealthKit capability for the device build (today it's simulator-only, see D23), then connect in Settings. Later, writing workouts and meals to Health.
+- [ ] 25. The Watch app on the wrist, with heart rate and kilojoules burnt during a workout.
+- [ ] 26. Barcode scanning and photo logging with the real camera.
+- [ ] 27. Notifications with buttons: the evening check, wind-down, "workout in 30 minutes".
+- [ ] Marcus ticks the Phase 4 acceptance checklist on the phone.
+
+## 7. Checks only the real iPhone can prove
 Built and checked in the simulator already; still worth a look on the phone.
 - [ ] Face ID on open and after 5 minutes away.
 - [ ] Offline over a real connection: open in flight mode, tick a mission, capture on the train, then it syncs through Tailscale.

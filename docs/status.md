@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice C (Apple Health bridge) built
+
+- **Settings → Apple Health:** "Connect Apple Health" shows Apple's own permission sheet (read only). After that the phone sends daily totals when the app opens: sleep, resting heart rate, active energy, steps, weight, food energy and workouts. Never the raw readings. "Send today's totals now" and "Last sent" are there too.
+- **Observatory:** the check-in card shows last night's sleep and resting heart rate, and "A short night. Go easy on yourself today." under 6 hours.
+- **Simulator:** debug builds have "Add sample Health data" (two believable weeks) and "Clear sample Health data". Sample rows never replace real ones.
+- **HealthKit is simulator-only for now** (the free team can't sign it for the phone). It goes on the paid list as Phase 4 item 24, with the Watch, the camera and notification buttons (25–27).
+- Server: `health.py`, `healthday` table (migration 0038). `GET /api/v2/health`, `POST /api/v2/health/days`, `DELETE /api/v2/health/samples`; the Observatory screen has a `health` key. Phone: `Core/Health/HealthBridge.swift`, `Config/StarshipSimulator.entitlements`.
+- Tests: backend 427 pass (the known date failure); iPhone 88 pass. Checked in the simulator: Apple's Health sheet, connect, sample data reaching the preview ship, sleep and heart rate in the Observatory.
+
+**Next:** slice D (Kitchen: kJ gauge, food logging, photo logging) on `phase-4/kitchen`.
+
 ## 2026-12-07: Phase 4 slice B (Observatory: log, wins, week, rest, wind-down) built
 
 - **Your week:** the next 7 days as bars, light / normal / heavy (no red). Plain rules: the day type, calendar time (not the day job's own events), missions due, invoices due and ghost blocks waiting. On heavy days it lists what could give: a mission that isn't a booked date can "Move to Sat" (the lightest later day), and a ghost block can be skipped. His own taps happen straight away.

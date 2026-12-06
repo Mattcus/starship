@@ -111,7 +111,7 @@ final class AppModel {
                 phase = .locked
             }
             backgroundedAt = nil
-            Task { await flushQueue() }
+            Task { await flushQueue(); await syncHealth() }
         default:
             break
         }
@@ -592,6 +592,54 @@ final class AppModel {
         enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/checkins",
                              body: Self.encode(Body(mood: mood, energy: energy, note: note, at: at, clientId: UUID().uuidString))))
         await flushQueue()
+    }
+
+    // MARK: Apple Health (Phase 4, slice C): daily totals only, queued like every other write
+
+    static let healthConnectedKey = "healthConnected"
+    static let healthSentKey = "healthLastSent"
+    var healthConnected = UserDefaults.standard.bool(forKey: AppModel.healthConnectedKey) {
+        didSet { UserDefaults.standard.set(healthConnected, forKey: Self.healthConnectedKey) }
+    }
+    /// When Health totals last went to the ship (stored, so Settings can show it).
+    var healthLastSent = UserDefaults.standard.object(forKey: AppModel.healthSentKey) as? Date {
+        didSet { UserDefaults.standard.set(healthLastSent, forKey: Self.healthSentKey) }
+    }
+
+    /// Ask Apple Health for read access, then send the last two weeks.
+    func connectHealth() async throws {
+        try await HealthBridge.requestAccess()
+        healthConnected = true
+        await syncHealth(force: true)
+    }
+
+    /// Send recent daily totals: two weeks the first time, then the last three days (today's totals keep growing).
+    /// At most every 30 minutes unless forced. Does nothing if Health isn't connected.
+    func syncHealth(force: Bool = false) async {
+        guard healthConnected, HealthBridge.isAvailable else { return }
+        let last = healthLastSent
+        if !force, let last, Date.now.timeIntervalSince(last) < 30 * 60 { return }
+        let rows = await HealthBridge.readDays(last == nil ? 14 : 3)
+        healthLastSent = .now
+        guard !rows.isEmpty else { return }
+        sendHealth(rows, source: "health")
+        await flushQueue()
+    }
+
+    /// Made-up days for the simulator, so the Kitchen, Gym and Observatory can be checked. Never covers real readings.
+    func addSampleHealth() async {
+        sendHealth(HealthSample.days(), source: "sample")
+        await flushQueue()
+    }
+
+    func clearSampleHealth() async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/health/samples", body: nil))
+        await flushQueue()
+    }
+
+    private func sendHealth(_ rows: [HealthDayRow], source: String) {
+        struct Body: Encodable { let days: [HealthDayRow]; let source: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/health/days", body: Self.encode(Body(days: rows, source: source))))
     }
 
     // MARK: Observatory slice B: the captain's log, wins, the week, rest and wind-down (all queued)

@@ -172,6 +172,16 @@ def recent_checkins(session: Session, days: int = 14, now: datetime | None = Non
 
 # ---------------------------------------------------------------- screen
 
+def _health(session: Session, today) -> dict | None:
+    """Last night's sleep and resting heart rate from Apple Health (slice C), if the phone has sent them."""
+    from . import health
+    sleep, heart = health.value(session, today, "sleep_minutes"), health.value(session, today, "resting_hr")
+    if sleep is None and heart is None:
+        return None
+    return {"sleep_minutes": sleep, "sleep": health._hours(sleep) if sleep is not None else None,
+            "resting_hr": round(heart) if heart is not None else None, "poor_sleep": health.poor_sleep(session, today)}
+
+
 def _today_checkin(session: Session, now: datetime) -> CheckIn | None:
     zone = day_context.zone_for(session)
     today = now.astimezone(zone).date()
@@ -206,6 +216,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "load": week_load.week(session, now),
         "rest_options": [{"key": key, "label": label} for key, (label, _, _) in week_load.REST_KINDS.items()],
         "winddown": week_load.winddown_json(session),
+        "health": _health(session, today),
         "generated_at": now.isoformat(),
     }
 

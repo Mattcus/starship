@@ -118,6 +118,16 @@ struct ObservatoryRoomView: View {
                 .font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
                 Text("Checked in today. Tap below to check in again.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             }
+            if let health = screen.health, health.sleep != nil || health.restingHr != nil {
+                HStack(spacing: Theme.Space.m) {
+                    if let sleep = health.sleep { Label("Slept \(sleep)", systemImage: "bed.double.fill") }
+                    if let heart = health.restingHr { Label("Resting \(heart) bpm", systemImage: "heart.fill") }
+                }
+                .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                if health.poorSleep {
+                    Text("A short night. Go easy on yourself today.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.calmGlow)
+                }
+            }
             scaleRow("Mood", value: $mood, symbols: Observatory.moodSymbols, words: Observatory.moodWords)
             scaleRow("Energy", value: $energy, symbols: Observatory.energySymbols, words: Observatory.energyWords)
             if let mood, let energy {

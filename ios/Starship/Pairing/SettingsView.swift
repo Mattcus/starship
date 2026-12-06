@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var devices: [PairedDevice] = []
     @State private var errorMessage: String?
     @State private var confirmRevoke: PairedDevice?
+    @State private var healthMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -21,6 +22,7 @@ struct SettingsView: View {
                         app.unpair()
                     }
                 }
+                healthSection
                 Section {
                     if let errorMessage {
                         Text(errorMessage).foregroundStyle(Theme.Palette.textSecondary)
@@ -59,6 +61,37 @@ struct SettingsView: View {
             } message: {
                 Text(confirmRevoke?.thisDevice == true ? "This iPhone will need pairing again with the app password." : "That device won't be able to reach the ship any more.")
             }
+        }
+    }
+
+    /// Apple Health: connect once, then daily totals go to the ship when the app opens.
+    private var healthSection: some View {
+        Section {
+            if !HealthBridge.isAvailable {
+                Text("Apple Health isn't on this device.").foregroundStyle(Theme.Palette.textSecondary)
+            } else if app.healthConnected {
+                LabeledContent("Apple Health", value: "Connected")
+                if let sent = app.healthLastSent {
+                    LabeledContent("Last sent", value: sent.formatted(.relative(presentation: .named)))
+                }
+                Button("Send today's totals now") { Task { await app.syncHealth(force: true); healthMessage = "Sent." } }
+            } else {
+                Button("Connect Apple Health") {
+                    Task {
+                        do { try await app.connectHealth(); healthMessage = nil }
+                        catch { healthMessage = "Apple Health didn't connect. You can try again any time." }
+                    }
+                }
+            }
+            if let healthMessage { Text(healthMessage).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary) }
+            #if DEBUG
+            Button("Add sample Health data") { Task { await app.addSampleHealth(); healthMessage = "Two weeks of sample data sent." } }
+            Button("Clear sample Health data", role: .destructive) { Task { await app.clearSampleHealth(); healthMessage = "Sample data cleared." } }
+            #endif
+        } header: {
+            Text("Apple Health")
+        } footer: {
+            Text("Read only. Just daily totals go to the ship: sleep, resting heart rate, active energy, steps, weight, food energy and workouts.")
         }
     }
 

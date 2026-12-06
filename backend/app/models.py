@@ -980,3 +980,14 @@ class ObservatorySettings(SQLModel, table=True):
     log_prompt: bool = True  # the gentle "What went well today?" in the Observatory
     log_prompt_hidden_on: Optional[date] = None  # "Not today"
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class HealthDay(SQLModel, table=True):
+    """One day's total for one kind of Apple Health reading (Phase 4, slice C). Raw samples stay on the phone.
+    A resend replaces the day's value (the phone always sends the whole day's total)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(index=True)  # Melbourne date
+    kind: str = Field(index=True)  # sleep_minutes, resting_hr, active_kj, steps, weight_kg, dietary_kj, workout_minutes, workouts
+    value: float = 0
+    source: str = "health"  # health (Apple Health) or sample (the simulator's debug button)
+    updated_at: datetime = Field(default_factory=now_utc)
