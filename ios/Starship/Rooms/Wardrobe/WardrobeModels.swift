@@ -14,6 +14,8 @@ nonisolated struct WardrobeScreen: Codable, Hashable, Sendable {
     var weather: WeatherForecast?  // today's Melbourne forecast (slice C); missing in an older cached copy
     var pick: OutfitPick?  // the outfit engine's pick and two alternatives (slice D)
     var saved: [SavedOutfit]?  // outfits Marcus saved and named (slice E)
+    var wishlist: [WishlistItem]?  // pieces he wants (slice F)
+    var gaps: [WardrobeGap]?  // what the closet is missing, by rules (slice F)
 }
 
 nonisolated struct WardrobeCounts: Codable, Hashable, Sendable {

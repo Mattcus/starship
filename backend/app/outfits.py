@@ -611,6 +611,11 @@ def chat_context(session: Session) -> str:
             lines.append("Missing for a full outfit: " + ", ".join(pick["missing"]) + ".")
     except Exception:
         pass
+    try:
+        from . import wardrobe_gaps
+        lines += wardrobe_gaps.chat_lines(session)
+    except Exception:
+        pass
     lines.append("How outfits are picked (style rules; propose a change with suggest_style_rule, Marcus approves):")
     for key, (default, label, description, kind, limits) in RULES.items():
         lines.append(f"- {key} = {json.dumps(values[key])} ({label}: {description})")

@@ -639,6 +639,28 @@ final class AppModel {
                                                                                            body: Body(itemIds: itemIds, date: date), timeout: 6))
     }
 
+    func addWish(name: String, link: String, note: String, gapKey: String = "") async {
+        struct Body: Encodable { let name: String; let link: String; let note: String; let gapKey: String; let clientId: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/wardrobe/wishlist",
+                             body: Self.encode(Body(name: name, link: link, note: note, gapKey: gapKey, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    /// Edit a wish, or mark it got or removed (kept on the ship, just off the list).
+    func changeWish(_ id: Int, name: String? = nil, link: String? = nil, note: String? = nil, status: String? = nil) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let name: String?; let link: String?; let note: String?; let status: String? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/wardrobe/wishlist/\(id)", body: Self.encode(Body(name: name, link: link, note: note, status: status))))
+        await flushQueue()
+    }
+
+    /// "Not now" on a gap: quiet for six months.
+    func hideGap(_ key: String) async {
+        let safe = key.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? key
+        enqueue(PendingWrite(method: "POST", path: "api/v2/wardrobe/gaps/\(safe)/hide", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
 
     func addOpportunity(_ new: NewOpportunity) async {

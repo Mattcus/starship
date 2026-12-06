@@ -240,8 +240,8 @@ def items(session: Session, include_removed: bool = False) -> list[WardrobeItem]
 
 
 def screen(session: Session) -> dict:
-    from . import outfits, wardrobe_tagging, weather
-    """Everything the Wardrobe room shows, in one request. Today's pick and the wishlist arrive in later slices."""
+    """Everything the Wardrobe room shows, in one request."""
+    from . import outfits, wardrobe_gaps, wardrobe_tagging, weather
     every = items(session, include_removed=True)
     shown = [item for item in every if item.status != "removed"]
     room = session.get(Room, ROOM)
@@ -261,7 +261,8 @@ def screen(session: Session) -> dict:
         "weather": weather.forecast(session) | {"hourly": []},
         "pick": outfits.for_screen(session),
         "saved": outfits.saved(session),
-        "wishlist": [],
+        "wishlist": wardrobe_gaps.wishlist(session),
+        "gaps": wardrobe_gaps.gaps(session),
         "layers": LAYERS, "categories": CATEGORIES, "colours": COLOURS, "seasons": SEASONS, "statuses": STATUSES,
     }
 

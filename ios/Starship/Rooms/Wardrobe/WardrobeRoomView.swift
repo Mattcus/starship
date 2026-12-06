@@ -19,6 +19,7 @@ struct WardrobeRoomView: View {
     @State private var customising: CustomiserStart?
     @State private var renaming: SavedOutfit?
     @State private var newName = ""
+    @State private var wishing: WishDraft?
 
     var body: some View {
         ScrollView {
@@ -82,6 +83,7 @@ struct WardrobeRoomView: View {
             Button("Save") { if let outfit = renaming { rename(outfit, to: newName) } }
             Button("Cancel", role: .cancel) {}
         }
+        .sheet(item: $wishing) { draft in WishSheet(draft: draft, save: saveWish) }
         .sheet(isPresented: $showingStyle, onDismiss: { Task { await loader.refresh(using: app) } }) { StyleSheet() }
         .task { await loader.load(using: app) }
     }
@@ -105,6 +107,14 @@ struct WardrobeRoomView: View {
         } else {
             filters(screen)
             closet(screen)
+        }
+        if let gaps = screen.gaps, !gaps.isEmpty {
+            GapsCard(gaps: gaps, add: addGap, hide: hideGap)
+        }
+        if !screen.items.isEmpty || !(screen.wishlist ?? []).isEmpty {
+            WishlistCard(items: screen.wishlist ?? [], add: { wishing = WishDraft() },
+                         edit: { wishing = WishDraft(wishId: $0.id, name: $0.name, link: $0.link, note: $0.note, gapKey: $0.gapKey) },
+                         got: gotWish, remove: { removeWish($0) })
         }
         if !screen.removed.isEmpty { removed(screen) }
     }
@@ -372,6 +382,61 @@ struct WardrobeRoomView: View {
     private func remove(_ outfit: SavedOutfit) {
         withAnimation(.snappy) { loader.update { $0.saved?.removeAll { $0.id == outfit.id } } }
         Task { await app.changeOutfit(outfit.id, archived: true); await settle() }
+    }
+
+    // MARK: Wishlist and gaps (slice F)
+
+    private func saveWish(_ draft: WishDraft) {
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let link = draft.link.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let id = draft.wishId {
+            loader.update { screen in
+                guard let index = screen.wishlist?.firstIndex(where: { $0.id == id }) else { return }
+                screen.wishlist?[index].name = name
+                screen.wishlist?[index].link = link
+                screen.wishlist?[index].note = note
+            }
+            Task { await app.changeWish(id, name: name, link: link, note: note); await settle() }
+        } else {
+            loader.update { screen in
+                screen.wishlist = (screen.wishlist ?? []) + [WishlistItem(id: AppModel.localId(), clientId: "", name: name, link: link, note: note,
+                                                                         gapKey: draft.gapKey, status: "wanted")]
+            }
+            Task { await app.addWish(name: name, link: link, note: note, gapKey: draft.gapKey); await settle() }
+        }
+    }
+
+    private func addGap(_ gap: WardrobeGap) {
+        let id = AppModel.localId()
+        loader.update { screen in
+            screen.wishlist = (screen.wishlist ?? []) + [WishlistItem(id: id, clientId: "", name: gap.suggestion, link: "", note: "",
+                                                                     gapKey: gap.key, status: "wanted")]
+            if let index = screen.gaps?.firstIndex(where: { $0.key == gap.key }) { screen.gaps?[index].wishlistId = id }
+        }
+        Task { await app.addWish(name: gap.suggestion, link: "", note: "", gapKey: gap.key); await settle() }
+    }
+
+    private func hideGap(_ gap: WardrobeGap) {
+        withAnimation(.snappy) { loader.update { $0.gaps?.removeAll { $0.key == gap.key } } }
+        Task { await app.hideGap(gap.key); await settle() }
+    }
+
+    /// "Got it": off the list (kept on the ship), and straight into adding it to the closet.
+    private func gotWish(_ item: WishlistItem) {
+        withAnimation(.snappy) { loader.update { $0.wishlist?.removeAll { $0.id == item.id } } }
+        Task { await app.changeWish(item.id, status: "got"); await settle() }
+        var draft = PieceDraft()
+        draft.name = item.name
+        // Bought to fill a gap: start the piece in that gap's layer.
+        if let gap = loader.value?.gaps?.first(where: { $0.key == item.gapKey }) { draft.layer = gap.layer }
+        draft.rainOk = WardrobeGap.rainKeys.contains(item.gapKey)
+        editing = draft
+    }
+
+    private func removeWish(_ item: WishlistItem) {
+        withAnimation(.snappy) { loader.update { $0.wishlist?.removeAll { $0.id == item.id } } }
+        Task { await app.changeWish(item.id, status: "removed"); await settle() }
     }
 
     private func bringBack(_ piece: RemovedPiece) {

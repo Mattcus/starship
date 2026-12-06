@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from ... import outfits, wardrobe, wardrobe_tagging, weather
+from ... import outfits, wardrobe, wardrobe_gaps, wardrobe_tagging, weather
 from ...models import WardrobeItem
 from ..common import session_dep
 from .auth import require_device
@@ -199,4 +199,48 @@ def change_outfit(outfit_id: int, body: OutfitChange, session: Session = Depends
         outfits.edit_saved(session, outfit_id, name=body.name, archived=body.archived)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+# ---------------------------------------------------------------- slice F: the wishlist and gaps
+
+class NewWish(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    link: str = Field(default="", max_length=500)
+    note: str = Field(default="", max_length=500)
+    gap_key: str = Field(default="", max_length=40)
+    client_id: str = Field(default="", max_length=80)
+
+
+class WishChange(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    link: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=500)
+    status: str | None = None
+
+
+@router.post("/api/v2/wardrobe/wishlist")
+def add_wish(body: NewWish, session: Session = Depends(session_dep)):
+    try:
+        wardrobe_gaps.add(session, name=body.name, link=body.link, note=body.note, gap_key=body.gap_key, client_id=body.client_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.patch("/api/v2/wardrobe/wishlist/{wish_id}")
+def change_wish(wish_id: int, body: WishChange, session: Session = Depends(session_dep)):
+    try:
+        wardrobe_gaps.edit(session, wish_id, name=body.name, link=body.link, note=body.note, status=body.status)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return wardrobe.screen(session)
+
+
+@router.post("/api/v2/wardrobe/gaps/{key}/hide")
+def hide_gap(key: str, session: Session = Depends(session_dep)):
+    """"Not now": quiet for six months."""
+    wardrobe_gaps.hide(session, key[:40])
     return wardrobe.screen(session)

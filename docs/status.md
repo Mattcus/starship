@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 3 slice F (wishlist and gap finder) built. Phase 3 A–F done.
+
+- **Gaps (rules, no AI):** once there are 5 accepted pieces, the Wardrobe lists what the closet is missing: no outer layer, nothing for the rain, under 3 warm tops, nothing light for hot days, no smart top or trousers, no dressy shoes, no shoes for the wet, under 2 bottoms. Each has "Add to wishlist" or "Not now" (hides it for 6 months). A gap goes away by itself once a piece fills it.
+- **Wishlist:** add a piece with a link and a note (size, colour, where). Edit, remove, or "Got it", which opens the new-piece sheet with the name filled in (and the layer and rain-friendly, when it came from a gap). Links only open if they're real web links. No prices or buying.
+- **Sasha knows:** the gaps and the wishlist are in the Stylist's chat context, so Sasha can mention them when asked.
+- Server: `backend/app/wardrobe_gaps.py`, `wishlistitem` table (migration 0034, checked on a copy of live). `POST /api/v2/wardrobe/wishlist`, `PATCH …/wishlist/{id}`, `POST …/gaps/{key}/hide`; the Wardrobe screen has `wishlist` and `gaps`. Phone: `WishlistViews.swift`, additions in `WardrobeRoomView.swift`.
+- Tests: backend 403 pass (the known date failure); iPhone 73 pass. Checked in the simulator: gaps, add from a gap, add with a link, Not now, Got it.
+
+**Phase 3 is done apart from slice G**, which needs the paid account (WeatherKit, the real camera and cut-outs, the morning outfit notification). It's on `docs/needs-paid-account.md` with the phone-only checks. Next: Marcus ticks the Phase 3 checklist; then the next phase.
+
 ## 2026-12-07: Phase 3 slice E (try it on, wearing it, saved outfits) built
 
 - **Wearing this:** one tap on today's pick (or an alternative, a saved outfit, or his own mix) logs it. The recent-wears rule uses it. A second log the same day replaces the first; both rows are kept.
