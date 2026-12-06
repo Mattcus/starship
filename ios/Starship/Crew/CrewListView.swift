@@ -28,28 +28,33 @@ struct CrewListView: View {
         .navigationTitle("Crew")
         .toolbarTitleDisplayMode(.large)
         .task { await loader.load(using: app) }
+        .onAppear { if loader.value != nil { Task { await loader.refresh(using: app) } } }  // back from a rename or a new hire
         .refreshable { await loader.refresh(using: app) }
     }
 
-    /// Each crew member's bust; tap one to change their look.
+    /// Everyone aboard, however many there are; tap someone to change their name or look.
     @ViewBuilder private func looks(_ crew: [CrewInfo]) -> some View {
         if !crew.isEmpty {
             Card {
-                SectionTitle(text: "Looks")
-                HStack(spacing: Theme.Space.l) {
+                SectionTitle(text: "The crew")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Theme.Space.s, alignment: .top)],
+                          spacing: Theme.Space.m) {
                     ForEach(crew, id: \.id) { member in
                         NavigationLink(value: LookRoute.value(member.id)) {
                             VStack(spacing: 4) {
                                 CrewBubble(crew: member, size: 64)
-                                Text(member.name).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                                Text(LookBook.shared.name(for: member)).font(Theme.Font.caption)
+                                    .foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+                                Text(member.role).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                                    .lineLimit(2).multilineTextAlignment(.center)
                             }
+                            .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Change \(member.name)'s look")
+                        .accessibilityLabel("\(LookBook.shared.name(for: member)), \(member.role). Change name or look")
                     }
-                    Spacer(minLength: 0)
                 }
-                Text("Tap someone to change how they look.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
+                Text("Tap someone to change their name or look.").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint)
             }
         }
     }
@@ -68,7 +73,7 @@ struct CrewListView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text(row.key == "main" ? "Everyone" : row.title).font(Theme.Font.bodyStrong)
+                        Text(row.key == "main" ? "Everyone" : row.member.map { LookBook.shared.name(for: $0) } ?? row.title).font(Theme.Font.bodyStrong)
                         if let role = row.member?.role {
                             Text(role).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint).lineLimit(1)
                         }

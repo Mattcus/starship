@@ -172,6 +172,8 @@ final class LookBook {
     static let shared = LookBook()
     private static let storeKey = "crewLooks"
     private(set) var looks: [Int: AvatarSpec] = [:]
+    /// Names changed on this phone, shown at once while the rename is on its way to the ship.
+    private(set) var names: [Int: String] = [:]
 
     init(defaults: UserDefaults = .standard) {
         if let data = defaults.data(forKey: Self.storeKey), let saved = try? JSONDecoder().decode([Int: AvatarSpec].self, from: data) {
@@ -183,6 +185,11 @@ final class LookBook {
         looks[id] = spec
         if let data = try? JSONEncoder().encode(looks) { defaults.set(data, forKey: Self.storeKey) }
     }
+
+    func rename(_ id: Int, to name: String) { names[id] = name }
+
+    /// The name to show: this phone's latest rename, else the ship's.
+    func name(for crew: CrewInfo) -> String { names[crew.id] ?? crew.name }
 
     /// The look to draw: this phone's latest, else the ship's, filled in from the id.
     func look(for crew: CrewInfo) -> AvatarSpec {

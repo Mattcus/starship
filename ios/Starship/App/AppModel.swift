@@ -370,6 +370,14 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// Rename a crew member. Queued, so it works offline and lands when the ship is back.
+    func renameCrew(_ id: Int, _ name: String) async {
+        LookBook.shared.rename(id, to: name)
+        struct Body: Encodable { let name: String }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/crew/\(id)/name", body: Self.encode(Body(name: name))))
+        await flushQueue()
+    }
+
     // MARK: Shuttle (Phase 2, slice A): the pipeline, all safe to queue offline
 
     func addOpportunity(_ new: NewOpportunity) async {

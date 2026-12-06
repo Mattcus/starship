@@ -13,7 +13,7 @@ struct ScoutCard: View {
             if let scout = digest.scout { picks(scout) } else { choose }
         }
         .sheet(isPresented: $naming) {
-            ScoutNameSheet(start: digest.scout?.name ?? "", isNew: digest.scout == nil) { name in
+            ScoutNameSheet { name in
                 let crew = try await app.chooseScout(name)
                 chosen(crew)
             }
@@ -43,9 +43,9 @@ struct ScoutCard: View {
                     AvatarView(spec: look, backdrop: Theme.Avatar.backdrop(look, crew: scout)).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Change \(scout.name)'s look")
+                .accessibilityLabel("Change \(scout.name)'s name or look")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(ScoutWords.title(scout.name)).font(Theme.Font.heading).foregroundStyle(Theme.Palette.textPrimary)
+                    Text(ScoutWords.title(LookBook.shared.name(for: scout))).font(Theme.Font.heading).foregroundStyle(Theme.Palette.textPrimary)
                     Text(ScoutWords.week(digest)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
                 }
                 Spacer(minLength: 0)
@@ -55,8 +55,7 @@ struct ScoutCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Chat with \(scout.name)")
                 Menu {
-                    Button("Rename", systemImage: "pencil") { naming = true }
-                    NavigationLink(value: LookRoute.value(scout.id)) { Label("Change look", systemImage: "paintbrush.pointed") }
+                    NavigationLink(value: LookRoute.value(scout.id)) { Label("Name and look", systemImage: "paintbrush.pointed") }
                 } label: {
                     Image(systemName: "ellipsis").foregroundStyle(Theme.Palette.textSecondary).frame(width: 30, height: 36)
                 }
@@ -105,11 +104,10 @@ struct ScoutCard: View {
     }
 }
 
-/// Name (or rename) the Scout. Saving needs the ship, so a failure stays on screen to try again.
+/// Name the new Scout (renaming lives on the look screen, like the rest of the crew). Saving needs the ship, so a failure stays on screen to try again.
 private struct ScoutNameSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State var start: String
-    let isNew: Bool
+    @State private var start = ""
     var save: (String) async throws -> Void
     @State private var saving = false
     @State private var problem: String?
@@ -121,7 +119,7 @@ private struct ScoutNameSheet: View {
                 Section {
                     TextField("e.g. Juno", text: $start).focused($focused).submitLabel(.done).onSubmit { go() }
                 } footer: {
-                    Text(isNew ? "You can choose their look next, from the Shuttle." : "Their chats and history stay as they are.")
+                    Text("Tap their face in the Shuttle to choose their look, or to rename them later.")
                 }
                 if let problem {
                     Section { Text(problem).foregroundStyle(Theme.Palette.warning) }
@@ -129,12 +127,12 @@ private struct ScoutNameSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Palette.background)
-            .navigationTitle(isNew ? "Your Scout" : "Rename")
+            .navigationTitle("Your Scout")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving { ProgressView() } else { Button(isNew ? "Bring aboard" : "Save") { go() }.disabled(ScoutWords.name(start) == nil) }
+                    if saving { ProgressView() } else { Button("Bring aboard") { go() }.disabled(ScoutWords.name(start) == nil) }
                 }
             }
             .onAppear { focused = true }
