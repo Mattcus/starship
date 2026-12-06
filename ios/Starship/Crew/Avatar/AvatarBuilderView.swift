@@ -6,14 +6,15 @@ enum LookRoute {
     static func id(from value: String) -> Int? { value.hasPrefix("look:") ? Int(value.dropFirst(5)) : nil }
 }
 
-/// Build a crew member's look, part by part, with a live preview in four expressions.
-/// Saving shows the new look everywhere at once and sends it to the ship when it can.
+/// A crew member's name and look: the name at the top, then the look part by part, with a live preview in four expressions.
+/// Saving shows both everywhere at once and sends them to the ship when it can.
 struct AvatarBuilderView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let id: Int
     @State private var loader = ScreenLoader<[CrewConversation]>(key: "crew", path: "api/v2/crew")
     @State private var look: AvatarSpec?
+    @State private var name = ""
     @State private var part: AvatarPart = .skin
     @State private var expression: AvatarExpression = .neutral
 
@@ -31,14 +32,14 @@ struct AvatarBuilderView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Palette.background.ignoresSafeArea())
-        .navigationTitle(crew.map { "\($0.name)'s look" } ?? "Look")
+        .navigationTitle(crew.map { LookBook.shared.name(for: $0) } ?? "Look")
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Randomise", systemImage: "dice") { randomise() }.disabled(look == nil)
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }.disabled(look == nil)
+                Button("Save") { save() }.disabled(look == nil || ScoutWords.name(name) == nil)
             }
         }
         .task {
@@ -49,7 +50,9 @@ struct AvatarBuilderView: View {
     }
 
     private func start() {
-        if look == nil, let crew { look = LookBook.shared.look(for: crew) }
+        guard look == nil, let crew else { return }
+        look = LookBook.shared.look(for: crew)
+        name = LookBook.shared.name(for: crew)
     }
 
     @ViewBuilder private func builder(_ crew: CrewInfo, _ look: AvatarSpec) -> some View {
@@ -60,6 +63,13 @@ struct AvatarBuilderView: View {
                     .animation(.snappy, value: look)
                     .accessibilityElement()
                     .accessibilityLabel("\(crew.name)'s look, \(expression.label.lowercased())")
+                TextField("Name", text: $name)
+                    .font(Theme.Font.heading).multilineTextAlignment(.center)
+                    .textInputAutocapitalization(.words).submitLabel(.done)
+                    .padding(.vertical, Theme.Space.xs).padding(.horizontal, Theme.Space.m)
+                    .background(Theme.Palette.surfaceRaised, in: Capsule())
+                    .accessibilityLabel("Name")
+                Text(crew.role).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
                 Picker("Expression", selection: $expression) {
                     ForEach(AvatarExpression.allCases) { Text($0.label).tag($0) }
                 }
@@ -123,9 +133,14 @@ struct AvatarBuilderView: View {
     }
 
     private func save() {
-        guard let look else { return }
+        guard let look, let crew, let newName = ScoutWords.name(name) else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        Task { await app.saveLook(id, look) }
+        let renamed = newName != LookBook.shared.name(for: crew)
+        if renamed { LookBook.shared.rename(id, to: newName) }
+        Task {
+            await app.saveLook(id, look)
+            if renamed { await app.renameCrew(id, newName) }
+        }
         dismiss()
     }
 }

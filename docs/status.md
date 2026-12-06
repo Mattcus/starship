@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: The whole crew on the Crew screen, and renaming from the look screen
+
+- **Crew screen:** the top card ("The crew") now shows every crew member, the Scout included, with name and role, in a grid that wraps however many there are. Tap one to open their name and look.
+- **Rename from the look screen:** the name sits under the face; change it and Save. It shows at once everywhere on the phone and reaches the ship when it can (works offline). The Scout's "…" menu now says "Name and look" and goes there; the "Name your Scout" sheet is only for bringing the Scout aboard.
+- Server: `PUT /api/v2/crew/{id}/name` in `backend/app/api/v2/crew.py`. No schema change.
+- Tests: backend 301 pass (the same 2 known date failures); iPhone 46 pass. Checked in the simulator on a copy of the live data.
+
+**Next:** slice E (Comms, with channels Marcus can add, change and hide) on branch `phase-2/comms`.
+
 ## 2026-12-06: Phase 2 slice D (the Scout) built
 
 - **The Scout:** a new crew member in the Shuttle seat. Marcus names them ("Name your Scout" card in the Shuttle) and picks a look (tap their face). They stand in the Shuttle room, chat like the rest of the crew, and can be renamed. Only ever one Scout.

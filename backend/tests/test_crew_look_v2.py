@@ -56,3 +56,15 @@ def test_the_room_carries_its_crew_members_look(client):
     room = client.get("/api/v2/rooms/studio").json()
     crew = room.get("crew") or room.get("room", {}).get("crew")
     assert crew["avatar_spec"] == {"hair": "afro", "headwear": "headset"}
+
+
+def test_any_crew_member_can_be_renamed_from_their_look_screen(client, db):
+    for _ in range(2):  # resent from the offline queue: same result
+        saved = client.put("/api/v2/crew/1/name", json={"name": "  Clementine "})
+        assert saved.status_code == 200
+    assert saved.json()["name"] == "Clementine"
+    assert db.get(CrewMember, 1).name == "Clementine"
+    names = [row["member"]["name"] for row in client.get("/api/v2/crew").json() if row["member"]]
+    assert names == ["Clementine"]
+    assert client.put("/api/v2/crew/1/name", json={"name": "   "}).status_code == 422
+    assert client.put("/api/v2/crew/99/name", json={"name": "Nobody"}).status_code == 404

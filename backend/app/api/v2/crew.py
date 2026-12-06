@@ -28,6 +28,10 @@ class LookBody(BaseModel):
     spec: dict
 
 
+class NameBody(BaseModel):
+    name: str = Field(max_length=200)
+
+
 def clean_look(spec: dict) -> dict:
     """Keep the known parts; refuse a value that isn't a short plain key."""
     look = {}
@@ -94,6 +98,23 @@ def save_look(member_id: int, body: LookBody, session: Session = Depends(session
     session.add(member)
     session.commit()
     session.refresh(member)
+    return {"id": member.id, "name": member.name, "role": member.role, "seat": member.seat, "color": member.color,
+            "avatar_spec": _look(member)}
+
+
+@router.put("/api/v2/crew/{member_id}/name")
+def save_name(member_id: int, body: NameBody, session: Session = Depends(session_dep)) -> dict:
+    """Rename a crew member from their look screen. Chats and history stay with them; resending is harmless."""
+    member = _member(session, str(member_id))
+    name = body.name.strip()[:100]
+    if not name:
+        raise HTTPException(422, "Give them a name.")
+    if member.name != name:
+        member.name = name
+        member.updated_at = datetime.now(timezone.utc)
+        session.add(member)
+        session.commit()
+        session.refresh(member)
     return {"id": member.id, "name": member.name, "role": member.role, "seat": member.seat, "color": member.color,
             "avatar_spec": _look(member)}
 
