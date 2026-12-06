@@ -17,6 +17,7 @@ struct ProjectDetailView: View {
     @State private var newSteps: [Int: String] = [:]
     @State private var editing: MissionDetail?
     @State private var reordering = false
+    @State private var flagging: NewIdea?
     @FocusState private var missionFieldFocused: Bool
 
     init(id: Int) {
@@ -54,9 +55,15 @@ struct ProjectDetailView: View {
         .navigationTitle(loader.value?.title ?? "Project")
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
+            if let project = loader.value, id > 0 {
+                Button("Post-worthy", systemImage: "megaphone") { flagging = NewIdea(title: project.title, origin: "project:\(id)") }
+            }
             if (loader.value?.missions.count ?? 0) > 1 {
                 Button(reordering ? "Done" : "Reorder") { withAnimation { reordering.toggle() } }
             }
+        }
+        .sheet(isPresented: Binding(get: { flagging != nil }, set: { if !$0 { flagging = nil } })) {
+            if let flagging { IdeaSheet(start: flagging) { idea in Task { await app.addIdea(idea) } } }
         }
         .sheet(item: $editing) { mission in
             MissionEditSheet(mission: mission) { edit, steps in save(mission, edit: edit, steps: steps) }
@@ -183,7 +190,10 @@ struct ProjectDetailView: View {
         }
         .padding(.vertical, Theme.Space.xs)
         .contextMenu {
-            if !mission.isLocal { Button("Edit mission", systemImage: "pencil") { editing = mission } }
+            if !mission.isLocal {
+                Button("Edit mission", systemImage: "pencil") { editing = mission }
+                Button("Post-worthy", systemImage: "megaphone") { flagging = NewIdea(title: mission.title, origin: "mission:\(mission.id)") }
+            }
         }
     }
 

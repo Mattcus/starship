@@ -99,6 +99,9 @@ The phone's id for a past credit added offline, so a resend is saved once (migra
 ### The Scout (Phase 2, slice D)
 No new columns. The Scout is a `crewmember` row with `seat = scout` and `home_room = shuttle`, and `room.crew_member_id` for `shuttle` points at it. Ranking reads `opportunity.score_dimensions` (`financial` ≥ 4 counts as anchor income), then `opportunity_fit_score` (or `fit_score` × 20), then `estimated_effort_hours`. Parking by chat uses the existing close (`closed_reason = not_available`, `revisit_on`). See `backend/app/scout.py`.
 
+### `contentchannel`, `contentpost` (Phase 2, slice E)
+Comms (migration 0026). `contentchannel`: `name`, `kind` (social / video / blog / newsletter / other), `side` (personal / business), `link`, `cadence` ("" / daily / three_weekly / twice_weekly / weekly / fortnightly / monthly), `status` (active / paused / removed; removed hides, never deletes), `position`, `client_id`, plus the shared fields. `contentpost`: `title`, `notes`, `caption`, `status` (idea / drafting / ready / posted / dismissed), `side`, `channel_id` (null while an idea), `group_id` (links copies of one idea across channels), `planned_on`, `posted_on`, `post_url`, `origin` (typed, project:<id>, mission:<id>, inbox:<id>, crew:<name>), `client_id`, plus the shared fields. See `backend/app/comms.py`.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

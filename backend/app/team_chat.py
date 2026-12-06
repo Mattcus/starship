@@ -627,7 +627,7 @@ async def send_message(session: Session, content: str, mode: str = "crew") -> li
                         args = dict(args)
                         if name in {"set_commitment", "plan_day"}:
                             args["crew_member_id"] = model_member.id
-                        if name == "plan_day":
+                        if name in {"plan_day", "suggest_content_idea"}:
                             args["created_by"] = model_member.name
                         if name == "add_opportunity":
                             args["recommended_by"] = model_member.name

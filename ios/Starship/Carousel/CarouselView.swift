@@ -61,6 +61,10 @@ struct CarouselView: View {
                     ContactDetailView(id: contact)
                 } else if key == BioRoute.value {
                     BioView()
+                } else if let post = CommsRoute.postId(from: key) {
+                    PostDetailView(id: post)
+                } else if key == CommsRoute.channels {
+                    ChannelsView()
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {
@@ -69,6 +73,8 @@ struct CarouselView: View {
                             NavigationRoomView()
                         } else if key == "shuttle" {
                             ShuttleRoomView()
+                        } else if key == "comms" {
+                            CommsRoomView()
                         } else {
                             RoomView(key: key)
                         }

@@ -2,6 +2,18 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice E (Comms) built
+
+- **Comms is switched on** in the carousel, with Clara in it. The room shows: what's planned (Today / by date / no date yet / posted lately), the ideas waiting, each channel's pace ("1 of 2 this week"), and "Be seen", which lists open events and opportunities worth showing up to. A Personal / Studios switch filters it.
+- **Channels Marcus can change on the phone** (the antenna button): add, rename, reorder by dragging, set how often, pause, or remove. Removing hides a channel; its posts keep their history and "Bring back" restores it. Starting channels: Instagram (2 a week), YouTube (monthly), Marcus Galic blog (monthly), Flammington Studios blog (monthly, business).
+- **Ideas → posts:** "+" adds an idea; "Post-worthy" also sits on a Studio project, a mission, and inbox items. "Plan" picks one or more channels (linked copies, "also on YouTube") and an optional date. A post steps Idea → Drafting → Ready → Posted. Clara can write a caption (home model or Claude within the caps); Edit, Copy, Share, Rewrite. The app never posts anything.
+- **Content session:** at most once a week, if 2+ ideas are waiting, the daily tidy-up proposes a 2-hour "Content session" on a free creative day in the next week (approval-gated, like other proposed blocks).
+- **Crew:** a new `suggest_content_idea` tool, so any crew member can propose an idea; it lands only after Marcus approves the card. Clara's chat sees the Comms state.
+- Server: `backend/app/comms.py`, `backend/app/api/v2/comms.py`; migration 0026 adds `contentchannel` and `contentpost`. Phone: `ios/Starship/Rooms/Comms/`.
+- Tests: backend 318 pass (the same 2 known date failures); iPhone 49 pass. Checked in the simulator on a copy of the live data: planned an idea for Instagram and YouTube, the home model wrote a caption, ticked it posted, removed and brought back YouTube, added a channel.
+
+**Next:** slice F (Vault: income streams, invoices, tax set-aside) on branch `phase-2/vault`.
+
 ## 2026-12-06: The whole crew on the Crew screen, and renaming from the look screen
 
 - **Crew screen:** the top card ("The crew") now shows every crew member, the Scout included, with name and role, in a grid that wraps however many there are. Tap one to open their name and look.

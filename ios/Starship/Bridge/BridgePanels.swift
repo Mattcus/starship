@@ -212,6 +212,8 @@ struct BriefCard: View {
 // MARK: Inbox
 
 struct InboxCard: View {
+    @Environment(AppModel.self) private var app
+    @State private var flagging: InboxEntry?
     let items: [InboxEntry]
     let openCount: Int
     let pending: [String]
@@ -268,12 +270,18 @@ struct InboxCard: View {
                                 }
                             }
                         }
+                        Button { flagging = item } label: { Label("Post-worthy", systemImage: "megaphone") }
                         Button { tick(item) } label: { Label("Done", systemImage: "checkmark") }
                     } label: {
                         Image(systemName: "ellipsis.circle").font(.system(size: 20)).foregroundStyle(Theme.Palette.textSecondary)
                     }
                     .accessibilityLabel("Sort \(item.text)")
                 }
+            }
+        }
+        .sheet(item: $flagging) { item in
+            IdeaSheet(start: NewIdea(title: item.text, origin: item.id > 0 ? "inbox:\(item.id)" : "typed")) { idea in
+                Task { await app.addIdea(idea) }
             }
         }
     }
