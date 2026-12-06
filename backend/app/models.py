@@ -892,6 +892,25 @@ class Outfit(Placed, table=True):
     source: str = "phone"
 
 
+class WishlistItem(Placed, table=True):
+    """A piece Marcus wants (Phase 3, slice F): a name, a link and a note. No prices or buying.
+
+    `status` is wanted, got (he bought it; kept for history) or removed (hidden, never deleted). `gap_key` is set when
+    it came from one of the Wardrobe's gaps, so that gap shows as already on the wishlist.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(default="", max_length=120)
+    link: str = ""
+    note: str = ""
+    gap_key: str = ""
+    status: str = Field(default="wanted", index=True)
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
 class StyleRule(SQLModel, table=True):
     """One of the outfit engine's weights or preferences (Phase 3). Missing keys use the engine's defaults.
 

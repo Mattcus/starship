@@ -41,3 +41,5 @@ Built and checked in the simulator already; still worth a look on the phone.
 - [ ] Accepted ghost blocks show in Apple Calendar on the phone.
 - [ ] The freedom celebration shows once per milestone, on the phone.
 - [ ] The Scriptable widget and the web app still work alongside the app.
+- [ ] The Bridge's morning outfit card (5–11am) and an event look in the top three, on the phone. Only checked by tests so far.
+- [ ] Swiping layers in Try it on feels right on the phone.

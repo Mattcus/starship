@@ -129,6 +129,9 @@ Migration 0032. `casual`, `smart_casual`, `smart`, `formal` or empty. On `eventr
 ### `outfit` (Phase 3, slice E)
 Migration 0033. An outfit Marcus saved and named: `name`, `item_ids` (JSON list of `wardrobeitem` ids), `archived` (removing hides it; never deleted), `client_id`, `created_at`, `updated_at`, plus the shared fields (`room` "wardrobe", `track`, `owner`, `sharing`, `tags`, `source`). Offered first by the outfit engine on days it fits (every piece ready, no warnings, close to the best pick).
 
+### `wishlistitem` (Phase 3, slice F)
+Migration 0034. A piece Marcus wants: `name`, `link` (http/https only, or empty), `note`, `gap_key` (the gap it fills, empty if none), `status` (`wanted`, `got` or `removed`; never deleted), `client_id`, `created_at`, `updated_at`, plus the shared fields (`room` "wardrobe", `track`, `owner`, `sharing`, `tags`, `source`). No prices. Gaps themselves aren't stored: `wardrobe_gaps.py` works them out from the closet each time. "Not now" on a gap writes a `checklisthold` row keyed `wardrobe-gap:<key>` that hides it for 180 days.
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 
