@@ -2,6 +2,19 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 2 slice F (Vault) built
+
+- **The Vault room** opens from the carousel: this month's outside income with a 3-month average, open invoices, income streams, money in, and the tax set-aside.
+- **Income streams Marcus can change on the phone** ("Change"): add, rename, reorder by dragging, fill in expected a month and an hourly rate, pause, remove, bring back. Starting streams: Day Job (salary, linked to BRX), Aspect Visuals (hourly), Freelance (commission), Flammington Studios, Games and creative earnings. No amounts are set; Marcus adds them.
+- **Payments:** "Log a payment" against any stream except the Day Job (its salary isn't logged; the Vault uses the monthly amount). Edit or remove later.
+- **Invoices:** new → sent → due soon → overdue → paid (or cancelled). "It's been paid" logs the payment; "Mark unpaid" takes it back out. Overdue invoices come up on the Bridge as "Chase: …" at most once a week each, with a Chased button.
+- **Tax set-aside:** pick a percentage; the Vault shows how much to put aside from outside income since 1 July, and on each payment and invoice.
+- No Quartermaster crew member yet; the chat button shows only once one exists.
+- Server: `backend/app/vault.py`, `backend/app/api/v2/vault.py`; migration 0027. Phone: `ios/Starship/Rooms/Vault/`. Decision D13.
+- Tests: backend 316 pass (the same 2 known date failures); iPhone 53 pass. Checked in the simulator on a copy of the live data: filled in a stream, logged a payment, set tax at 30%, made an invoice, saw the chase on the Bridge, marked it paid.
+
+**Next:** slice G (paid hours and timer, commissions, invoice drafts from hours, freedom milestones, savings and runway) on branch `phase-2/vault-g`.
+
 ## 2026-12-06: Phase 2 slice E (Comms) built
 
 - **Comms is switched on** in the carousel, with Clara in it. The room shows: what's planned (Today / by date / no date yet / posted lately), the ideas waiting, each channel's pace ("1 of 2 this week"), and "Be seen", which lists open events and opportunities worth showing up to. A Personal / Studios switch filters it.

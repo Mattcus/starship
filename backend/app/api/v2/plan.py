@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, rooms, shuttle, tools
-from ...models import Commitment, InboxItem, Opportunity, Project, ProjectTask
+from ... import bridge_plan, crew_life, rooms, shuttle, tools, vault
+from ...models import Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
 from ..common import session_dep
 from .auth import require_device
 
@@ -35,6 +35,7 @@ class Answer(BaseModel):
     commitment_id: int | None = None
     inbox_id: int | None = None
     opportunity_id: int | None = None
+    invoice_id: int | None = None
 
 
 def _titles(session: Session) -> dict[int, str]:
@@ -112,6 +113,10 @@ def answer(body: Answer, session: Session = Depends(session_dep)) -> dict:
             opportunity = session.get(Opportunity, body.opportunity_id)
             if opportunity:
                 shuttle.followed_up(session, opportunity)
+        if body.invoice_id:
+            invoice = session.get(Invoice, body.invoice_id)
+            if invoice and invoice.status == "sent":
+                vault.chased(session, invoice)
         if body.inbox_id:
             item = session.get(InboxItem, body.inbox_id)
             if item:

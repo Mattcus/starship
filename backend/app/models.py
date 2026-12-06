@@ -106,6 +106,10 @@ class Invoice(Placed, table=True):
     status: str = Field(default="sent", index=True)
     paid_income_id: Optional[int] = Field(default=None, foreign_key="receivedincome.id")
     note: str = ""
+    # Phase 2 slice F: which income stream it belongs to, the phone's id for an offline add, and the last chase.
+    stream_id: Optional[int] = Field(default=None, foreign_key="incomestream.id", index=True)
+    client_id: str = Field(default="", index=True)
+    chased_on: Optional[date] = None
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
@@ -583,6 +587,7 @@ class FinancialProfile(SQLModel, table=True):
     leave_by: Optional[date] = None
     pace_start_cents: Optional[int] = None
     pace_start_on: Optional[date] = None
+    tax_set_aside_percent: Optional[float] = None  # Phase 2 slice F: share of outside income to put aside for tax
     updated_at: datetime = Field(default_factory=now_utc)
 
 
@@ -598,6 +603,9 @@ class ReceivedIncome(Placed, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "manual"  # manual, crew:<name>, import:<name>, calendar, health, rule:<id>
+    # Phase 2 slice F: the income stream it came from, and the phone's id for an offline add.
+    stream_id: Optional[int] = Field(default=None, foreign_key="incomestream.id", index=True)
+    client_id: str = Field(default="", index=True)
 
 
 class Room(SQLModel, table=True):
@@ -750,3 +758,26 @@ class ContentPost(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class IncomeStream(Placed, table=True):
+    """Where money comes from (Phase 2, slice F): the Day Job, hourly work, freelance, the studio, game and creative earnings.
+
+    Amounts start empty ("not set yet") and are Marcus's to fill in. Removing one hides it; its payments keep their history.
+    `project_id` is the stream's home project: payments and invoices with no project of their own are kept against it.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(min_length=1, max_length=80)
+    kind: str = "other"  # salary, hourly, commission or other
+    expected_monthly_cents: Optional[int] = None  # None: not set yet
+    rate_cents: Optional[int] = None  # hourly rate, for hourly streams
+    project_id: Optional[int] = Field(default=None, foreign_key="project.id")
+    note: str = ""
+    status: str = Field(default="active", index=True)  # active, paused or removed (hidden, never deleted)
+    position: int = 0
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
