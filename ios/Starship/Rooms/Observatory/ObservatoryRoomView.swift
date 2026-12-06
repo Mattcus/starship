@@ -3,12 +3,19 @@ import SwiftUI
 /// The Observatory: a calm room for when Marcus wants it. Quiet the crew, check in on mood and energy, or breathe.
 /// Plain rules, no AI. Opens from cache, and everything here works offline (breathing needs no network at all).
 struct ObservatoryRoomView: View {
-    @Environment(AppModel.self) private var app
-    @State private var loader = ScreenLoader<ObservatoryScreen>(key: "observatory", path: "api/v2/observatory")
+    @Environment(AppModel.self) var app
+    @State var loader = ScreenLoader<ObservatoryScreen>(key: "observatory", path: "api/v2/observatory")
     @State private var mood: Int?
     @State private var energy: Int?
     @State private var breathing: BreathSession?
     @State private var minutes = 2
+    // Slice B
+    @State var logText = ""
+    @State var newWin = ""
+    @State var addingWin = false
+    @State var showingLog = false
+    @State var showingWins = false
+    @State var restDay: LoadDay?
 
     struct BreathSession: Identifiable { let id = UUID(); let pattern: BreathPattern; let minutes: Int }
 
@@ -20,7 +27,11 @@ struct ObservatoryRoomView: View {
                 if let screen = loader.value {
                     calmCard(screen)
                     checkInCard(screen)
+                    if let load = screen.load { weekCard(screen, load: load) }
+                    logCard(screen)
+                    winsCard(screen)
                     breatheCard
+                    windDownCard(screen)
                     if !screen.recent.isEmpty { recentCard(screen) }
                 } else if let message = loader.errorMessage {
                     Card { Text(message).foregroundStyle(Theme.Palette.textSecondary) }
@@ -36,10 +47,25 @@ struct ObservatoryRoomView: View {
         .navigationTitle("Observatory")
         .toolbarTitleDisplayMode(.large)
         .fullScreenCover(item: $breathing) { session in BreatheView(pattern: session.pattern, minutes: session.minutes) }
+        .sheet(isPresented: $showingLog) { CaptainsLogSheet(entries: loader.value?.log ?? []) { id in archiveEntry(id) } }
+        .sheet(isPresented: $showingWins) { WinsSheet(weeks: loader.value?.wins ?? []) { id in removeWin(id) } }
+        .confirmationDialog(restDay.map { "Rest on \(Observatory.dayName($0.date))" } ?? "", isPresented: restBinding, titleVisibility: .visible,
+                            presenting: restDay) { day in
+            ForEach(loader.value?.restOptions ?? [], id: \.key) { option in
+                Button(option.label) { planRest(day, kind: option.key) }
+            }
+        } message: { _ in
+            Text("It goes into Navigation as a ghost block. Once you confirm it, the crew stay quiet in it.")
+        }
+        .alert("Add a win", isPresented: $addingWin) {
+            TextField("What went well?", text: $newWin)
+            Button("Add") { saveWin() }
+            Button("Cancel", role: .cancel) { newWin = "" }
+        }
         .task { await loader.load(using: app) }
     }
 
-    private func settle() async {
+    func settle() async {
         if app.pendingWrites == 0 { await loader.refresh(using: app) }
     }
 
@@ -52,11 +78,13 @@ struct ObservatoryRoomView: View {
                 Label(calm.label, systemImage: "moon.fill").font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
                 Text("The crew won't message you. Your own reminders still come.")
                     .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
-                Button("End now", systemImage: "sun.max") {
-                    loader.update { $0.calm = nil }
-                    Task { await app.endCalm(); await settle() }
+                if calm.canEnd != false {
+                    Button("End now", systemImage: "sun.max") {
+                        loader.update { $0.calm = nil }
+                        Task { await app.endCalm(); await settle() }
+                    }
+                    .buttonStyle(.bordered).tint(Theme.Palette.textPrimary)
                 }
-                .buttonStyle(.bordered).tint(Theme.Palette.textPrimary)
             } else {
                 Text("Quiet the whole crew for a while.").font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary)
                 HStack(spacing: Theme.Space.s) {

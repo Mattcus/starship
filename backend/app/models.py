@@ -945,3 +945,38 @@ class CheckIn(Placed, table=True):
     created_at: datetime = Field(default_factory=now_utc, index=True)
     tags: str = ""
     source: str = "phone"
+
+
+class LogEntry(Placed, table=True):
+    """A captain's log entry (Phase 4, slice B): one line or longer, typed. Removing hides it; never deleted."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    text: str = Field(default="", max_length=4000)
+    day: date = Field(index=True)  # the Melbourne date it's about
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class Win(Placed, table=True):
+    """A win Marcus added himself (Phase 4, slice B). Automatic wins are read from where they happen, not copied here."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(default="", max_length=200)
+    day: date = Field(index=True)
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class ObservatorySettings(SQLModel, table=True):
+    """One row: the wind-down time and routine, and the captain's log prompt (Phase 4, slice B)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    winddown_time: str = ""  # "HH:MM" Melbourne time, empty = off
+    winddown_routine_id: Optional[int] = None
+    log_prompt: bool = True  # the gentle "What went well today?" in the Observatory
+    log_prompt_hidden_on: Optional[date] = None  # "Not today"
+    updated_at: datetime = Field(default_factory=now_utc)

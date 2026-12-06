@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, comms, crew_moments, crew_rhythm, observatory, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, comms, crew_moments, crew_rhythm, observatory, proactive, week_load, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -221,6 +221,22 @@ async def scheduler_tick() -> None:
             if nudge.id is not None:
                 new_nudge_ids.append(nudge.id)
             count += 1
+
+        # Wind-down (the Observatory): Marcus's own reminder at the time he set. Inside the budget, never in quiet hours;
+        # calm mode doesn't hold it back because it isn't the crew.
+        if count < settings.max_per_day and not in_quiet_hours(now, settings) and week_load.winddown_due(session, now):
+            key = f"winddown-{local_today.isoformat()}"
+            if session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
+                routine = week_load.winddown_json(session)["routine"]
+                nudge = Nudge(title="Time to wind down",
+                              message=(f"Start {routine['title']} when you're ready, and put the screen away." if routine
+                                       else "Screens away soon. Tomorrow's sorted."),
+                              kind="wind_down", source_key=key, room="observatory")
+                session.add(nudge)
+                session.flush()
+                if nudge.id is not None:
+                    new_nudge_ids.append(nudge.id)
+                count += 1
 
         members = list(session.exec(select(CrewMember).where(CrewMember.active.is_(True)).order_by(CrewMember.id)).all())
         if members:

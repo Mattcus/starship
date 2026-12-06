@@ -10,7 +10,9 @@ struct CalmBanner: View {
             Image(systemName: "moon.fill").foregroundStyle(Theme.Palette.calmGlow)
             Text(calm.label).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textPrimary)
             Spacer()
-            Button("End now", action: end).font(Theme.Font.caption).foregroundStyle(Theme.Palette.calmGlow)
+            if calm.canEnd != false {
+                Button("End now", action: end).font(Theme.Font.caption).foregroundStyle(Theme.Palette.calmGlow)
+            }
         }
         .padding(.horizontal, Theme.Space.m).padding(.vertical, Theme.Space.s)
         .background(Theme.Palette.calm.opacity(0.25), in: Capsule())

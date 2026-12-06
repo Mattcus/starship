@@ -113,7 +113,10 @@ async def resolve_calendar_block(block_id: int, body: ApprovalRequest, session: 
     if block.status != "proposed":
         raise HTTPException(409, "This work block has already been resolved")
     if body.approved:
-        _ensure_block_available(session, block.start_at, block.end_at, ignore_block_id=block.id)
+        # An evening off or rest day (the Observatory) protects time rather than booking it, so a clash doesn't stop it:
+        # the clashes are listed on the block. Work blocks still need the time to be free.
+        if block.tags != "rest":
+            _ensure_block_available(session, block.start_at, block.end_at, ignore_block_id=block.id)
         try:
             uid = await asyncio.to_thread(calendar_service.create_event, block.title, block.start_at, block.end_at, block.reason)
         except RuntimeError as exc:

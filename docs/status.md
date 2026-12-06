@@ -2,6 +2,19 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice B (Observatory: log, wins, week, rest, wind-down) built
+
+- **Your week:** the next 7 days as bars, light / normal / heavy (no red). Plain rules: the day type, calendar time (not the day job's own events), missions due, invoices due and ghost blocks waiting. On heavy days it lists what could give: a mission that isn't a booked date can "Move to Sat" (the lightest later day), and a ghost block can be skipped. His own taps happen straight away.
+- **Rest:** tap a day for "Evening off" (6–10 pm) or "Rest day" (8 am–10 pm). It goes into Navigation as a ghost block, and can be confirmed right there in the Observatory. Once confirmed, the crew stay quiet inside it the same way calm mode works (no "End now"; it ends by itself). A clash with an event doesn't stop it; the clash is noted on the block.
+- **Captain's log:** type a line or more. In the evening, if there's no entry yet, a gentle question shows in the room ("What went well today?"). Never a notification; "Not today" hides it until tomorrow. "All entries" lists them; swipe to remove (kept, just hidden).
+- **Wins:** collected for him from finished missions and quests, money in, freedom milestones, routines finished, habits kept up 3+ times a week and saved outfits worn, plus his own. This week in the room, every week in "See every week". Workouts join in slice F.
+- **Wind-down:** a screen-off reminder at a time he sets (off until he turns it on), one nudge a day, inside the daily limit and never in quiet hours. Calm mode doesn't hold it back (it's his own reminder). "Set up a wind-down routine" makes a Phase 1 routine (dim the lights, tomorrow's top three, phone away, read) he can start from the room.
+- **Maya** gets the week, how he's been and the wins in her chat; any change she suggests is an approval card.
+- Server: `captains_log.py`, `week_load.py`, `logentry`, `win`, `observatorysettings` tables (migration 0037). New routes under `/api/v2/observatory/` (`log`, `log/{id}`, `log/prompt/hide`, `wins`, `wins/{id}`, `load/move`, `rest`, `winddown`). Phone: `ObservatoryWeekViews.swift`.
+- Tests: backend 424 pass (the known date failure); iPhone 84 pass. Checked in the simulator: the week bars, Move to Sat, Evening off → ghost → confirm (the preview server can't write to iCloud, so confirming was checked by test), rest quieting the crew with the moon, a log entry, wins.
+
+**Next:** slice C (the Apple Health bridge, sample data in the simulator) on `phase-4/health`.
+
 ## 2026-12-07: Phase 4 slice A (Observatory: calm, check-ins, breathe) built
 
 - **The Observatory opens itself** (like the Wardrobe did) with Maya in it. Its window shows today's mood and energy, or the calm state.

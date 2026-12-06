@@ -71,6 +71,10 @@ def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Pr
     if needs_wardrobe:
         from . import outfits
         opportunity_context += "\n\nWardrobe (what Marcus can wear):\n" + outfits.chat_context(session)
+    needs_wellbeing = member.seat == "wellbeing_officer" or bool(re.search(r"\b(tired|exhausted|busy|overwhelm\w*|stress\w*|rest|break|evening off|load|burn\w*|calm|mood|energy|wins?)\b", latest_message, re.I))
+    if needs_wellbeing:
+        from . import week_load
+        opportunity_context += "\n\nThe Observatory (how Marcus's week looks and how he's going):\n" + week_load.chat_context(session)
     calendar_context = calendar_service.context(session) if needs_calendar else "Not loaded for this turn; consult calendar records only if the user's request makes them relevant."
     crew = tools.list_crew(session)
     history_lines = crew_life.relevant_history(session, latest_message, exclude_ids) if latest_message else []

@@ -94,3 +94,9 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Lengths in Melbourne time:** an hour from now; tonight until 7 am; all day until midnight. One calm at a time: a new choice ends the running one and starts fresh. Ending early keeps the row with `ended_at`.
 - **Few things wait:** the crew don't write new follow-ups or rhythm messages during calm, so little piles up. The odd crew nudge already made is held and sent with the next round after calm ends, still inside the daily budget.
 
+### D22 — 2026-12-07 · The week's load and rest are plain rules; rest protects time
+- **Load:** each day scores its day type (office/show 3, home 2.5, deep work 2, family 1), plus hours of calendar time outside the day job, plus missions due (0.75 each), invoices due and waiting ghost blocks (0.5 each). Under 3 is light, 6 or more is heavy. A confirmed rest day reads "rest". Calm colours only.
+- **What could give:** only missions that aren't booked dates, moved to the lightest later day in the week; and ghost blocks. Marcus's own taps act at once; the Wellbeing Officer can only propose (approval cards, as everywhere).
+- **Rest blocks** are ghost blocks tagged `rest`. Confirming one writes it to his calendar like any block, but skips the "is this time free?" check, because rest protects time rather than booking it; clashes are listed on the block instead. A confirmed rest block quiets the crew exactly like calm mode (D21) and ends by itself.
+- **Wind-down** is Marcus's own reminder, so calm and rest don't hold it back; quiet hours and the daily limit still do.
+

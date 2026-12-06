@@ -141,6 +141,17 @@ Migration 0036. A stretch of calm mode: `kind` (`hour`, `tonight` or `day`), `st
 ### `checkin` (Phase 4, slice A)
 Migration 0036. A mood and energy check: `mood` and `energy` (1–5 each), `note`, `client_id`, `created_at`, plus the shared fields (`room` "observatory", `track`, `owner`, `sharing`, `tags`, `source`).
 
+### `logentry` (Phase 4, slice B)
+Migration 0037. A captain's log entry: `text` (up to 4,000 characters), `day` (the Melbourne date it's about), `archived` (removing hides it; never deleted), `client_id`, `created_at`, `updated_at`, plus the shared fields (`room` "observatory").
+
+### `win` (Phase 4, slice B)
+Migration 0037. A win Marcus added himself: `title`, `day`, `archived`, `client_id`, `created_at`, plus the shared fields. Automatic wins aren't stored: `captains_log.collect` reads them each time from finished missions and quests, `receivedincome`, `financialprofile.freedom_hits`, `routinerun`, `habitcheck` (3+ in a week) and `wearlog` (saved outfits).
+
+### `observatorysettings` (Phase 4, slice B)
+Migration 0037. One row: `winddown_time` ("HH:MM" Melbourne, empty = off), `winddown_routine_id`, `log_prompt` (show the evening question), `log_prompt_hidden_on` ("Not today").
+
+Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "rule:rest".
+
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 

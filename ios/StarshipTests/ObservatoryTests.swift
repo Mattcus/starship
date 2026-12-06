@@ -38,4 +38,38 @@ struct ObservatoryTests {
         #expect(screen.today?.energyWord == "Low" && screen.suggestLowEnergy)
         #expect(ISO8601DateFormatter.flexible(screen.today!.createdAt!) != nil)
     }
+
+    @Test func sliceBDecodes() throws {
+        let json = """
+        {"date":"2026-12-07","calm":{"kind":"rest","until":"2026-12-07T11:00:00+00:00","label":"Evening off: crew quiet until 10 pm","can_end":false},
+         "calm_options":[],"today":null,"suggest_low_energy":false,"recent":[],"week":null,"mood_words":{},"energy_words":{},
+         "log":[{"id":3,"text":"Good mix.","day":"2026-12-07","created_at":"2026-12-07T09:00:00+00:00"}],
+         "log_prompt":"What went well today?",
+         "wins":[{"start":"2026-12-07","label":"This week","wins":[
+            {"kind":"mission","title":"Finished Final mix","detail":"Bravado","day":"2026-12-07","symbol":"checkmark.seal.fill"},
+            {"kind":"own","id":9,"title":"Ran 5k","detail":"","day":"2026-12-07","symbol":"star.fill"}]}],
+         "load":{"days":[{"date":"2026-12-07","weekday":"Mon","day_type":"office","day_label":"Office day","level":"heavy","score":7.5,
+            "summary":"1 event, 2 due","event_minutes":360,"events":[{"title":"Session","start_at":"2026-12-06T22:00:00+00:00"}],
+            "missions":[{"id":4,"title":"Send stems","quest":"Bravado","fixed":false}],"invoices":[],"ghosts":[{"id":5,"title":"Content"}],
+            "rest":[{"id":6,"title":"Evening off","status":"approved"}]}],
+          "could_give":[{"kind":"move","task_id":4,"title":"Send stems","detail":"Bravado","from":"2026-12-07","to":"2026-12-09","label":"Move to Wed"},
+                        {"kind":"skip","block_id":5,"title":"Content","detail":"Ghost block","from":"2026-12-07","label":"Skip it"}],
+          "heavy_days":1},
+         "rest_options":[{"key":"evening","label":"Evening off"}],"winddown":{"time":"21:30","routine":{"id":2,"title":"Wind-down"}}}
+        """
+        let screen = try APIClient.decoder.decode(ObservatoryScreen.self, from: Data(json.utf8))
+        #expect(screen.calm?.canEnd == false)
+        #expect(screen.log?.first?.text == "Good mix.")
+        #expect(screen.wins?.first?.wins.last?.ownId == 9 && screen.wins?.first?.wins.first?.ownId == nil)
+        #expect(screen.load?.couldGive.map(\.id) == ["move-4", "skip-5"])
+        #expect(screen.load?.days.first?.rest.first?.status == "approved")
+        #expect(screen.winddown?.routine?.title == "Wind-down")
+    }
+
+    @Test func clockAndDayHelpers() {
+        #expect(Observatory.clockText(Observatory.clockDate("21:30")) == "21:30")
+        #expect(Observatory.clockText(Observatory.clockDate("06:05")) == "06:05")
+        #expect(Observatory.dayDate("2026-12-07").map { Calendar.melbourne.component(.weekday, from: $0) } == 2)  // a Monday
+        #expect(Observatory.todayISO(Calendar.melbourne.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 23))!) == "2026-01-05")
+    }
 }
