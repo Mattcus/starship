@@ -85,6 +85,6 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Dress level lives on titles and calendars, not on event rows:** calendar sync replaces an event's row when it moves, so a level set on the row would be lost. It is stored on `eventrule` by title (like the rest of the event rules) and on `calendarrole` for a whole calendar. An event's own level wins over its calendar's.
 
 ### D20 — 2026-12-07 · The outfit figure is drawn from shapes, not AI pictures
-- Try it on shows Marcus's figure (his crew-style head) wearing the outfit, drawn on the phone from a fixed shape per kind of piece (tee, hoodie, chinos, boots…), tinted with the piece's colours. No AI drawing per piece: it's instant, works offline, looks consistent and costs nothing.
+- Try it on shows a plain dressmaker's mannequin (no face or hair, Marcus's choice) wearing the outfit, drawn on the phone from a fixed shape per kind of piece (tee, hoodie, chinos, boots…), tinted with the piece's colours. No AI drawing per piece: it's instant, works offline, looks consistent and costs nothing.
 - Each piece has a small optional `look` (sleeves, neckline, fit, length, pattern, exact colour). Empty means the usual for its kind. The Stylist fills it in when it tags a new photo (inside the same call, so no extra Claude use); Marcus can change it in the piece sheet. Pieces tagged before this keep the usual look until edited.
 - The photo squares stay alongside the figure everywhere outfits are shown.
