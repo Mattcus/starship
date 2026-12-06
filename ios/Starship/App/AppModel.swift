@@ -594,6 +594,57 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Observatory slice B: the captain's log, wins, the week, rest and wind-down (all queued)
+
+    func addLogEntry(_ text: String) async {
+        struct Body: Encodable { let text: String; let clientId: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/log", body: Self.encode(Body(text: text, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    func editLogEntry(_ id: Int, text: String? = nil, archived: Bool? = nil) async {
+        struct Body: Encodable { let text: String?; let archived: Bool? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/observatory/log/\(id)", body: Self.encode(Body(text: text, archived: archived))))
+        await flushQueue()
+    }
+
+    func hideLogPrompt() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/log/prompt/hide", body: nil))
+        await flushQueue()
+    }
+
+    func addWin(_ title: String) async {
+        struct Body: Encodable { let title: String; let clientId: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/wins", body: Self.encode(Body(title: title, clientId: UUID().uuidString))))
+        await flushQueue()
+    }
+
+    func removeWin(_ id: Int) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/observatory/wins/\(id)", body: nil))
+        await flushQueue()
+    }
+
+    /// Marcus's own tap, so it happens straight away (no approval card).
+    func moveMission(_ taskId: Int, to day: String) async {
+        struct Body: Encodable { let taskId: Int; let to: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/load/move", body: Self.encode(Body(taskId: taskId, to: day))))
+        await flushQueue()
+    }
+
+    /// An evening off or a rest day, as a ghost block he confirms.
+    func planRest(on day: String, kind: String) async {
+        struct Body: Encodable { let day: String; let kind: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/observatory/rest", body: Self.encode(Body(day: day, kind: kind))))
+        await flushQueue()
+    }
+
+    /// The wind-down time ("21:30", or "" for off), and optionally set up the wind-down routine.
+    func setWindDown(time: String?, createRoutine: Bool = false) async {
+        struct Body: Encodable { let time: String?; let createRoutine: Bool }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/observatory/winddown", body: Self.encode(Body(time: time, createRoutine: createRoutine))))
+        await flushQueue()
+    }
+
     // MARK: Wardrobe (Phase 3, slice A): the closet, all queued so it works offline
 
     /// Add a piece. Its photo rides in the same write, and is kept on the phone so it shows before the ship has it.

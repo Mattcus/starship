@@ -72,8 +72,10 @@ def active_calm(session: Session, now: datetime | None = None) -> CalmPeriod | N
 
 
 def is_calm(session: Session, now: datetime | None = None) -> bool:
+    """Calm mode, or a confirmed evening off or rest day (slice B), covers now."""
     try:
-        return active_calm(session, now) is not None
+        from . import week_load
+        return active_calm(session, now) is not None or week_load.resting_now(session, now) is not None
     except Exception:  # calm must never stop the scheduler or a screen
         return False
 
@@ -105,14 +107,22 @@ def end_calm(session: Session, now: datetime | None = None) -> None:
         session.commit()
 
 
+def _clock(session: Session, value: datetime) -> str:
+    return _aware(value).astimezone(day_context.zone_for(session)).strftime("%-I:%M %p").lower().replace(":00", "")
+
+
 def calm_json(session: Session, now: datetime | None = None) -> dict | None:
+    """Calm mode if it's on, else a confirmed rest block covering now (which ends by itself: no "End now")."""
     period = active_calm(session, now)
-    if period is None:
-        return None
-    zone = day_context.zone_for(session)
-    local = _aware(period.until).astimezone(zone)
-    label = local.strftime("%-I:%M %p").lower().replace(":00", "")
-    return {"kind": period.kind, "until": _iso(period.until), "label": f"Crew quiet until {label}"}
+    if period is not None:
+        return {"kind": period.kind, "until": _iso(period.until), "label": f"Crew quiet until {_clock(session, period.until)}",
+                "can_end": True}
+    from . import week_load
+    rest = week_load.resting_now(session, now)
+    if rest is not None:
+        return {"kind": "rest", "until": _iso(rest.end_at), "label": f"{rest.title}: crew quiet until {_clock(session, rest.end_at)}",
+                "can_end": False}
+    return None
 
 
 # ---------------------------------------------------------------- check-ins
@@ -162,7 +172,15 @@ def recent_checkins(session: Session, days: int = 14, now: datetime | None = Non
 
 # ---------------------------------------------------------------- screen
 
+def _today_checkin(session: Session, now: datetime) -> CheckIn | None:
+    zone = day_context.zone_for(session)
+    today = now.astimezone(zone).date()
+    latest = session.exec(select(CheckIn).order_by(CheckIn.created_at.desc())).first()
+    return latest if latest and _aware(latest.created_at).astimezone(zone).date() == today else None
+
+
 def screen(session: Session, now: datetime | None = None) -> dict:
+    from . import captains_log, week_load
     now = _aware(now or _now())
     zone = day_context.zone_for(session)
     today = now.astimezone(zone).date()
@@ -182,22 +200,32 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "week": average,
         "mood_words": {str(k): v for k, v in MOOD_WORDS.items()},
         "energy_words": {str(k): v for k, v in ENERGY_WORDS.items()},
+        "log": [captains_log.entry_json(row) for row in captains_log.entries(session)],
+        "log_prompt": captains_log.prompt(session, now),
+        "wins": captains_log.weeks(session, now),
+        "load": week_load.week(session, now),
+        "rest_options": [{"key": key, "label": label} for key, (label, _, _) in week_load.REST_KINDS.items()],
+        "winddown": week_load.winddown_json(session),
         "generated_at": now.isoformat(),
     }
 
 
 def glance(session: Session) -> dict:
     """The carousel's line for the Observatory."""
-    calm = calm_json(session)
-    data = screen(session)
-    today = data["today"]
+    now = _now()
+    calm = calm_json(session, now)
+    row = _today_checkin(session, now)
+    today = checkin_json(row) if row else None
     highlights = []
     if today:
         highlights = [{"label": "Mood", "value": today["mood_word"], "symbol": "face.smiling", "progress": today["mood"] * 20, "cents": None},
                       {"label": "Energy", "value": today["energy_word"], "symbol": "bolt.fill", "progress": today["energy"] * 20, "cents": None}]
     if calm:
-        return {"line": calm["label"], "detail": "Calm mode is on", "badge": 0,
-                "highlights": [{"label": "Calm", "value": calm["label"], "symbol": "moon.fill", "progress": None, "cents": None}] + highlights}
+        rest = calm["kind"] == "rest"
+        title, _, quiet = calm["label"].partition(": ") if rest else ("Calm", "", calm["label"])
+        return {"line": calm["label"], "detail": "Rest time" if rest else "Calm mode is on", "badge": 0,
+                "highlights": [{"label": title, "value": quiet, "symbol": "moon.zzz.fill" if rest else "moon.fill",
+                                "progress": None, "cents": None}] + highlights}
     if today:
         return {"line": f"Feeling {today['mood_word'].lower()}", "detail": f"Energy {today['energy_word'].lower()}", "badge": 0,
                 "highlights": highlights}

@@ -38,6 +38,10 @@ nonisolated enum Theme {
         /// The Observatory's calm violet: calm mode, check-ins and the breathing circle.
         static let calm = Color(red: 0.49, green: 0.36, blue: 0.96)
         static let calmGlow = Color(red: 0.70, green: 0.62, blue: 1.00)
+        // The week's load (Observatory): calm colours, never red.
+        static let loadLight = Color(red: 0.36, green: 0.86, blue: 0.56).opacity(0.75)
+        static let loadNormal = Color(red: 0.45, green: 0.66, blue: 0.98).opacity(0.85)
+        static let loadHeavy = Color(red: 0.98, green: 0.62, blue: 0.27)
         // Tracks: the day job, creative work and the rest of life
         static let trackDayJob = Color(red: 0.45, green: 0.66, blue: 0.98)
         static let trackCreative = Color(red: 0.96, green: 0.72, blue: 0.24)
