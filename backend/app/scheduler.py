@@ -340,6 +340,10 @@ def start_scheduler() -> None:
         # The Stylist tags new clothes photos in the background (a few at a time, inside the Claude caps).
         scheduler.add_job(tagging_job, "interval", minutes=15, id="wardrobe-tagging", replace_existing=True,
                           max_instances=1, coalesce=True)
+        from .weather import refresh_job
+        # Melbourne's forecast, fetched early each morning (see reschedule_backup) and topped up hourly while stale.
+        scheduler.add_job(refresh_job, "interval", minutes=60, id="weather-refresh", replace_existing=True,
+                          max_instances=1, coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2))
         with Session(engine) as session:
             settings = settings_for(session)
         reschedule_backup(settings.timezone)
@@ -358,3 +362,6 @@ def reschedule_backup(timezone_name: str) -> None:
         backup_timezone = ZoneInfo("Australia/Melbourne")
     scheduler.add_job(backup_database, CronTrigger(hour=3, minute=0, timezone=backup_timezone),
                       id="daily-database-backup", replace_existing=True)
+    from .weather import morning_job
+    scheduler.add_job(morning_job, CronTrigger(hour=5, minute=30, timezone=backup_timezone),
+                      id="weather-morning", replace_existing=True)

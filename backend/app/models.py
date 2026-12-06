@@ -849,3 +849,18 @@ class WardrobeItem(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class WeatherCache(SQLModel, table=True):
+    """The forecast the server fetched for one Melbourne day (Phase 3, slice C).
+
+    One row per forecast day, replaced when a newer fetch arrives. `summary` is what screens and the outfit engine
+    read (high, low, rain, wind, feels-like at the commutes); `hourly` keeps the hours so later rules can use them.
+    Only Melbourne's rough location is ever sent; nothing about Marcus.
+    """
+    id: Optional[int] = Field(default=None, primary_key=True)
+    forecast_date: str = Field(index=True)  # Melbourne date, YYYY-MM-DD
+    source: str = "open-meteo"
+    summary: str = "{}"
+    hourly: str = "[]"
+    fetched_at: datetime = Field(default_factory=now_utc, index=True)

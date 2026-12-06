@@ -41,3 +41,42 @@ struct WardrobeTests {
         #expect(body?.keys.sorted() == ["accept"])
     }
 }
+
+@MainActor
+struct WeatherTests {
+    @Test func theForecastDecodesAndReadsPlainly() throws {
+        let forecast = try APIClient.decoder.decode(WeatherForecast.self, from: Data(#"""
+        {"place":"Melbourne","date":"2026-12-07","season":"summer","available":true,"stale":false,"fetched_at":"2026-12-06T19:30:00+00:00",
+         "note":"","today":{"date":"2026-12-07","label":"Showers","symbol":"cloud.sun.rain.fill","high":19,"low":12,"rain_chance":100,
+         "rain_mm":2.6,"wind_kmh":32,"feels_morning":7,"feels_evening":10,"coldest_out":7,"warmest_out":12,"rain_out":22},
+         "tomorrow":null,"hourly":[]}
+        """#.utf8))
+        let day = try #require(forecast.today)
+        #expect(day.range == "12–19°")
+        #expect(day.facts == ["Feels 7° heading out", "10° coming home", "22% rain while you're out", "Windy, 32 km/h"])
+    }
+
+    @Test func noForecastStillDecodes() throws {
+        let forecast = try APIClient.decoder.decode(WeatherForecast.self, from: Data(#"""
+        {"place":"Melbourne","date":"2026-12-07","season":"summer","available":false,"stale":false,"fetched_at":null,
+         "note":"No forecast yet. Going by the season (summer).","today":null,"tomorrow":null,"hourly":[]}
+        """#.utf8))
+        #expect(forecast.today == nil && !forecast.note.isEmpty)
+    }
+
+    @Test func afterSevenItShowsTomorrow() throws {
+        var forecast = try APIClient.decoder.decode(WeatherForecast.self, from: Data(#"""
+        {"place":"Melbourne","date":"2026-12-07","season":"summer","available":true,"stale":false,"fetched_at":null,"note":"",
+         "today":null,"tomorrow":null,"hourly":[]}
+        """#.utf8))
+        let day = WeatherDay(date: "2026-12-08", label: "Clear", symbol: "sun.max.fill", high: 25, low: 13, rainChance: 0, rainMm: 0,
+                             windKmh: 10, feelsMorning: 14, feelsEvening: 22, coldestOut: 14, warmestOut: 24, rainOut: 0)
+        forecast.tomorrow = day
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Australia/Melbourne")!
+        let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 20))!
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 8))!
+        #expect(forecast.showing(at: evening, calendar: calendar).title == "Tomorrow")
+        #expect(forecast.showing(at: morning, calendar: calendar).title == "Today")
+    }
+}
