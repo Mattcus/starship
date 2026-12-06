@@ -2,7 +2,8 @@ import PhotosUI
 import SwiftUI
 
 /// The Wardrobe: the closet, by layer. Add a piece from a photo, tag it, and mark it in the wash, lent or needing
-/// repair. Opens from cache; every change works offline. Plain rules only (the Stylist's tagging comes in slice B).
+/// repair. The Stylist suggests tags for new photos in the background; Marcus accepts or changes them. Opens from cache;
+/// every change works offline.
 struct WardrobeRoomView: View {
     @Environment(AppModel.self) private var app
     @State private var loader = ScreenLoader<WardrobeScreen>(key: "wardrobe", path: "api/v2/wardrobe")
@@ -89,9 +90,23 @@ struct WardrobeRoomView: View {
                 stat("\(screen.counts.available)", "ready to wear")
                 if screen.counts.wash > 0 { stat("\(screen.counts.wash)", "in the wash") }
             }
-            if screen.counts.needsTags > 0 {
-                Label("\(screen.counts.needsTags) still to tag. Tap one to fill in what it is, how warm and how dressy.",
-                      systemImage: "tag")
+            let stylist = screen.stylist?.name ?? "The Stylist"
+            let suggested = screen.counts.suggested ?? 0
+            let tagging = screen.counts.tagging ?? 0
+            let toTag = max(0, screen.counts.needsTags - suggested - tagging)
+            if suggested > 0 {
+                Label("\(stylist) suggested tags for \(suggested == 1 ? "1 piece" : "\(suggested) pieces"). Check them: tap one, or long-press to accept.",
+                      systemImage: "sparkles")
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.accent)
+            }
+            if tagging > 0 {
+                Label("\(stylist) is looking at \(tagging == 1 ? "1 new photo" : "\(tagging) new photos").", systemImage: "eye")
+                    .font(Theme.Font.caption)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+            }
+            if toTag > 0 {
+                Label("\(toTag) still to tag. Tap one to fill in what it is, how warm and how dressy.", systemImage: "tag")
                     .font(Theme.Font.caption)
                     .foregroundStyle(Theme.Palette.warning)
             }
@@ -182,6 +197,10 @@ struct WardrobeRoomView: View {
     }
 
     @ViewBuilder private func menu(for item: WardrobeItem) -> some View {
+        if item.isSuggested {
+            Button("Accept the tags", systemImage: "checkmark.seal") { accept(item) }
+            Divider()
+        }
         ForEach(Wardrobe.statusOrder.filter { $0 != item.status }, id: \.self) { status in
             Button(loader.value?.statuses[status] ?? status, systemImage: Wardrobe.statusSymbols[status] ?? "circle") {
                 setStatus(item, status)
@@ -239,6 +258,11 @@ struct WardrobeRoomView: View {
         }
     }
 
+    /// Take the Stylist's suggestion as it is. Incomplete tags go back to "To tag".
+    private func accept(_ item: WardrobeItem) {
+        change(item) { $0.tagState = $0.isComplete ? "confirmed" : "needs_tags" } edit: { WardrobeItemEdit(accept: true) }
+    }
+
     private func setStatus(_ item: WardrobeItem, _ status: String) {
         change(item) { row in
             row.status = status
@@ -268,7 +292,9 @@ struct WardrobeRoomView: View {
     private func recount(_ screen: inout WardrobeScreen) {
         screen.counts = WardrobeCounts(total: screen.items.count, available: screen.items.filter(\.isAvailable).count,
                                        wash: screen.items.filter { $0.status == "wash" }.count,
-                                       needsTags: screen.items.filter(\.needsTags).count)
+                                       needsTags: screen.items.filter(\.needsTags).count,
+                                       suggested: screen.items.filter(\.isSuggested).count,
+                                       tagging: min(screen.counts.tagging ?? 0, screen.items.filter { $0.tagState == "needs_tags" }.count))
     }
 }
 

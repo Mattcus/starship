@@ -336,6 +336,10 @@ def start_scheduler() -> None:
         # Hourly, plus once shortly after startup.
         scheduler.add_job(calendar_sync_job, "interval", minutes=60, id="calendar-sync", replace_existing=True,
                           max_instances=1, coalesce=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=1))
+        from .wardrobe_tagging import tagging_job
+        # The Stylist tags new clothes photos in the background (a few at a time, inside the Claude caps).
+        scheduler.add_job(tagging_job, "interval", minutes=15, id="wardrobe-tagging", replace_existing=True,
+                          max_instances=1, coalesce=True)
         with Session(engine) as session:
             settings = settings_for(session)
         reschedule_backup(settings.timezone)

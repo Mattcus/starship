@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 3 slice B (Sasha tags clothes from photos) built
+
+- **In the background:** when a photo arrives without tags, Sasha fills in a name, layer, kind, colours, warmth, dressiness, comfort, rain and seasons. Never while Marcus waits: right after the photo arrives, and every 15 minutes for anything left over.
+- **Home model first:** if the home model says it can read photos (Ollama "vision"), it's used. Otherwise one Claude call per piece, inside the existing caps. Tagging never uses the last 10 of the day's Claude calls (crew chat keeps them) and at most 20 pieces a day (`WARDROBE_TAGGING_DAILY_MAX`). Caps not raised. Decision D18.
+- **Only a suggestion:** only empty fields are filled, and only with words from the Wardrobe's lists. The piece shows "Check tags"; Marcus taps it and hits **Accept** (after changing anything), or long-presses and picks "Accept the tags". Outfit picks (slice D) only use accepted pieces.
+- **Gives up quietly:** no model, caps reached, or nothing usable leaves it "To tag". Three tries at most per piece.
+- Server: `backend/app/wardrobe_tagging.py`, migration 0030 (three new columns on `wardrobeitem`). Phone: accept in `Rooms/Wardrobe/`.
+- Tests: backend 358 pass (the same 2 known date failures); iPhone 60 pass. Checked in the simulator: a suggested piece shows Sasha's line and "Check tags", opens with Accept, and is confirmed on the ship. The preview server never calls a model, so the real tagging call is covered by tests with a stand-in Anthropic reply.
+
+**Next:** slice C (Melbourne weather) on `phase-3/weather`.
+
 ## 2026-12-06: Phase 3 slice A (the closet) built
 
 - **The Wardrobe opens:** the room switches on by itself the first time the server starts with this code, and Sasha (Stylist) is seated. A Wardrobe Marcus has switched off stays off. The carousel line reads "Add your first piece", then "N pieces" with what's in the wash and still to tag.

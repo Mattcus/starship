@@ -17,7 +17,9 @@ nonisolated struct WardrobeCounts: Codable, Hashable, Sendable {
     var total: Int
     var available: Int
     var wash: Int
-    var needsTags: Int
+    var needsTags: Int  // not confirmed yet, including the Stylist's suggestions
+    var suggested: Int? = 0  // the Stylist's tags, waiting for Marcus to check (slice B)
+    var tagging: Int? = 0  // photos the Stylist will look at in the background
 }
 
 nonisolated struct RemovedPiece: Codable, Hashable, Identifiable, Sendable {
@@ -45,8 +47,12 @@ nonisolated struct WardrobeItem: Codable, Hashable, Identifiable, Sendable {
     var statusLabel: String
     var tagState: String
     var notes: String
+    var suggestedByAi: Bool? = false
 
     var needsTags: Bool { tagState != "confirmed" }
+    var isSuggested: Bool { tagState == "suggested" }
+    /// Enough for the outfit engine: layer, kind, warmth and dressiness.
+    var isComplete: Bool { !layer.isEmpty && !category.isEmpty && warmth != nil && formality != nil }
     var isAvailable: Bool { status == "available" }
 }
 
@@ -83,6 +89,7 @@ nonisolated struct WardrobeItemEdit: Encodable, Sendable {
     var favourite: Bool?
     var status: String?
     var notes: String?
+    var accept: Bool?  // take the Stylist's suggested tags as they are
 }
 
 // MARK: Words, order and the editable copy
@@ -127,6 +134,7 @@ struct PieceDraft: Identifiable, Hashable {
     var photo: Data?  // a new photo picked in the sheet (already shrunk)
     var photoPath: String?
     var clientId: String
+    var suggested = false  // the Stylist filled these in; saving accepts them
 
     init(photo: Data? = nil) {
         clientId = UUID().uuidString
@@ -151,6 +159,7 @@ struct PieceDraft: Identifiable, Hashable {
         status = item.status
         photoPath = item.photo
         clientId = item.clientId
+        suggested = item.isSuggested
     }
 
     var isNew: Bool { itemId == nil }

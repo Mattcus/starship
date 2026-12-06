@@ -133,7 +133,7 @@ def test_media_backup_copies_new_photos_only(db, tmp_path, monkeypatch):
 def test_the_api_end_to_end(client, db):
     body = client.post("/api/v2/wardrobe/items", json={"photo": b64(JPEG), "layer": "bottom", "client_id": "p1"}).json()
     item = body["items"][0]
-    assert body["counts"] == {"total": 1, "available": 1, "wash": 0, "needs_tags": 1}
+    assert body["counts"] == {"total": 1, "available": 1, "wash": 0, "needs_tags": 1, "suggested": 0, "tagging": 0}
     photo = client.get("/" + item["photo"])
     assert photo.status_code == 200 and photo.content == JPEG
     assert "immutable" in photo.headers["cache-control"]
