@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice E (Kitchen: meal photos, dinner plan, grocery list) built
+
+- **Photo:** next to Log food. Pick a photo (the camera button appears on the real phone). It shows straight away as "The Cook is looking at it…" and counts for nothing yet. When the guess is in: name, about how many kJ, and "Check and log": rename it, slide the portion (a quarter to three times), or type your own kJ, then Log it. If the AI share for the day is used up, it says "Waiting for the Cook" and tries again later; "Log it myself" opens the normal log sheet.
+- **Dinners and groceries** (a card in the Kitchen): pick a saved meal for each of the next 7 nights and how many serves. The grocery list adds up what those dinners need (Basmati rice 450 g…), plain rules. Tick as you shop, add your own lines, swipe to remove, "Clear ticked". All queued, so it works in the shop with no signal.
+- Server: `kitchen_photo.py` (reads photos like the Stylist, inside the caps, every 15 min for waiting ones), plan and grocery rules in `kitchen.py`, tables `mealplan`, `groceryitem` and new `meallog` photo columns (migration 0040). Routes: `POST /api/v2/kitchen/photo`, `GET /api/v2/kitchen/photos/{name}`, `PATCH log/{id}` with `accept`/`portion`/`kj`, `PUT plan/{day}`, `POST groceries`, `PATCH groceries/{id}`, `POST groceries/clear-ticked`. Phone: `KitchenPhoto.swift`, `KitchenPlanView.swift`.
+- Tests: backend 438 pass (the known date failure); iPhone 96 pass. Checked in the simulator: a photo reaching the preview ship and waiting (the preview never calls AI), a guess filled in by hand on the preview copy, the slider at 1.5× logging 4,200 kJ, planning curry and spaghetti, serves changing the amounts, a tick kept.
+
+**Next:** slice F (Gym: the Coach's training plan, logging with a rest timer, next weight) on `phase-4/gym`.
+
 ## 2026-12-07: Phase 4 slice D (Kitchen: energy gauge and logging without AI) built
 
 - **The Kitchen opens itself** with Remy in it. The carousel shows kilojoules left and a plain-words line.

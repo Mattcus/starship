@@ -377,6 +377,10 @@ def start_scheduler() -> None:
         # The Stylist tags new clothes photos in the background (a few at a time, inside the Claude caps).
         scheduler.add_job(tagging_job, "interval", minutes=15, id="wardrobe-tagging", replace_existing=True,
                           max_instances=1, coalesce=True)
+        from .kitchen_photo import reading_job
+        # The Cook reads meal photos that waited for room in the caps.
+        scheduler.add_job(reading_job, "interval", minutes=15, id="kitchen-photos", replace_existing=True,
+                          max_instances=1, coalesce=True)
         from .weather import refresh_job
         # Melbourne's forecast, fetched early each morning (see reschedule_backup) and topped up hourly while stale.
         scheduler.add_job(refresh_job, "interval", minutes=60, id="weather-refresh", replace_existing=True,

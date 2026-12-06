@@ -115,3 +115,9 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Tone:** no red, no warnings. Plain words for what's left ("Room for about a snack"); going over shows a soft second lap and "Tomorrow's a fresh start."
 - **Food search** goes through the ship to Open Food Facts (au first, no key, the app names itself; no personal details sent). A food is only stored on the ship once he uses it. If search can't be reached, his own, recent and favourite foods, saved meals and quick add all still work offline.
 - **The Cook's evening check** is off until he turns it on, and it's crew, so calm mode and quiet hours hold it back.
+
+### D25 — 2026-12-07 · Meal photos and the dinner plan
+- **A meal photo is saved at once as a suggestion that doesn't count.** The Cook reads it in the background, the same way the Stylist tags clothes (D18): the home model first if it reads photos, else one Claude call inside the existing caps, never the last 10 of the day's calls (crew chat keeps them) and at most `KITCHEN_PHOTO_DAILY_MAX` (10) a day. Caps reached: it says "Waiting for the Cook" and is tried again every 15 minutes for two days. "Log it myself" is always there. Nothing is ever logged without his tap.
+- **One guess for the whole plate** (name, foods with grams, total kJ and macros). Numbers out of range are refused. He fixes it with a portion slider (a quarter to three times) or types his own kJ (the macros follow it), and can rename it.
+- **Dinners are planned from saved meals**, one a day, for the next 7 days, with serves. The grocery list is plain rules: each dinner's foods scaled by serves, added up by name, from today on. A line he ticked stays ticked when amounts change; lines no dinner needs any more are hidden. His own lines stay until he clears them. Clearing hides, never deletes.
+- The Kitchen keeps its own list for now; sharing it with the Quarters' shopping is Phase 5.

@@ -752,6 +752,58 @@ final class AppModel {
         return try await api.get("api/v2/kitchen/foods/search?q=\(encoded)")
     }
 
+    // MARK: Kitchen slice E: meal photos, the dinner plan and the grocery list (all queued)
+
+    /// A meal photo becomes a suggestion the Cook reads on the ship. Kept on the phone so it shows before the ship has it.
+    func logMealPhoto(_ photo: Data, meal: String, clientId: String) async {
+        WardrobePhotos.keepLocal(photo, clientId: clientId)
+        struct Body: Encodable { let clientId: String; let photo: String; let meal: String; let day: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/kitchen/photo",
+                             body: Self.encode(Body(clientId: clientId, photo: photo.base64EncodedString(), meal: meal, day: Observatory.todayISO(.now)))))
+        await flushQueue()
+    }
+
+    /// Accept the Cook's guess with his portion (or his own kJ). From now on it counts.
+    func acceptMealPhoto(_ id: Int, portion: Double, name: String?, kj: Double?) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let accept = true; let portion: Double; let name: String?; let kj: Double? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/kitchen/log/\(id)", body: Self.encode(Body(portion: portion, name: name, kj: kj))))
+        await flushQueue()
+    }
+
+    /// Plan a day's dinner from a saved meal, or clear it (nil).
+    func planDinner(day: String, recipeId: Int?, serves: Double = 1) async {
+        struct Body: Encodable {
+            let recipeId: Int?; let serves: Double
+            func encode(to encoder: Encoder) throws {  // nil clears the day, so it's sent as null
+                var box = encoder.container(keyedBy: CodingKeys.self)
+                try box.encode(recipeId, forKey: .recipeId); try box.encode(serves, forKey: .serves)
+            }
+            enum CodingKeys: String, CodingKey { case recipeId, serves }
+        }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/kitchen/plan/\(day)", body: Self.encode(Body(recipeId: recipeId, serves: serves))))
+        await flushQueue()
+    }
+
+    func addGrocery(name: String, amount: String) async {
+        struct Body: Encodable { let clientId: String; let name: String; let amount: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/kitchen/groceries",
+                             body: Self.encode(Body(clientId: UUID().uuidString, name: name, amount: amount))))
+        await flushQueue()
+    }
+
+    func changeGrocery(_ id: Int, ticked: Bool? = nil, archived: Bool? = nil) async {
+        guard id > 0 else { return }
+        struct Body: Encodable { let ticked: Bool?; let archived: Bool? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/kitchen/groceries/\(id)", body: Self.encode(Body(ticked: ticked, archived: archived))))
+        await flushQueue()
+    }
+
+    func clearTickedGroceries() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/kitchen/groceries/clear-ticked", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Observatory slice B: the captain's log, wins, the week, rest and wind-down (all queued)
 
     func addLogEntry(_ text: String) async {

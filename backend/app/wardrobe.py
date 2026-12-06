@@ -194,7 +194,7 @@ def _settle_tags(item: WardrobeItem) -> None:
 
 # ---------------------------------------------------------------- photos
 
-def save_photo(encoded: str) -> str:
+def save_photo(encoded: str, folder: Path | None = None) -> str:
     """Store a base64 photo from the phone and return its new file name. Only JPEG and PNG are accepted."""
     try:
         raw = base64.b64decode(encoded, validate=True)
@@ -205,18 +205,18 @@ def save_photo(encoded: str) -> str:
     suffix = next((ext for magic, ext in PHOTO_KINDS.items() if raw.startswith(magic)), None)
     if suffix is None:
         raise ValueError("Photos need to be JPEG or PNG.")
-    folder = photo_dir()
+    folder = folder or photo_dir()
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{secrets.token_hex(12)}{suffix}"
     (folder / name).write_bytes(raw)
     return name
 
 
-def photo_path(name: str) -> Path | None:
+def photo_path(name: str, folder: Path | None = None) -> Path | None:
     """The file for a stored photo name, or None. Names are only ever ones this module made."""
     if not name or "/" in name or "\\" in name or name.startswith("."):
         return None
-    path = photo_dir() / name
+    path = (folder or photo_dir()) / name
     return path if path.is_file() else None
 
 

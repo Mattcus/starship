@@ -12,6 +12,56 @@ nonisolated struct KitchenScreen: Codable, Sendable {
     var saved: [SavedMeal]
     var profile: EnergyProfileRecord
     var activities: [KitchenChoice]
+    // Slice E. Optional so a cache from before still opens.
+    var suggestions: [MealSuggestion]?
+    var photoReader: Bool?
+    var plan: [PlanDay]?
+    var groceries: [GroceryLine]?
+}
+
+/// A meal photo: "reading" or "waiting" until the Cook has a guess ("ready"), or "failed". Doesn't count until accepted.
+nonisolated struct MealSuggestion: Codable, Hashable, Sendable, Identifiable {
+    let id: Int
+    let day: String
+    let meal: String
+    let name: String
+    let grams: Double?
+    let kj: Int
+    let proteinG: Double
+    let carbsG: Double
+    let fatG: Double
+    let photo: String?
+    let aiState: String
+    let items: [SuggestedItem]
+    var clientId: String? = nil  // a just-taken photo, before the ship has it
+}
+
+nonisolated struct SuggestedItem: Codable, Hashable, Sendable {
+    let name: String
+    let grams: Double?
+}
+
+nonisolated struct PlanDay: Codable, Hashable, Sendable, Identifiable {
+    let day: String
+    let label: String
+    var dinner: PlannedDinner?
+    var id: String { day }
+}
+
+nonisolated struct PlannedDinner: Codable, Hashable, Sendable {
+    let id: Int
+    let recipeId: Int
+    let name: String
+    let serves: Double
+    let kjPerServe: Int
+}
+
+nonisolated struct GroceryLine: Codable, Hashable, Sendable, Identifiable {
+    let id: Int
+    let name: String
+    let amount: String
+    var ticked: Bool
+    let fromPlan: Bool
 }
 
 nonisolated struct EnergyGauge: Codable, Hashable, Sendable {
@@ -180,6 +230,48 @@ enum Kitchen {
         screen.gauge.loggedKj -= entry.kj
         screen.gauge.eatenKj = max(screen.gauge.loggedKj, screen.gauge.healthKj)
         recount(&screen, protein: -entry.proteinG, carbs: -entry.carbsG, fat: -entry.fatG)
+    }
+
+    // MARK: Slice E
+
+    /// The portion slider's stops: a quarter of what the Cook saw up to three times as much.
+    static let portionRange = 0.25...3.0
+
+    static func portion(_ value: Double) -> String {
+        switch value {
+        case 0.25: "A quarter"
+        case 0.5: "Half"
+        case 0.75: "Three quarters"
+        case 1: "As the Cook saw it"
+        case 1.5: "One and a half"
+        case 2: "Double"
+        default: "\(value.formatted(.number.precision(.fractionLength(0...2))))×"
+        }
+    }
+
+    /// The Cook's guess, scaled by his portion, as it will count once accepted.
+    static func accepted(_ suggestion: MealSuggestion, portion: Double, name: String, kj: Int?) -> MealEntry {
+        let share = kj.map { suggestion.kj > 0 ? Double($0) / Double(suggestion.kj) : 1 } ?? portion
+        return MealEntry(id: suggestion.id, day: suggestion.day, meal: suggestion.meal, name: name.isEmpty ? suggestion.name : name,
+                         foodId: nil, recipeId: nil, grams: suggestion.grams.map { ($0 * share).rounded() },
+                         kj: kj ?? Int((Double(suggestion.kj) * share).rounded()), proteinG: suggestion.proteinG * share,
+                         carbsG: suggestion.carbsG * share, fatG: suggestion.fatG * share, status: "logged", source: "photo")
+    }
+
+    static func dropSuggestion(_ id: Int, from screen: inout KitchenScreen) {
+        screen.suggestions?.removeAll { $0.id == id }
+    }
+
+    static func tick(_ id: Int, _ on: Bool, in screen: inout KitchenScreen) {
+        guard let index = screen.groceries?.firstIndex(where: { $0.id == id }) else { return }
+        screen.groceries?[index].ticked = on
+    }
+
+    static func plan(_ meal: SavedMeal?, serves: Double, on day: String, in screen: inout KitchenScreen) {
+        guard var days = screen.plan, let index = days.firstIndex(where: { $0.day == day }) else { return }
+        let id = days[index].dinner?.id ?? -1
+        days[index].dinner = meal.map { PlannedDinner(id: id, recipeId: $0.id, name: $0.name, serves: serves, kjPerServe: $0.kjPerServe) }
+        screen.plan = days
     }
 
     private static func recount(_ screen: inout KitchenScreen, protein: Double, carbs: Double, fat: Double) {

@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// The Kitchen: today's kilojoule gauge (the budget plus what he burnt), the macro rings, and what he's eaten.
@@ -9,6 +10,10 @@ struct KitchenRoomView: View {
     @State private var settingUp = false
     @State private var savingMeal: MealSlot?
     @State private var mealName = ""
+    @State private var choosingPhoto = false
+    @State private var takingPhoto = false
+    @State private var picked: PhotosPickerItem?
+    @State private var checking: MealSuggestion?
 
     struct LogTarget: Identifiable { let id = UUID(); let meal: String }
 
@@ -20,12 +25,31 @@ struct KitchenRoomView: View {
                 if let screen = loader.value {
                     if !screen.profile.setUp { setupCard }
                     gaugeCard(screen)
-                    Button { logging = LogTarget(meal: Kitchen.mealFor(.now)) } label: {
-                        Label("Log food", systemImage: "plus").font(Theme.Font.bodyStrong).frame(maxWidth: .infinity)
+                    HStack(spacing: Theme.Space.s) {
+                        Button { logging = LogTarget(meal: Kitchen.mealFor(.now)) } label: {
+                            Label("Log food", systemImage: "plus").font(Theme.Font.bodyStrong).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent).tint(Theme.Palette.kitchen).foregroundStyle(Theme.Palette.background)
+                        Menu {
+                            Button("Choose a photo", systemImage: "photo.on.rectangle") { choosingPhoto = true }
+                            if CameraPicker.isAvailable {
+                                Button("Take a photo", systemImage: "camera") { takingPhoto = true }
+                            }
+                        } label: {
+                            Label("Photo", systemImage: "camera.fill").font(Theme.Font.bodyStrong)
+                        }
+                        .buttonStyle(.bordered).tint(Theme.Palette.kitchen)
+                        .accessibilityLabel("Log a meal from a photo")
                     }
-                    .buttonStyle(.borderedProminent).tint(Theme.Palette.kitchen).foregroundStyle(Theme.Palette.background)
                     .controlSize(.large)
+                    ForEach(screen.suggestions ?? []) { suggestion in
+                        MealPhotoCard(suggestion: suggestion, photoReader: screen.photoReader ?? false,
+                                      check: { checking = suggestion },
+                                      logMyself: { logMyself(suggestion) },
+                                      remove: { dropPhoto(suggestion) })
+                    }
                     ForEach(screen.meals) { slot in mealCard(slot) }
+                    planCard(screen)
                     if !screen.saved.isEmpty { savedCard(screen) }
                 } else if let message = loader.errorMessage {
                     Card { Text(message).foregroundStyle(Theme.Palette.textSecondary) }
@@ -66,7 +90,101 @@ struct KitchenRoomView: View {
         } message: {
             Text("Log it again later in one tap.")
         }
+        .photosPicker(isPresented: $choosingPhoto, selection: $picked, matching: .images)
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            picked = nil
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let small = WardrobePhotos.shrink(data) { sendPhoto(small) }
+            }
+        }
+        .fullScreenCover(isPresented: $takingPhoto) {
+            CameraPicker { data in
+                if let data, let small = WardrobePhotos.shrink(data) { sendPhoto(small) }
+            }
+            .ignoresSafeArea()
+        }
+        .sheet(item: $checking) { suggestion in
+            AcceptPhotoSheet(suggestion: suggestion) { portion, name, kj in accept(suggestion, portion: portion, name: name, kj: kj) }
+        }
         .task { await loader.load(using: app) }
+        .task(id: readingCount) { await watchReading() }
+    }
+
+    // MARK: Meal photos (slice E)
+
+    private var readingCount: Int { loader.value?.suggestions?.filter { $0.aiState == "reading" }.count ?? 0 }
+
+    /// While the Cook reads a photo, look again now and then (a minute at most), so the guess appears by itself.
+    private func watchReading() async {
+        guard readingCount > 0 else { return }
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, readingCount > 0 else { return }
+            if app.pendingWrites == 0 { await loader.refresh(using: app) }
+        }
+    }
+
+    private func sendPhoto(_ photo: Data) {
+        let clientId = UUID().uuidString
+        let meal = Kitchen.mealFor(.now)
+        loader.update { screen in
+            let waiting = MealSuggestion(id: -Int.random(in: 1...1_000_000), day: Observatory.todayISO(.now), meal: meal, name: "Meal photo",
+                                         grams: nil, kj: 0, proteinG: 0, carbsG: 0, fatG: 0, photo: nil, aiState: "reading", items: [],
+                                         clientId: clientId)
+            screen.suggestions = (screen.suggestions ?? []) + [waiting]
+        }
+        Task { await app.logMealPhoto(photo, meal: meal, clientId: clientId); settle() }
+    }
+
+    private func accept(_ suggestion: MealSuggestion, portion: Double, name: String, kj: Int?) {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        loader.update { screen in
+            Kitchen.dropSuggestion(suggestion.id, from: &screen)
+            Kitchen.adding(Kitchen.accepted(suggestion, portion: portion, name: name, kj: kj), to: &screen)
+        }
+        Task {
+            await app.acceptMealPhoto(suggestion.id, portion: portion, name: name == suggestion.name ? nil : name, kj: kj.map(Double.init))
+            settle()
+        }
+    }
+
+    /// The Cook couldn't help (yet): hide the photo and log the meal by hand.
+    private func logMyself(_ suggestion: MealSuggestion) {
+        dropPhoto(suggestion)
+        logging = LogTarget(meal: suggestion.meal)
+    }
+
+    private func dropPhoto(_ suggestion: MealSuggestion) {
+        loader.update { Kitchen.dropSuggestion(suggestion.id, from: &$0) }
+        guard suggestion.id > 0 else { return }
+        Task { await app.removeMealEntry(suggestion.id); settle() }
+    }
+
+    // MARK: Dinners and groceries (slice E)
+
+    private func planCard(_ screen: KitchenScreen) -> some View {
+        let tonight = screen.plan?.first?.dinner
+        let planned = screen.plan?.filter { $0.dinner != nil }.count ?? 0
+        let toBuy = screen.groceries?.filter { !$0.ticked }.count ?? 0
+        return NavigationLink {
+            KitchenPlanView(loader: loader)
+        } label: {
+            Card {
+                HStack {
+                    SectionTitle(text: "Dinners and groceries")
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.Palette.textFaint)
+                }
+                if let tonight {
+                    Label("Tonight: \(tonight.name)", systemImage: "fork.knife").font(Theme.Font.body).foregroundStyle(Theme.Palette.textPrimary)
+                }
+                Text(planned == 0 ? "Plan the week's dinners from your saved meals." :
+                        "\(planned) dinner\(planned == 1 ? "" : "s") planned · \(toBuy) thing\(toBuy == 1 ? "" : "s") to buy")
+                    .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func settle() {
