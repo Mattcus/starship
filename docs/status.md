@@ -2,6 +2,14 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: The Scout is now the Opportunities Officer; one list for paid-account work
+
+- **New job title:** the Shuttle's crew member shows as "Opportunities Officer", to match the rest of the crew. Marcus still picks their name ("Choose your Opportunities Officer" card in the Shuttle). One already aboard as "Scout" takes the title the next time the Shuttle loads. The data underneath (seat `scout`) is unchanged. Decision D15.
+- **`docs/needs-paid-account.md`:** every slice H and every check that needs the paid account or the real iPhone, across Phases 0–2, in one list to do together at the end. New items like that go there.
+- Tests: backend 325 pass (the same 2 known date failures); iPhone 57 pass.
+
+**Next:** Phase 2 is done apart from slice H, which is on the paid-account list. Marcus decides what comes next while the account is pending.
+
 ## 2026-12-06: Phase 2 slice G (paid work and freedom) built
 
 - **How it's paid:** any project (and any one mission) can be hourly, fixed fee or commission, with a rate or fee and the income stream it pays into. Set it on the project screen ("How it's paid"), or a mission's long-press menu.

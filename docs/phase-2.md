@@ -73,7 +73,7 @@
 30. **Freedom milestones.** Income outside the day job, averaged over the last three months, against the replacement target from the financial profile. Milestones at 25%, 50%, 75% and 100%, a runway meter (savings Marcus enters ÷ monthly expenses), and a small celebration the first time each milestone is hit. They show in the Vault and as a goal on the Bridge.
 
 ### H. Needs the paid developer account or the real phone (last)
-31. **Share sheet:** send any link from Safari or another app straight to the Scout.
+31. **Share sheet:** send any link from Safari or another app straight to the Opportunities Officer (once the Scout; see D15).
 32. **Lock-screen timer** (a Live Activity) for paid hours.
 33. **Push notifications** for follow-ups, invoice chases and the weekly digest, riding on Phase 1's push work.
 

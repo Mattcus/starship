@@ -70,13 +70,26 @@ def test_choosing_the_scout_seats_them_once(client, db):
     assert client.get("/api/v2/scout").json()["scout"] is None
     made = client.post("/api/v2/scout", json={"name": "Juno"}).json()
     member = db.get(CrewMember, made["id"])
-    assert (member.seat, member.home_room, member.role, member.model_name) == ("scout", "shuttle", "Scout", "qwen3")
+    assert (member.seat, member.home_room, member.role, member.model_name) == ("scout", "shuttle", "Opportunities Officer", "qwen3")
     assert db.get(Room, "shuttle").crew_member_id == member.id
     again = client.post("/api/v2/scout", json={"name": "Juno Vega"}).json()
     assert again["id"] == member.id and again["name"] == "Juno Vega"
     assert len(db.exec(select(CrewMember).where(CrewMember.seat == "scout")).all()) == 1
     assert client.post("/api/v2/scout", json={"name": "   "}).status_code == 422
     assert client.get("/api/v2/scout").json()["scout"]["name"] == "Juno Vega"
+
+
+def test_one_brought_aboard_as_scout_takes_the_job_title(client, db):
+    made = client.post("/api/v2/scout", json={"name": "Juno"}).json()
+    member = db.get(CrewMember, made["id"])
+    member.role = "Scout"
+    db.add(member)
+    db.commit()
+    assert client.get("/api/v2/scout").json()["scout"]["role"] == "Opportunities Officer"
+    member.role = "Gig hunter"  # one Marcus wrote himself stays
+    db.add(member)
+    db.commit()
+    assert client.get("/api/v2/scout").json()["scout"]["role"] == "Gig hunter"
 
 
 def test_the_weekly_picks(client, db):

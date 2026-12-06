@@ -6,7 +6,7 @@ import Testing
 struct ScoutTests {
     @Test func theWeekDecodes() throws {
         let digest = try APIClient.decoder.decode(ScoutDigest.self, from: Data(#"""
-        {"scout":{"id":4,"name":"Juno","role":"Scout","seat":"scout","color":"#ACA0C3","avatar_spec":{}},
+        {"scout":{"id":4,"name":"Juno","role":"Opportunities Officer","seat":"scout","color":"#ACA0C3","avatar_spec":{}},
          "week_of":"2026-12-06","open":8,"new_this_week":2,"closing":[5],
          "picks":[{"id":5,"title":"Steady contract","organisation":"","type":"job","fit":80,"dates":[{"label":"Closes","date":"2026-12-11","days":2}],
            "phone_stage":"shortlisted","follow_up_due":false,"reason":"Anchor income · fit 80","anchor":true,"new_this_week":false,"closes_this_week":true}]}

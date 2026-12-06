@@ -22,13 +22,13 @@ struct ScoutCard: View {
 
     private var choose: some View {
         Card(tint: Theme.Palette.surfaceRaised) {
-            Label("Choose your Scout", systemImage: "binoculars.fill")
+            Label("Choose your Opportunities Officer", systemImage: "binoculars.fill")
                 .font(Theme.Font.heading).foregroundStyle(Theme.Palette.accent)
-            Text("The Scout looks after the Shuttle. They rank what's open, anchor income first, and bring you the best few each Sunday. Anything they want to shortlist or park waits for your OK.")
+            Text("Your Opportunities Officer runs the Shuttle: they rank the jobs, gigs and grants that are open, anchor income first, and bring you the best few each Sunday. Anything they want to shortlist or park waits for your OK.")
                 .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button { naming = true } label: {
-                Text("Name your Scout").font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.background)
+                Text("Choose a name").font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.background)
                     .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xs)
             }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Theme.Palette.accent)
@@ -127,7 +127,7 @@ private struct ScoutNameSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Palette.background)
-            .navigationTitle("Your Scout")
+            .navigationTitle("Opportunities Officer")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
