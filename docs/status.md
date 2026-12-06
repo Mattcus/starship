@@ -2,6 +2,13 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-06: Phase 3 (Wardrobe) spec written
+
+- `docs/phase-3.md`: the closet from photos, tagging once with the AI, Melbourne weather (Open-Meteo until WeatherKit), the outfit engine (no AI), the customiser view with "Wearing this", and the wishlist and gap finder. Slice G (WeatherKit, real camera, outfit notification) is on `docs/needs-paid-account.md`.
+- Crew seats (PR #29) merged and live: Nova, Juno and Quinn are seated on the live ship. PR #28 closed as superseded.
+
+**Next:** once Marcus approves the spec, slice A (closet catalogue) on branch `phase-3/closet`.
+
 ## 2026-12-06: Every room's crew member works the same way
 
 - **Seats fill themselves:** each room that's on has its crew member, brought aboard automatically with a default name and job title. Today that adds Nova (Navigator), Juno (Opportunities Officer) and Quinn (Quartermaster) next to Eleanor and Clara. Switching a dimmed room on brings its member aboard. Nothing Marcus has named or styled is changed. Decision D16.
