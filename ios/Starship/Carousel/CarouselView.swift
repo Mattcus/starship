@@ -81,6 +81,8 @@ struct CarouselView: View {
                             VaultRoomView()
                         } else if key == "wardrobe" {
                             WardrobeRoomView()
+                        } else if key == "observatory" {
+                            ObservatoryRoomView()
                         } else {
                             RoomView(key: key)
                         }
@@ -98,6 +100,10 @@ struct CarouselView: View {
         }
         .task { await loader.load(using: app) }
         .refreshable { await loader.refresh(using: app) }
+        // Back from a room: show what changed in there (calm, a check-in, a new outfit) without a manual refresh.
+        .onChange(of: path.isEmpty) { _, home in
+            if home { Task { await loader.refresh(using: app) } }
+        }
     }
 
     /// The day, the time of day and what's on now, with the refresh, arrange and settings buttons.
@@ -146,6 +152,13 @@ struct CarouselView: View {
                         .lineLimit(1)
                         .padding(.horizontal, Theme.Space.m - 4).padding(.vertical, Theme.Space.xs + 2)
                         .background(Theme.Palette.surfaceRaised, in: Capsule())
+                }
+                if let calm = loader.value?.calm {
+                    Image(systemName: "moon.fill")
+                        .font(Theme.Font.caption).foregroundStyle(Theme.Palette.calmGlow)
+                        .padding(Theme.Space.xs + 2)
+                        .background(Theme.Palette.calm.opacity(0.3), in: Circle())
+                        .accessibilityLabel(calm.label)
                 }
                 Spacer(minLength: 0)
                 UpdatedStamp(date: loader.updatedAt)

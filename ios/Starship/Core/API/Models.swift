@@ -76,6 +76,7 @@ nonisolated struct CarouselResponse: Codable, Sendable {
     var rooms: [RoomSummary]
     var now: NowStrip?
     var context: DayContext?
+    var calm: CalmState?  // Phase 4: calm mode is on
 }
 
 // MARK: Bridge
@@ -156,6 +157,8 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     var freedom: FreedomInfo?
     // Phase 3 slice E: today's outfit on the Now card in the morning.
     var outfit: BridgeOutfit?
+    // Phase 4 slice A: calm mode is on (the crew are quiet until then).
+    var calm: CalmState?
 }
 
 /// One of the Bridge's top three: what to do now, scored by rules on the server.

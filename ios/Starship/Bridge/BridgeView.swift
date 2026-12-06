@@ -10,6 +10,12 @@ struct BridgeView: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 OfflineBanner()
                 QuickCaptureBar { Task { await afterWrite() } }
+                if let calm = loader.value?.calm {
+                    CalmBanner(calm: calm) {
+                        loader.update { $0.calm = nil }
+                        Task { await app.endCalm(); await afterWrite() }
+                    }
+                }
                 if let bridge = loader.value {
                     BridgeContent(bridge: bridge, pendingCaptures: app.pendingCaptures, actions: actions(for: bridge))
                 } else if let message = loader.errorMessage {

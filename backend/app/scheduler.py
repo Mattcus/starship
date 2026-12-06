@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, comms, crew_moments, crew_rhythm, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, comms, crew_moments, crew_rhythm, observatory, proactive, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -229,7 +229,9 @@ async def scheduler_tick() -> None:
         # Two deliberate check-in windows make the cadence predictable while
         # keeping quiet hours in control. A separate source key prevents the
         # evening review from being deduplicated against the morning one.
-        if local_now.hour >= 10 and count < settings.max_per_day and not in_quiet_hours(now, settings):
+        # Calm mode (the Observatory) quiets the whole crew, like quiet hours do.
+        crew_quiet = in_quiet_hours(now, settings) or observatory.is_calm(session, now)
+        if local_now.hour >= 10 and count < settings.max_per_day and not crew_quiet:
             for nudge in proactive.follow_ups(session, local_today, budget=min(2, settings.max_per_day - count)):
                 if nudge.id is not None:
                     new_nudge_ids.append(nudge.id)
@@ -239,7 +241,7 @@ async def scheduler_tick() -> None:
         session.commit()
         # The crew's rhythm: a morning and evening look, plus one surprise look at a random time in between.
         # Each member speaks only if they have something; several at once become a Main Chat huddle.
-        if count < settings.max_per_day and not in_quiet_hours(now, settings):
+        if count < settings.max_per_day and not crew_quiet:
             round_name = crew_rhythm.due_round(session, local_now)
             if round_name:
                 for nudge in await crew_rhythm.run_round(session, round_name, local_now, settings.max_per_day - count):
@@ -247,7 +249,7 @@ async def scheduler_tick() -> None:
                         new_nudge_ids.append(nudge.id)
                         count += 1
         # Between rounds, only things that can't wait (due today or tomorrow, booked tomorrow) get their own message.
-        if count < settings.max_per_day and not in_quiet_hours(now, settings):
+        if count < settings.max_per_day and not crew_quiet:
             due = crew_moments.next_check_in(session, members, local_now, min_weight=crew_rhythm.URGENT_WEIGHT)
             if due is not None:
                 nudge = await crew_moments.check_in(session, *due)
@@ -308,11 +310,15 @@ async def scheduler_tick() -> None:
     with Session(engine) as session:
         settings = settings_for(session)
         quiet = in_quiet_hours(now, settings)
+        calm = observatory.is_calm(session, now)
+        crew_ids = {row.id for row in session.exec(select(Nudge).where(Nudge.id.in_(new_nudge_ids), Nudge.crew_member_id.is_not(None))).all()} if calm else set()
     if not quiet:
         # New nudges can be pushed immediately; also retry pending reminders after quiet time.
-        for nudge_id in set(new_nudge_ids):
+        # In calm mode only Marcus's own reminders go out; the crew's wait until it ends.
+        for nudge_id in set(new_nudge_ids) - crew_ids:
             await deliver_nudge(nudge_id)
-        await deliver_pending()
+        if not calm:
+            await deliver_pending()
 
 
 async def calendar_sync_job() -> None:

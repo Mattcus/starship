@@ -88,3 +88,9 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - Try it on shows a plain dressmaker's mannequin (no face or hair, Marcus's choice) wearing the outfit, drawn on the phone from a fixed shape per kind of piece (tee, hoodie, chinos, boots…), tinted with the piece's colours. No AI drawing per piece: it's instant, works offline, looks consistent and costs nothing.
 - Each piece has a small optional `look` (sleeves, neckline, fit, length, pattern, exact colour). Empty means the usual for its kind. The Stylist fills it in when it tags a new photo (inside the same call, so no extra Claude use); Marcus can change it in the piece sheet. Pieces tagged before this keep the usual look until edited.
 - The photo squares stay alongside the figure everywhere outfits are shown.
+
+### D21 — 2026-12-07 · How calm mode quiets the crew
+- **Same gate as quiet hours:** the scheduler treats calm like quiet hours for anything the crew starts (follow-ups, rhythm messages, crew moments, crew pushes). Marcus's own reminders, routines and calendar alerts are not crew and still come.
+- **Lengths in Melbourne time:** an hour from now; tonight until 7 am; all day until midnight. One calm at a time: a new choice ends the running one and starts fresh. Ending early keeps the row with `ended_at`.
+- **Few things wait:** the crew don't write new follow-ups or rhythm messages during calm, so little piles up. The odd crew nudge already made is held and sent with the next round after calm ends, still inside the daily budget.
+

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, comms, crew_seats, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault, wardrobe
+from ... import bridge_plan, comms, crew_seats, crew_life, crew_view, daily_briefings, day_context, habits, money_view, notifications, now as now_view, observatory, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault, wardrobe
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Nudge, Opportunity, Project,
                        ProjectTask, Room)
 from ..common import session_dep
@@ -147,6 +147,8 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
         return comms.glance(session, today)
     if key == "wardrobe":
         return wardrobe.glance(session)
+    if key == "observatory":
+        return observatory.glance(session)
     if key == "shuttle":
         rows = _open_opportunities(session, today)
         new = sum(row.pipeline_stage == "new" for row in rows)
@@ -158,6 +160,13 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
     if room.setup_status != "done":
         return {"line": "Set up this room", "detail": "Coming soon", "badge": 0}
     return {"line": "", "detail": "", "badge": 0}
+
+
+def _calm(session: Session) -> dict | None:
+    try:
+        return observatory.calm_json(session)
+    except Exception:  # calm mode's moon is a nice-to-have
+        return None
 
 
 def _day_context(session: Session, moment: datetime | None = None) -> dict | None:
@@ -227,6 +236,7 @@ def _bridge(session: Session) -> dict:
         "goals": goals,
         "freedom": freedom,
         "outfit": outfit,
+        "calm": _calm(session),
         "crew_notes": notes,
         "crew_activity": activity,
         "approvals_pending": _pending_approvals(session),
@@ -279,7 +289,7 @@ def carousel(session: Session = Depends(session_dep)) -> dict:
     except Exception:  # the "what's on now" strip is a nice-to-have; the rooms still load without it
         context = None
     try:
-        notes = crew_view.room_notes(session, today)
+        notes = {} if observatory.is_calm(session) else crew_view.room_notes(session, today)  # calm mode: no speech bubbles
     except Exception:  # crew notes are a nice-to-have
         notes = {}
     result = []
@@ -290,7 +300,7 @@ def carousel(session: Session = Depends(session_dep)) -> dict:
             glance = {"line": "", "detail": "", "badge": 0, "highlights": []}
         result.append({**_room_json(room, members), "glance": glance, "note": notes.get(room.crew_member_id)})
     now = {key: context.get(key) for key in ("mode", "headline", "until")} if context else None
-    return {"rooms": result, "now": now, "context": _day_context(session), "generated_at": datetime.now(timezone.utc).isoformat()}
+    return {"rooms": result, "now": now, "context": _day_context(session), "calm": _calm(session), "generated_at": datetime.now(timezone.utc).isoformat()}
 
 
 class DayTypeChange(BaseModel):
