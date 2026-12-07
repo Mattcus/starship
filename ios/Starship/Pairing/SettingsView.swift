@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// App-wide things only (settings for each room live in the room): the server, backups, Apple Health and the paired devices.
+/// App-wide things only (settings for each room live in the room): the ship and its status, AI spending, notifications,
+/// backups, export, Apple Health and the paired devices.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -9,11 +10,13 @@ struct SettingsView: View {
     @State private var confirmRevoke: PairedDevice?
     @State private var healthMessage: String?
     @State private var quietened: [QuietenedKind] = []
+    @State private var screen = ScreenLoader<SettingsScreen>(key: "settings", path: "api/v2/settings")
 
     var body: some View {
         NavigationStack {
             List {
                 Section("Ship") {
+                    ShipStatusRow()
                     LabeledContent("Server", value: app.serverAddress)
                     if app.pendingWrites > 0 {
                         LabeledContent("Waiting to sync", value: "\(app.pendingWrites)")
@@ -23,7 +26,12 @@ struct SettingsView: View {
                         app.unpair()
                     }
                 }
+                AISpendingSection(spending: screen.value?.ai)
+                NotificationBudgetSection(budget: screen.value?.notifications) { budget in
+                    screen.update { $0.notifications = budget }
+                }
                 BackupsSection()
+                ExportSection()
                 QuietenedSection(kinds: $quietened)
                 healthSection
                 Section {
@@ -99,6 +107,7 @@ struct SettingsView: View {
     }
 
     private func load() async {
+        await screen.load(using: app)
         quietened = (try? await app.quietened()) ?? []
         do {
             devices = try await app.devices()

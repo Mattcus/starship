@@ -15,6 +15,8 @@ final class AppModel {
 
     private(set) var phase: Phase
     private(set) var isOffline = false
+    /// When the ship last answered anything, kept across launches for Settings › Ship.
+    private(set) var lastAnswered: Date? = UserDefaults.standard.object(forKey: "lastAnswered") as? Date
     private(set) var pendingWrites = 0
     /// Why the ship last refused a queued change (e.g. iCloud said no), so the screen can say so once.
     var refusal: String?
@@ -134,9 +136,15 @@ final class AppModel {
         }
     }
 
+    private func noteAnswered() {
+        lastAnswered = .now
+        UserDefaults.standard.set(lastAnswered, forKey: "lastAnswered")
+    }
+
     private func markReachable() {
         let wasOffline = isOffline
         isOffline = false
+        noteAnswered()
         if wasOffline || pendingWrites > 0 { Task { await flushQueue() } }
     }
 
@@ -624,6 +632,24 @@ final class AppModel {
         guard let api else { throw APIError.unauthorized }
         // The API client escapes the path itself; escaping here too sent "%253A" and a 404.
         return try APIClient.decoder.decode([QuietenedKind].self, from: try await api.data("api/v2/suggestions/quietened/\(kind.key)", method: "DELETE"))
+    }
+
+    // MARK: App-wide Settings (catch-up slice C)
+
+    /// Daily notification budget and quiet hours. Queued, so it works offline.
+    func saveNotifications(_ change: NotificationChange) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/settings/notifications", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    /// Everything in the ship as one JSON file (no tokens or keys), saved to a temporary file to share.
+    func exportEverything() async throws -> URL {
+        guard let api else { throw APIError.unauthorized }
+        let data = try await api.data("api/v2/export", timeout: 120)
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())  // his day, not UTC
+        let url = FileManager.default.temporaryDirectory.appending(path: "starship-export-\(day).json")
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        return url
     }
 
     // MARK: Evening wrap and Sunday planning (catch-up slice B): queued, so they work offline
@@ -1453,6 +1479,7 @@ final class AppModel {
                     context.delete(write)
                     try? context.save()
                     isOffline = false
+                    noteAnswered()
                 } catch APIError.unreachable {
                     isOffline = true
                     return  // keep it, and everything after it, for later
