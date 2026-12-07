@@ -33,7 +33,7 @@ Everything we've skipped because it needs the paid Apple Developer account or te
 
 ## 6. Phase 4, slice I (`docs/phase-4.md`)
 - [ ] 24. Apple Health with real data on the phone: switch on the HealthKit capability for the device build (today it's simulator-only, see D23), then connect in Settings. Later, writing workouts and meals to Health.
-- [ ] 25. The Watch app on the wrist, with heart rate and kilojoules burnt during a workout.
+- [ ] 25. The Watch app on the wrist: embed `StarshipWatch` in the phone app (an "Embed Watch Content" phase), sign both with the paid team, then a HealthKit workout session for heart rate and kilojoules burnt during a workout. Check the phone and Watch sync on the real devices (D28).
 - [ ] 26. Barcode scanning and photo logging with the real camera.
 - [ ] 27. Notifications with buttons: the evening check, wind-down, "workout in 30 minutes".
 - [ ] Marcus ticks the Phase 4 acceptance checklist on the phone.

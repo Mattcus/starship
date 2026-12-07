@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice H (Apple Watch workout app, simulator) built
+
+- **Watch app** (`StarshipWatch`, watchOS 26): "Next up" shows the plan's next workout once the phone has opened the Gym. Start it, and each set shows weight and reps with ± and Done; then the rest timer with Skip rest and a tap on the wrist when it ends; then Finish, which hands it to the phone to log. Runs get a simple timer.
+- **Sync:** the phone and the Watch share one workout through WatchConnectivity; the newer change wins, and a finished or cancelled workout stays closed (D28). Only the phone talks to the ship.
+- Shared code in `ios/Shared/WorkoutCore.swift`; phone side in `Core/Watch/` (`WorkoutStore`, `WatchLink`). The Gym's workout screen now uses `WorkoutStore`.
+- Not embedded in the phone app yet; that, the wrist and heart rate wait for the paid account (paid list, item 25).
+- Tests: iPhone 111 pass (5 new sync tests); the Watch target builds. Checked in the simulator: the phone's Gym flow after the change (start plan, tick, nudge to 42.5 kg, rest timer, Finish, Monday ticked). **Not yet checked:** the Watch screens and live sync in the paired Watch simulator, because simulator access to the Watch wasn't granted in the session. Worth a look next time.
+
+**Next:** Phase 4 slices A–H are done. Slice I waits for the paid account (`docs/needs-paid-account.md`, section 6).
+
 ## 2026-12-07: Phase 4 slice G (Gym: build tracker, workouts as wins, Health goal) built
 
 - **Build card** in the Gym: where you sit on average → athletic → muscular, which way it's heading over the last month, and a 12-week trend line. Below it, the parts (lean-mass index, strength against body weight for the big barbell lifts, consistency) and "A guess: body fat about 16%, lean mass 67 kg" (US Navy tape method, clearly labelled).

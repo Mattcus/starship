@@ -26,6 +26,7 @@ struct StarshipApp: App {
                 .environment(app)
                 .modelContainer(container)
                 .preferredColorScheme(.dark)
+                .task { WatchLink.shared.start(app: app) }
         }
         .onChange(of: scenePhase) { _, phase in app.scenePhaseChanged(phase) }
     }

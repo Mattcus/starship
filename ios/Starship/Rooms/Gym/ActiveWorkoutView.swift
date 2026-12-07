@@ -9,6 +9,7 @@ struct ActiveWorkoutView: View {
     let cancel: () -> Void
     @State private var confirmingCancel = false
     @State private var restDone = 0
+    private var store = WorkoutStore.shared
 
     var body: some View {
         NavigationStack {
@@ -45,11 +46,18 @@ struct ActiveWorkoutView: View {
                 Button("Keep going", role: .cancel) {}
             }
             .sensoryFeedback(.success, trigger: restDone)
+            .onChange(of: store.active) { _, fromWatch in
+                // A tick on the Watch shows here too.
+                if let fromWatch, fromWatch.clientId == workout.clientId, fromWatch.isNewer(than: workout) { workout = fromWatch }
+            }
         }
         .preferredColorScheme(.dark)
     }
 
-    private func save() { change(workout) }
+    private func save() {
+        workout.updatedAt = .now
+        change(workout)
+    }
 
     private func restBanner(left: Int) -> some View {
         Card(tint: Theme.Palette.gym.opacity(0.5)) {
@@ -94,7 +102,6 @@ struct ActiveWorkoutView: View {
     private func setRow(exercise: Int, set: Int) -> some View {
         let item = workout.exercises[exercise]
         let row = item.sets[set]
-        let step = item.stepKg > 0 ? item.stepKg : 2.5
         let bodyweight = item.stepKg == 0 && row.weightKg == 0
         return HStack(spacing: Theme.Space.s) {
             Text("\(row.setNo)").font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textFaint).frame(width: 20)
@@ -102,12 +109,12 @@ struct ActiveWorkoutView: View {
                 Text("Bodyweight").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
             } else {
                 nudger(text: Gym.weight(row.weightKg), label: "weight",
-                       down: { workout.exercises[exercise].sets[set].weightKg = max(0, row.weightKg - step); save() },
-                       up: { workout.exercises[exercise].sets[set].weightKg = row.weightKg + step; save() })
+                       down: { workout.nudgeWeight(exercise: exercise, set: set, up: false); save() },
+                       up: { workout.nudgeWeight(exercise: exercise, set: set, up: true); save() })
             }
             nudger(text: Gym.reps(row.reps, exercise: item.name), label: "reps",
-                   down: { workout.exercises[exercise].sets[set].reps = max(0, row.reps - 1); save() },
-                   up: { workout.exercises[exercise].sets[set].reps = row.reps + 1; save() })
+                   down: { workout.nudgeReps(exercise: exercise, set: set, up: false); save() },
+                   up: { workout.nudgeReps(exercise: exercise, set: set, up: true); save() })
             Spacer(minLength: 0)
             Button {
                 workout.toggle(exercise: exercise, set: set)
