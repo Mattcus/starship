@@ -1680,3 +1680,16 @@ class RewardSettings(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     treats_on: bool = False
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class WeekPlan(Placed, table=True):
+    """Sunday planning (catch-up slice B): one row per week, keyed by its Monday. `focus_goal_ids` is a JSON list of one
+    or two goals that score higher on the Bridge all that week; `energy` is how last week felt (1 low to 5 high).
+    `locked_at` is when he said "Lock it in". Plain rules; nothing is written by AI."""
+    week_start: date = Field(primary_key=True)
+    focus_goal_ids: str = "[]"
+    energy: Optional[int] = None
+    locked_at: Optional[datetime] = None
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

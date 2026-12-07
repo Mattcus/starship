@@ -93,6 +93,7 @@ def make_mission(session: Session, item: InboxItem, project_id: int) -> ProjectT
 RESPONSES = ("done", "later", "skip", "not_relevant")
 HOLD_DAYS = {"later": 1, "skip": 3, "not_relevant": 7}
 MUTE_AFTER = 3  # "not relevant" this many times on the same kind of day quietens that kind there
+FOCUS_BONUS = 20.0  # a suggestion under one of this week's focus goals (Sunday planning)
 
 # What each kind of suggestion is called when it's quietened ("Inbox items on office days").
 KIND_LABELS = {
@@ -271,6 +272,11 @@ def top_three(session: Session, context: dict | None, today: date, now: datetime
         return []
     adjust = _feedback(session, now)
     quiet = muted(session, ((context or {}).get("day_type") or {}).get("key", ""))
+    try:
+        from . import week_plan
+        focus = week_plan.focus_quests(session, today)
+    except Exception:  # the week's focus is a nudge; it must never stop the Bridge
+        focus = {}
     scored, seen = [], set()
     for row in candidates(session, today):
         if row["key"] in seen or row["kind"] in quiet or _held(session, row["key"], today):
@@ -280,6 +286,10 @@ def top_three(session: Session, context: dict | None, today: date, now: datetime
         if weight == 0:
             continue
         score = (row["base"] + row.pop("bonus", 0.0)) * weight + adjust.get(row["kind"], 0.0)
+        goal = focus.get(row.get("quest_id") or 0)
+        if goal and row["kind"] != "warning":
+            score += FOCUS_BONUS * weight
+            row["why"] = [f"this week's focus: {goal}", *(row.get("why") or [])]
         reason = why(row, context, weight, adjust.get(row["kind"], 0.0))
         row.pop("why", None)
         scored.append({**row, "score": round(score, 1), "why": reason})

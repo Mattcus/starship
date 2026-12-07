@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Catch-up slice B: evening wrap and Sunday planning (D41)
+
+- From 7 pm the Bridge shows an evening card: what got done today, tomorrow at a glance, and the wind-down time. "Not tonight" hides it.
+- On Sundays the Bridge offers "Plan the week" with Nova: look back, pick one or two focus goals, go through suggested blocks, see what's coming up, lock it in. Any other day a small row opens this week's plan. Focus goals' missions score higher on the Bridge all week.
+- Tests: server all pass; iPhone all pass. Checked in the simulator on the preview copy: the evening card, every planning step, suggesting and skipping blocks, and locking in.
+
 ## 2026-12-08: Catch-up slice A: "Why am I seeing this?" and "Not relevant" (D40)
 
 - Each top-three row on the Bridge has a small info button (or long-press) that shows why it's there, e.g. "Office day · next up in JetLance: Launch to Steam", with a "Not relevant" button.
