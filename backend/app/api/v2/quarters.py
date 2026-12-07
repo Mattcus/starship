@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ... import quarters
-from ...models import ActivityIdea, AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Milestone, Person, ShoppingItem, Warranty, WishItem
+from ...models import ActivityIdea, AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Milestone, Person, ShoppingItem, Trip, TripItem, Warranty, WishItem
 from ..common import session_dep
 from .auth import require_device
 
@@ -185,12 +185,16 @@ def remove_home(kind: str, key: str, session: Session = Depends(session_dep)) ->
     """Hide a job, project, wish, warranty, person, date or get-together. Safe to repeat."""
     model = {"jobs": HomeJob, "projects": HomeProject, "wishes": WishItem, "warranties": Warranty,
              "people": Person, "dates": KeyDate, "gatherings": Gathering, "ideas": ActivityIdea,
-             "milestones": Milestone}.get(kind)
+             "milestones": Milestone, "trips": Trip, "tripitems": TripItem}.get(kind)
     if model is None:
         raise HTTPException(404, "Not found")
     row = _find(session, model, key)
     if row is not None and model is Person:
         quarters.remove_person(session, row)
+    elif row is not None and model is Trip:
+        quarters.remove_trip(session, row)
+    elif row is not None and model is TripItem:
+        quarters.remove_trip_item(session, row)
     elif row is not None:
         if model is WishItem:
             row.status = "removed"
@@ -410,3 +414,114 @@ def idea_used(key: str, session: Session = Depends(session_dep)) -> dict:
     if row is None:
         raise HTTPException(404, "Not found")
     return quarters.idea_json(quarters.idea_used(session, row))
+
+
+# ---------------------------------------------------------------- slice F: trips
+
+class TripIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=160)
+    place: str = Field(default="", max_length=160)
+    starts: str | None = None
+    ends: str | None = None
+    budget_cents: int | None = Field(default=None, ge=0)
+    climate: str = Field(default="", max_length=10)
+    wet: bool = False
+    near_home: bool = False
+    notes: str = Field(default="", max_length=2000)
+    status: str = Field(default="planning", max_length=20)
+
+
+class TripItemIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    trip: str | int | None = None  # the trip's id or client_id; none for the usual packing list
+    kind: str = Field(default="packing", max_length=20)
+    title: str = Field(default="", max_length=160)
+    done: bool = False
+    on: str | None = None
+    at_time: str = Field(default="", max_length=5)
+    end_time: str = Field(default="", max_length=5)
+    place: str = Field(default="", max_length=160)
+    cost_cents: int | None = Field(default=None, ge=0)
+    ref: str = Field(default="", max_length=120)
+    notes: str = Field(default="", max_length=1000)
+
+
+class PackOutfitIn(BaseModel):
+    item_ids: list[int] = Field(default_factory=list, max_length=20)
+
+
+class TickIn(BaseModel):
+    done: bool | None = None
+
+
+def _trip_or_404(session: Session, key: str) -> Trip:
+    row = _find(session, Trip, key)
+    if row is None or row.archived:
+        raise HTTPException(404, "Not found")
+    return row
+
+
+def _trip_out(session: Session, row: Trip) -> dict:
+    return quarters.trip_json(session, row, quarters._today(session))
+
+
+@router.put("/api/v2/quarters/trips")
+def save_trip(body: TripIn, session: Session = Depends(session_dep)) -> dict:
+    return _trip_out(session, _save(quarters.save_trip, session, body))
+
+
+@router.put("/api/v2/quarters/tripitems")
+def save_trip_item(body: TripItemIn, session: Session = Depends(session_dep)) -> dict:
+    data = body.model_dump()
+    if data.get("trip") is not None:
+        data["trip"] = str(data["trip"])
+    try:
+        row = quarters.save_trip_item(session, data)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return quarters.trip_item_json(session, row)
+
+
+@router.post("/api/v2/quarters/tripitems/{key}/tick")
+def tick_trip_item(key: str, body: TickIn | None = None, session: Session = Depends(session_dep)) -> dict:
+    """Tick a booking or something packed (or untick it). Sending `done` makes it safe to repeat."""
+    row = _find(session, TripItem, key)
+    if row is None or row.archived:
+        raise HTTPException(404, "Not found")
+    return quarters.trip_item_json(session, quarters.tick_trip_item(session, row, body.done if body else None))
+
+
+@router.post("/api/v2/quarters/trips/{key}/goal")
+def trip_goal(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = _trip_or_404(session, key)
+    try:
+        quarters.trip_goal(session, row)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return _trip_out(session, row)
+
+
+@router.post("/api/v2/quarters/trips/{key}/pack-usual")
+def pack_usual(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = _trip_or_404(session, key)
+    quarters.pack_usual(session, row)
+    return _trip_out(session, row)
+
+
+@router.post("/api/v2/quarters/trips/{key}/save-usual")
+def save_usual(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = _trip_or_404(session, key)
+    try:
+        return {"usual": quarters.save_usual(session, row)}
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+
+
+@router.post("/api/v2/quarters/trips/{key}/pack-outfit")
+def pack_outfit(key: str, body: PackOutfitIn, session: Session = Depends(session_dep)) -> dict:
+    row = _trip_or_404(session, key)
+    quarters.pack_outfit(session, row, body.item_ids)
+    return _trip_out(session, row)

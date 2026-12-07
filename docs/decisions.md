@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D35 — 2026-12-07 · The Quarters: trips
+- **A trip is kept like a goal:** a name, where, dates and a budget. "Save for it" makes a Vault savings goal (target = budget, due the day he leaves); changing the budget moves the goal. The goal stays if the trip is removed (it's money).
+- **Bookings** start as a checklist (flights, stay, getting around, activities, travel insurance); he can add his own with a cost and a reference. In the 30 days before he leaves, what's still to book joins Pressing, gently (never overdue).
+- **Packing:** "Add my usual list" adds a built-in list until he saves his own with "Make this my usual list". In the last two days, "Pack for …" joins Pressing.
+- **The Stylist's pick** for the trip uses the climate he picks (hot, warm, mild, cold, likely rain). A trip marked close to home uses the home forecast once it's in range. Nothing about the destination is sent to any outside service. "Pack these" adds the pieces to the packing list.
+- **Itinerary:** items with a day and a time become ghost blocks in Navigation (tagged `trip`) that he confirms. Changing an item moves a block that's still waiting; a confirmed block is his. Removing the item or the trip takes away waiting blocks only.
+- **No AI.** Plain rules; Hugo can see upcoming trips and what's left to book in chat.
+
 ### D34 — 2026-12-07 · The Quarters: kids
 - **A child is a `person` with circle `child`.** One today; "Add another child" is just another row. Their profile holds kinder or school (name and notes), their birthday (age shows in months under two) and no catch-up rhythm.
 - **Routines are ordinary routines.** A kid's routine is a Phase 1 `routine` tagged `child-<id>` in room `quarters`, so it runs on the Bridge like any other and Done works in both places. Removing the child switches their routines off; nothing is deleted.

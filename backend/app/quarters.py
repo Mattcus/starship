@@ -12,8 +12,8 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import day_context, habits
-from .models import ActivityIdea, AdminItem, CalendarEvent, CrewMember, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Milestone, Person, ProposedBlock, Routine, Room, ShoppingItem, Warranty, WeatherCache, WishItem
+from . import day_context, habits, outfits, weather as weather_service
+from .models import ActivityIdea, AdminItem, CalendarEvent, CrewMember, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Milestone, Person, ProposedBlock, Routine, Room, ShoppingItem, Trip, TripItem, Warranty, WardrobeItem, WeatherCache, WishItem
 
 ROOM = "quarters"
 KINDS = {"renewal": "Renewals", "appointment": "Appointments", "enrolment": "Enrolments", "document": "Documents"}
@@ -172,6 +172,7 @@ def pressing(session: Session, today: date) -> list[dict]:
     found += home_pressing(session, today)
     found += people_pressing(session, today)
     found += partner_pressing(session, today)
+    found += trips_pressing(session, today)
     found.sort(key=lambda item: (item["due"], item["title"]))
     return found
 
@@ -204,6 +205,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "people": people_json(session, today),
         "partner": partner_json(session, today, now),
         "kids": kids_json(session, today, now),
+        "trips": trips_json(session, today),
         "generated_at": now.isoformat(),
     }
 
@@ -234,7 +236,7 @@ def bridge_candidates(session: Session, today: date, now: datetime | None = None
         gap = (date.fromisoformat(top["due"]) - today).days
         base = 58.0 + min(15.0, -gap * 2.0) if gap < 0 else 50.0 if gap <= 1 else 40.0 if gap <= 7 else 30.0
         label = {**{key: label[:-1] for key, label in KINDS.items()}, "job": "Home", "warranty": "Home"}.get(top["kind"], "")
-        label = {"people": "People", "partner": top["person"] or "Date night"}.get(top["section"], label)
+        label = {"people": "People", "partner": top["person"] or "Date night", "trips": "Trips"}.get(top["section"], label)
         found.append({"key": f"{top['key']}-{top['due']}", "kind": "admin", "track": "life", "base": base, "title": top["title"],
                       "detail": " · ".join(bit for bit in (top["when"], top["person"], label) if bit),
                       "room": ROOM, "admin_id": top["id"] if top["section"] == "admin" else None, "bonus": 0.0})
@@ -307,7 +309,7 @@ def chat_context(session: Session) -> str:
     dates_line = "; ".join(f"{item['title']} ({_soft(item['when'])})" for item in
                            sorted((key_date_json(session, row, today) for row in key_dates(session)), key=lambda item: item["days_away"])[:8]) or "none"
     return (f"Life admin in the Quarters: {listed}. Home jobs: {home}. Home projects: {projects_line}. "
-            f"Family and friends: {people_line}. Coming dates: {dates_line}. {_partner_line(session, today)}{_kids_line(session, today)}"
+            f"Family and friends: {people_line}. Coming dates: {dates_line}. {_partner_line(session, today)}{_kids_line(session, today)}{_trips_line(session, today)}"
             f"Pressing now: {', '.join(row['title'] for row in pressing(session, today)) or 'nothing'}.")
 
 
@@ -1478,3 +1480,375 @@ def _kids_line(session: Session, today: date) -> str:
         bits.append(f"{row.name}{' (' + age + ')' if age else ''}{', ' + row.school if row.school else ''}"
                     f"{', latest milestone: ' + latest.title if latest else ''}")
     return f"The kids: {'; '.join(bits)}. "
+
+
+# ---------------------------------------------------------------- slice F: trips
+
+BOOKINGS = ("Flights", "Stay", "Getting around", "Activities", "Travel insurance")
+USUAL_PACKING = ("Phone charger", "Toothbrush and toothpaste", "Medication", "Wallet and ID", "Sleepwear", "Underwear and socks",
+                 "Headphones", "Sunglasses")
+TRIP_ITEM_KINDS = ("booking", "packing", "itinerary")
+CLIMATES = {"hot": (24, 32), "warm": (19, 26), "mild": (13, 20), "cold": (3, 11)}  # feels-like while out: coldest, warmest
+CLIMATE_WORDS = {"hot": "Hot", "warm": "Warm", "mild": "Mild", "cold": "Cold"}
+WET_RAIN = 70
+BOOK_WARN_DAYS = 30
+PACK_WARN_DAYS = 2
+TRIP_TAG = "trip"
+
+
+def trips(session: Session) -> list[Trip]:
+    rows = session.exec(select(Trip).where(Trip.archived.is_(False))).all()
+    return sorted(rows, key=lambda row: (row.starts or date.max, row.id or 0))
+
+
+def trip_items(session: Session, trip_id: int | None, kind: str | None = None) -> list[TripItem]:
+    query = select(TripItem).where(TripItem.archived.is_(False), TripItem.trip_id == trip_id if trip_id is not None else TripItem.trip_id.is_(None))
+    if kind:
+        query = query.where(TripItem.kind == kind)
+    rows = session.exec(query).all()
+    return sorted(rows, key=lambda row: (row.on or date.min, row.at_time, row.sort, row.id or 0))
+
+
+def _trip(session: Session, key) -> Trip | None:
+    if key in (None, ""):
+        return None
+    key = str(key)
+    row = session.get(Trip, int(key)) if key.isdigit() else None
+    return row or session.exec(select(Trip).where(Trip.client_id == key)).first()
+
+
+def trip_over(row: Trip, today: date) -> bool:
+    return row.status in ("done", "cancelled") or bool(row.ends and row.ends < today) or bool(not row.ends and row.starts and row.starts < today)
+
+
+def save_trip(session: Session, data: dict, now: datetime | None = None) -> Trip:
+    now = now or _now()
+    row = _by_key(session, Trip, data)
+    fresh = row is None
+    row = row or Trip(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
+    title = _words(data.get("title"), 160)
+    if not title and not row.title:
+        raise ValueError("Say where you're going")
+    row.title = title or row.title
+    if "place" in data:
+        row.place = _words(data.get("place"), 160)
+    if "starts" in data:
+        row.starts = _date(data.get("starts"))
+    if "ends" in data:
+        row.ends = _date(data.get("ends"))
+    if row.starts and row.ends and row.ends < row.starts:
+        raise ValueError("The trip ends before it starts")
+    if "budget_cents" in data:
+        row.budget_cents = _cents(data.get("budget_cents"))
+    if data.get("climate") in ("", *CLIMATES):
+        row.climate = data["climate"]
+    for name in ("wet", "near_home"):
+        if name in data:
+            setattr(row, name, bool(data[name]))
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:2000].strip()
+    if data.get("status") in ("planning", "done", "cancelled"):
+        row.status = data["status"]
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    if fresh:
+        for index, title in enumerate(BOOKINGS):
+            session.add(TripItem(trip_id=row.id, kind="booking", title=title, sort=index, room=ROOM, created_at=now, updated_at=now, source="rule:trip"))
+        session.commit()
+    goal = session.get(Goal, row.goal_id) if row.goal_id else None
+    if goal is not None and row.budget_cents and goal.target_value != row.budget_cents / 100:
+        goal.target_value, goal.updated_at = row.budget_cents / 100, now
+        session.add(goal)
+        session.commit()
+    return row
+
+
+def save_trip_item(session: Session, data: dict, now: datetime | None = None) -> TripItem:
+    now = now or _now()
+    row = _by_key(session, TripItem, data)
+    if row is None:
+        kind = data.get("kind") if data.get("kind") in TRIP_ITEM_KINDS else "packing"
+        trip = _trip(session, data.get("trip"))
+        if trip is None and (kind != "packing" or data.get("trip")):
+            raise ValueError("Add the trip first")
+        siblings = trip_items(session, trip.id if trip else None, kind)
+        row = TripItem(client_id=_words(data.get("client_id"), 120), trip_id=trip.id if trip else None, kind=kind, room=ROOM,
+                       sort=max((item.sort for item in siblings), default=-1) + 1, created_at=now)
+    title = _words(data.get("title"), 160)
+    if not title and not row.title:
+        raise ValueError("Say what it is")
+    row.title = title or row.title
+    if "done" in data:
+        row.done = bool(data["done"])
+    if "on" in data:
+        row.on = _date(data.get("on"))
+    if "at_time" in data:
+        row.at_time = _time(data.get("at_time"))
+    if "end_time" in data:
+        row.end_time = _time(data.get("end_time"))
+    if "place" in data:
+        row.place = _words(data.get("place"), 160)
+    if "cost_cents" in data:
+        row.cost_cents = _cents(data.get("cost_cents"))
+    if "ref" in data:
+        row.ref = _words(data.get("ref"), 120)
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:1000].strip()
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    if row.kind == "itinerary":
+        sync_block(session, row, now)
+    return row
+
+
+def _drop_block(session: Session, row: TripItem, now: datetime) -> None:
+    block = session.get(ProposedBlock, row.block_id) if row.block_id else None
+    if block is not None and block.status == "proposed":
+        block.status, block.updated_at = "rejected", now
+        session.add(block)
+    row.block_id = None
+
+
+def sync_block(session: Session, row: TripItem, now: datetime | None = None) -> ProposedBlock | None:
+    """An itinerary item with a day and a time is a ghost block Marcus confirms in Navigation. Changing the item moves a
+    block that's still waiting; one he has confirmed is his and stays as it is."""
+    now = now or _now()
+    trip = session.get(Trip, row.trip_id) if row.trip_id else None
+    block = session.get(ProposedBlock, row.block_id) if row.block_id else None
+    if block is not None and block.status == "approved":
+        return block
+    if row.archived or not row.on or not row.at_time or trip is None or trip.archived:
+        _drop_block(session, row, now)
+        session.add(row)
+        session.commit()
+        return None
+    start = _local(session, row.on, datetime.strptime(row.at_time, "%H:%M").time())
+    end = _local(session, row.on, datetime.strptime(row.end_time, "%H:%M").time()) if row.end_time else start + timedelta(hours=1)
+    if end <= start:
+        end = start + timedelta(hours=1)
+    title = f"{row.title} · {trip.title}"[:240]
+    if block is None or block.status != "proposed":
+        block = ProposedBlock(title=title, start_at=start, end_at=end, reason=f"From the {trip.title} itinerary.",
+                              created_by=_steward_name(session), room=ROOM, track="life", tags=TRIP_TAG, source="rule:trip")
+    block.title, block.start_at, block.end_at, block.updated_at = title, start, end, now
+    session.add(block)
+    session.commit()
+    session.refresh(block)
+    row.block_id = block.id
+    session.add(row)
+    session.commit()
+    return block
+
+
+def remove_trip_item(session: Session, row: TripItem, now: datetime | None = None) -> None:
+    now = now or _now()
+    row.archived, row.updated_at = True, now
+    _drop_block(session, row, now)
+    session.add(row)
+    session.commit()
+
+
+def remove_trip(session: Session, row: Trip, now: datetime | None = None) -> None:
+    """Hide a trip; any itinerary blocks still waiting in Navigation go too. Its savings goal stays (it's money)."""
+    now = now or _now()
+    for item in trip_items(session, row.id, "itinerary"):
+        _drop_block(session, item, now)
+        session.add(item)
+    row.archived, row.updated_at = True, now
+    session.add(row)
+    session.commit()
+
+
+def tick_trip_item(session: Session, row: TripItem, done: bool | None = None, now: datetime | None = None) -> TripItem:
+    row.done = (not row.done) if done is None else done
+    row.updated_at = now or _now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def trip_goal(session: Session, row: Trip) -> Goal:
+    """Marcus's own tap: a savings goal in the Vault for the trip's budget. Made once; he fills it in."""
+    goal = session.get(Goal, row.goal_id) if row.goal_id else None
+    if goal is not None:
+        return goal
+    if not row.budget_cents:
+        raise ValueError("Add a budget first")
+    goal = Goal(title=f"Trip: {row.title}"[:200], area="money", metric_label="$ saved", target_value=row.budget_cents / 100,
+                current_value=0.0, target_date=row.starts, why="From the Quarters trips.", room="vault", track="life", source="phone")
+    session.add(goal)
+    session.commit()
+    session.refresh(goal)
+    row.goal_id, row.updated_at = goal.id, _now()
+    session.add(row)
+    session.commit()
+    return goal
+
+
+def _add_packing(session: Session, row: Trip, titles: list[str], source: str, now: datetime) -> int:
+    have = {item.title.lower() for item in trip_items(session, row.id, "packing")}
+    sort = max((item.sort for item in trip_items(session, row.id, "packing")), default=-1)
+    added = 0
+    for title in titles:
+        title = _words(title, 160)
+        if title and title.lower() not in have:
+            sort += 1
+            have.add(title.lower())
+            session.add(TripItem(trip_id=row.id, kind="packing", title=title, sort=sort, room=ROOM, created_at=now, updated_at=now, source=source))
+            added += 1
+    session.commit()
+    return added
+
+
+def usual_packing(session: Session) -> list[str]:
+    return [item.title for item in trip_items(session, None, "packing")] or list(USUAL_PACKING)
+
+
+def pack_usual(session: Session, row: Trip, now: datetime | None = None) -> int:
+    """Add Marcus's usual packing list (his own, once he has saved one) to a trip, skipping what's already there."""
+    return _add_packing(session, row, usual_packing(session), "rule:usual", now or _now())
+
+
+def save_usual(session: Session, row: Trip, now: datetime | None = None) -> list[str]:
+    """Make this trip's packing list the usual one for next time."""
+    now = now or _now()
+    titles = [item.title for item in trip_items(session, row.id, "packing")]
+    if not titles:
+        raise ValueError("Add something to pack first")
+    for item in trip_items(session, None, "packing"):
+        item.archived, item.updated_at = True, now
+        session.add(item)
+    for index, title in enumerate(titles):
+        session.add(TripItem(trip_id=None, kind="packing", title=title, sort=index, room=ROOM, created_at=now, updated_at=now))
+    session.commit()
+    return titles
+
+
+def trip_forecast(session: Session, row: Trip, today: date) -> tuple[dict | None, str]:
+    """What the Stylist dresses for: the home forecast for a trip near home once it's in range, else the climate Marcus
+    picked, else just the season. Nothing about the destination is sent anywhere."""
+    day = max(row.starts or today, today)
+    if row.near_home:
+        summary = weather_on(session, day)
+        if summary and summary.get("coldest_out") is not None:
+            return summary, "forecast"
+    if row.climate in CLIMATES:
+        cold, warm = CLIMATES[row.climate]
+        return {"coldest_out": cold, "warmest_out": warm, "rain_out": WET_RAIN if row.wet else 0}, "climate"
+    if row.wet:
+        return {"rain_out": WET_RAIN}, "climate"
+    return None, "season"
+
+
+def trip_outfit(session: Session, row: Trip, today: date) -> dict | None:
+    """The Stylist's pick for the trip, to pack. Only while the Wardrobe is on and the trip is still ahead."""
+    if trip_over(row, today) or not outfits._room_on(session):
+        return None
+    forecast, basis = trip_forecast(session, row, today)
+    day = max(row.starts or today, today)
+    try:
+        result = outfits.build(session, day, forecast, weather_service.season_for(day))
+    except Exception:  # the Wardrobe is optional here: a hiccup there never breaks the Quarters
+        return None
+    pick = result.get("pick")
+    if not pick:
+        return None
+    words = {"forecast": weather_line(forecast), "climate": " and ".join(bit for bit in (CLIMATE_WORDS.get(row.climate, ""), "wet" if row.wet else "") if bit),
+             "season": f"{weather_service.season_for(day).title()} at home"}[basis]
+    return {"basis": basis, "words": words, "reason": pick.get("reason", ""), "warnings": pick.get("warnings", []),
+            "pieces": [{"id": piece["item"]["id"], "name": piece["item"]["name"], "slot": piece["slot_label"]} for piece in pick["pieces"]]}
+
+
+def pack_outfit(session: Session, row: Trip, item_ids: list[int], now: datetime | None = None) -> int:
+    names = [item.name or "Outfit piece" for item in (session.get(WardrobeItem, int(key)) for key in item_ids) if item is not None]
+    return _add_packing(session, row, names, "rule:stylist", now or _now())
+
+
+def trip_when(row: Trip, today: date) -> str:
+    if row.status == "cancelled":
+        return "Cancelled"
+    if not row.starts:
+        return "No dates yet"
+    if trip_over(row, today):
+        return f"{row.starts.day} {row.starts.strftime('%b %Y')}"
+    if row.starts == today:
+        return "Starts today" if row.ends and row.ends > today else "Today"
+    if row.starts < today:
+        return "On now" if row.ends and row.ends > today else "Last day"
+    days = (row.starts - today).days
+    return "Tomorrow" if days == 1 else f"In {days} days" if days < 60 else f"{row.starts.day} {row.starts.strftime('%b %Y')}"
+
+
+def trip_item_json(session: Session, row: TripItem) -> dict:
+    block = session.get(ProposedBlock, row.block_id) if row.block_id else None
+    return {"id": row.id, "client_id": row.client_id, "trip_id": row.trip_id, "kind": row.kind, "title": row.title, "done": row.done,
+            "on": row.on.isoformat() if row.on else None, "at_time": row.at_time, "end_time": row.end_time, "place": row.place,
+            "cost_cents": row.cost_cents, "ref": row.ref, "notes": row.notes,
+            "block": block.status if block is not None and block.status in ("proposed", "approved") else None}
+
+
+def trip_json(session: Session, row: Trip, today: date) -> dict:
+    goal = session.get(Goal, row.goal_id) if row.goal_id else None
+    rows = {kind: trip_items(session, row.id, kind) for kind in TRIP_ITEM_KINDS}
+    nights = (row.ends - row.starts).days if row.starts and row.ends else None
+    return {"id": row.id, "client_id": row.client_id, "title": row.title, "place": row.place,
+            "starts": row.starts.isoformat() if row.starts else None, "ends": row.ends.isoformat() if row.ends else None,
+            "nights": nights, "when": trip_when(row, today), "over": trip_over(row, today),
+            "budget_cents": row.budget_cents, "goal_id": row.goal_id, "saved_cents": round((goal.current_value or 0) * 100) if goal else None,
+            "climate": row.climate, "wet": row.wet, "near_home": row.near_home, "notes": row.notes, "status": row.status,
+            "spent_cents": sum(item.cost_cents or 0 for item in rows["booking"] + rows["itinerary"]),
+            "bookings": [trip_item_json(session, item) for item in rows["booking"]],
+            "packing": [trip_item_json(session, item) for item in rows["packing"]],
+            "itinerary": [trip_item_json(session, item) for item in rows["itinerary"]],
+            "outfit": trip_outfit(session, row, today)}
+
+
+def trips_json(session: Session, today: date) -> dict:
+    rows = trips(session)
+    ahead = [row for row in rows if not trip_over(row, today)]
+    past = sorted((row for row in rows if trip_over(row, today)), key=lambda row: row.starts or date.min, reverse=True)[:6]
+    return {"trips": [trip_json(session, row, today) for row in ahead], "past": [trip_json(session, row, today) for row in past],
+            "usual": usual_packing(session),
+            "climates": [{"key": key, "label": label} for key, label in CLIMATE_WORDS.items()]}
+
+
+def trips_pressing(session: Session, today: date) -> list[dict]:
+    """Bookings still open in the month before a trip, and packing in the last two days. Gentle: never overdue."""
+    found = []
+    for row in trips(session):
+        if trip_over(row, today) or not row.starts or row.starts < today:
+            continue
+        days = (row.starts - today).days
+        when = "Tomorrow" if days == 1 else "Today" if days == 0 else f"In {days} days"
+        open_bookings = [item for item in trip_items(session, row.id, "booking") if not item.done]
+        if open_bookings and days <= BOOK_WARN_DAYS:
+            title = (f"Book {open_bookings[0].title.lower()} for {row.title}" if len(open_bookings) == 1
+                     else f"{len(open_bookings)} bookings left for {row.title}")
+            starts = row.starts - timedelta(days=BOOK_WARN_DAYS)
+            found.append({"key": f"trip-{row.id}", "section": "trips", "kind": "trip", "id": row.id, "title": title, "person": "",
+                          "due": row.starts.isoformat(), "when": when, "overdue": False, "starts": starts.isoformat()})
+        packing = trip_items(session, row.id, "packing")
+        if days <= PACK_WARN_DAYS and (not packing or any(not item.done for item in packing)):
+            left = sum(not item.done for item in packing)
+            starts = row.starts - timedelta(days=PACK_WARN_DAYS)
+            found.append({"key": f"packing-{row.id}", "section": "trips", "kind": "packing", "id": row.id, "title": f"Pack for {row.title}",
+                          "person": "", "due": row.starts.isoformat(),
+                          "when": f"{when} · {left} to pack" if packing else when, "overdue": False, "starts": starts.isoformat()})
+    return found
+
+
+def _trips_line(session: Session, today: date) -> str:
+    rows = [row for row in trips(session) if not trip_over(row, today)]
+    if not rows:
+        return ""
+    bits = []
+    for row in rows[:4]:
+        open_bookings = [item.title for item in trip_items(session, row.id, "booking") if not item.done]
+        bits.append(f"{row.title}{' to ' + row.place if row.place and row.place != row.title else ''} ({_soft(trip_when(row, today))}"
+                    f"{', still to book: ' + ', '.join(open_bookings) if open_bookings else ', all booked'})")
+    return f"Trips: {'; '.join(bits)}. "

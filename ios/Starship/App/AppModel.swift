@@ -958,6 +958,25 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// Tick a trip booking or something packed. Sends the state, so a retry can't flip it back.
+    func tickTripItem(_ key: String, done: Bool) async {
+        struct Body: Encodable { let done: Bool }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/tripitems/\(key)/tick", body: Self.encode(Body(done: done))))
+        await flushQueue()
+    }
+
+    /// A trip action: "goal" (a Vault savings goal), "pack-usual" or "save-usual".
+    func tripAction(_ key: String, _ action: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/trips/\(key)/\(action)", body: nil))
+        await flushQueue()
+    }
+
+    func packOutfit(_ key: String, itemIds: [Int]) async {
+        struct Body: Encodable { let itemIds: [Int] }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/trips/\(key)/pack-outfit", body: Self.encode(Body(itemIds: itemIds))))
+        await flushQueue()
+    }
+
     func quartersTick(_ kind: String, _ key: String) async {
         let action = kind == "people" ? "in-touch" : "done"
         enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/\(kind)/\(key)/\(action)", body: nil))

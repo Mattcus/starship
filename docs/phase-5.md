@@ -42,7 +42,7 @@
 13. **A profile per child** (one today; adding another is one tap): routines (morning, bedtime, using Phase 1 routines), milestones with dates, appointments, kinder and school info, enrolments.
 14. **Activity ideas** from a list he keeps (indoor, outdoor, cost), picked by plain rules for the weather and the free time.
 
-### F. Quarters: trips
+### F. Quarters: trips — built 2026-12-07 (D35)
 15. **A trip is a goal:** dates, a savings target linked to the Vault, and a booking checklist (flights, stay, transport, activities, insurance).
 16. **Packing list** from a template, plus outfits from the Stylist for the trip's forecast once it's within range.
 17. **Itinerary:** dated items that go to Navigation as ghost blocks he confirms.

@@ -227,6 +227,12 @@ Migration 0048.
 - `milestone`: `client_id`, `person_id`, `title`, `on`, `notes`, `archived`, plus timestamps, `tags` and `source`.
 - A kid's routine is a `routine` with `tags` "child-<person id>" and `room` "quarters". Their appointments and enrolments are `adminitem` rows whose `person` matches their name (case-insensitive). Kids' activity ideas are `activityidea` rows with `for_whom` "kids".
 
+### Quarters: trips (Phase 5, slice F)
+Migration 0049.
+- `trip`: `client_id`, `title`, `place`, `starts`, `ends`, `budget_cents`, `goal_id` (the Vault savings goal, made on his tap), `climate` (hot, warm, mild, cold or ""), `wet`, `near_home`, `notes`, `status` (planning, done, cancelled), `archived`, plus timestamps and the shared fields.
+- `tripitem`: `client_id`, `trip_id` (none = his usual packing list), `kind` (booking, packing, itinerary), `title`, `done`, `on`, `at_time`, `end_time`, `place`, `cost_cents`, `ref`, `notes`, `sort`, `block_id` (the itinerary's ghost block), `archived`, plus timestamps and the shared fields.
+- Itinerary ghost blocks are `proposedblock` rows with `tags` "trip" and `source` "rule:trip".
+
 ## 4. Deriving `room` and `track` for existing rows
 
 Run once as a migration (dry run first, prints counts, writes nothing):
