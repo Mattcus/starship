@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import calendar
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlmodel import Session, select
 
 from . import day_context
-from .models import AdminItem, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Person, Room, ShoppingItem, Warranty, WishItem
+from .models import ActivityIdea, AdminItem, CalendarEvent, CrewMember, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Person, ProposedBlock, Room, ShoppingItem, Warranty, WeatherCache, WishItem
 
 ROOM = "quarters"
 KINDS = {"renewal": "Renewals", "appointment": "Appointments", "enrolment": "Enrolments", "document": "Documents"}
@@ -171,6 +171,7 @@ def pressing(session: Session, today: date) -> list[dict]:
                           "overdue": row.due < today, "starts": starts.isoformat()})
     found += home_pressing(session, today)
     found += people_pressing(session, today)
+    found += partner_pressing(session, today)
     found.sort(key=lambda item: (item["due"], item["title"]))
     return found
 
@@ -201,6 +202,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "kinds": [{"key": key, "label": label, "warn_days": WARN_DAYS[key]} for key, label in KINDS.items()],
         "home": home_json(session, today),
         "people": people_json(session, today),
+        "partner": partner_json(session, today, now),
         "generated_at": now.isoformat(),
     }
 
@@ -231,7 +233,7 @@ def bridge_candidates(session: Session, today: date, now: datetime | None = None
         gap = (date.fromisoformat(top["due"]) - today).days
         base = 58.0 + min(15.0, -gap * 2.0) if gap < 0 else 50.0 if gap <= 1 else 40.0 if gap <= 7 else 30.0
         label = {**{key: label[:-1] for key, label in KINDS.items()}, "job": "Home", "warranty": "Home"}.get(top["kind"], "")
-        label = "People" if top["section"] == "people" else label
+        label = {"people": "People", "partner": top["person"] or "Date night"}.get(top["section"], label)
         found.append({"key": f"{top['key']}-{top['due']}", "kind": "admin", "track": "life", "base": base, "title": top["title"],
                       "detail": " · ".join(bit for bit in (top["when"], top["person"], label) if bit),
                       "room": ROOM, "admin_id": top["id"] if top["section"] == "admin" else None, "bonus": 0.0})
@@ -263,6 +265,12 @@ def done_from_key(session: Session, key: str) -> bool:
         if row and not row.archived:
             in_touch(session, row)
             return True
+    if bits[0] == "datenight":
+        log_date_night(session)
+        return True
+    if bits[0] == "breakday":
+        plan_break_day(session)
+        return True
     if bits[0] == "gathering":
         row = session.get(Gathering, int(bits[1]))
         if row and not row.archived:
@@ -298,7 +306,7 @@ def chat_context(session: Session) -> str:
     dates_line = "; ".join(f"{item['title']} ({_soft(item['when'])})" for item in
                            sorted((key_date_json(session, row, today) for row in key_dates(session)), key=lambda item: item["days_away"])[:8]) or "none"
     return (f"Life admin in the Quarters: {listed}. Home jobs: {home}. Home projects: {projects_line}. "
-            f"Family and friends: {people_line}. Coming dates: {dates_line}. "
+            f"Family and friends: {people_line}. Coming dates: {dates_line}. {_partner_line(session, today)}"
             f"Pressing now: {', '.join(row['title'] for row in pressing(session, today)) or 'nothing'}.")
 
 
@@ -666,7 +674,10 @@ def birthday_of(session: Session, row: Person) -> KeyDate | None:
 def save_person(session: Session, data: dict, now: datetime | None = None) -> Person:
     """Marcus's own edit: name, circle, rhythm, notes, and (if given) the birthday and the gift ideas, in one save."""
     now = now or _now()
-    row = _by_key(session, Person, data) or Person(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
+    row = _by_key(session, Person, data)
+    if row is None and data.get("circle") == "partner":
+        row = partner(session)  # there's one of her
+    row = row or Person(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
     name = _words(data.get("name"), 80)
     if not name and not row.name:
         raise ValueError("Give them a name")
@@ -677,6 +688,9 @@ def save_person(session: Session, data: dict, now: datetime | None = None) -> Pe
         row.relationship = _words(data["relationship"], 60)
     if "catchup_days" in data:
         row.catchup_days = _int(data["catchup_days"], 0, 730, 0)
+    for field in ("datenight_days", "break_days"):
+        if data.get(field) is not None:
+            setattr(row, field, _int(data[field], 0, 365, 0))
     if "last_in_touch" in data:
         row.last_in_touch = _date(data["last_in_touch"]) or row.last_in_touch
     if "notes" in data:
@@ -782,7 +796,8 @@ def person_json(session: Session, row: Person, today: date) -> dict:
             "in_touch": ago_words(row.last_in_touch, today), "catchup_due": bool(due and due <= today),
             "birthday": {"month": birthday.month, "day": birthday.day, "year": birthday.year} if birthday else None,
             "next_birthday": key_date_json(session, birthday, today)["when"] if birthday else "",
-            "gifts": [gift_json(gift) for gift in gifts_for(session, row.id)], "notes": row.notes}
+            "gifts": [gift_json(gift) for gift in gifts_for(session, row.id)], "notes": row.notes,
+            "datenight_days": row.datenight_days, "break_days": row.break_days}
 
 
 def key_dates(session: Session) -> list[KeyDate]:
@@ -977,3 +992,326 @@ def people_pressing(session: Session, today: date) -> list[dict]:
                           "person": row.place, "due": row.on.isoformat(), "when": when_words(row.on, today, row.at_time),
                           "overdue": False, "starts": (row.on - timedelta(days=GATHERING_WARN_DAYS)).isoformat()})
     return found
+
+
+# ---------------------------------------------------------------- slice D: his wife
+
+DATENIGHT = {0: "No rhythm", 7: "Every week", 14: "Every fortnight", 21: "Every 3 weeks", 30: "Every month"}
+BREAK = {0: "No rhythm", 30: "Every month", 61: "Every 2 months", 91: "Every 3 months", 182: "Every 6 months"}
+DATENIGHT_TAG, BREAKDAY_TAG = "datenight", "breakday"
+EVENING = (time(18, 0), time(22, 0))  # a "free evening" has nothing booked in these hours
+DATENIGHT_HOURS = (time(18, 30), time(21, 30))
+BREAKDAY_HOURS = (time(9, 0), time(17, 0))
+LOOKAHEAD_DAYS = 10
+WET_RAIN_CHANCE, COLD_HIGH = 50, 14  # outdoor ideas wait for a dry, mild evening
+
+
+def partner(session: Session) -> Person | None:
+    return session.exec(select(Person).where(Person.circle == "partner", Person.archived.is_(False)).order_by(Person.id)).first()
+
+
+def _local(session: Session, day: date, at: time) -> datetime:
+    return datetime.combine(day, at, day_context.zone_for(session)).astimezone(timezone.utc)
+
+
+def _created_day(session: Session, row) -> date:
+    return _today(session, row.created_at.replace(tzinfo=row.created_at.tzinfo or timezone.utc))
+
+
+def date_nights(session: Session, row: Person) -> list[Gathering]:
+    """Date nights are get-togethers with her, tagged so; planned or done."""
+    return [g for g in session.exec(select(Gathering).where(Gathering.tags == DATENIGHT_TAG, Gathering.archived.is_(False),
+                                                             Gathering.status.in_(("planned", "done")))).all()
+            if row.id in json.loads(g.people or "[]")]
+
+
+def last_date_night(session: Session, row: Person, today: date) -> date | None:
+    days = [g.on for g in date_nights(session, row) if g.on and g.status == "done" and g.on <= today]
+    return max(days) if days else None
+
+
+def date_night_due(session: Session, row: Person, today: date) -> date | None:
+    """When the next date night is due: the rhythm on from the last one (or from when he set her up). None if one is
+    already planned, or there's no rhythm."""
+    if row.datenight_days <= 0 or any(g.status == "planned" and g.on and g.on >= today for g in date_nights(session, row)):
+        return None
+    return (last_date_night(session, row, today) or _created_day(session, row)) + timedelta(days=row.datenight_days)
+
+
+def break_blocks(session: Session) -> list[ProposedBlock]:
+    """Her break days, as ghost blocks waiting or accepted (a skipped one doesn't count)."""
+    return list(session.exec(select(ProposedBlock).where(ProposedBlock.tags == BREAKDAY_TAG,
+                                                         ProposedBlock.status.in_(("proposed", "approved")))
+                             .order_by(ProposedBlock.start_at)).all())
+
+
+def break_day_due(session: Session, row: Person, today: date) -> date | None:
+    if row.break_days <= 0:
+        return None
+    zone = day_context.zone_for(session)
+    days = [_aware(block.start_at).astimezone(zone).date() for block in break_blocks(session)]
+    if any(day >= today for day in days):
+        return None  # one is already planned
+    last = max(days) if days else _created_day(session, row)
+    return last + timedelta(days=row.break_days)
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _busy(session: Session, start: datetime, end: datetime) -> bool:
+    events = session.exec(select(CalendarEvent).where(CalendarEvent.start_at < end, CalendarEvent.end_at > start,
+                                                      CalendarEvent.all_day.is_(False))).first()
+    blocks = session.exec(select(ProposedBlock).where(ProposedBlock.start_at < end, ProposedBlock.end_at > start,
+                                                      ProposedBlock.status.in_(("proposed", "approved")))).first()
+    return events is not None or blocks is not None
+
+
+def free_evenings(session: Session, now: datetime | None = None, days: int = LOOKAHEAD_DAYS) -> list[date]:
+    """Evenings in the next ten days with nothing booked from 6 to 10 pm. Tonight counts until 5 pm."""
+    now = now or _now()
+    local = now.astimezone(day_context.zone_for(session))
+    first = local.date() if local.hour < 17 else local.date() + timedelta(days=1)
+    found = []
+    for offset in range(days):
+        day = first + timedelta(days=offset)
+        if not _busy(session, _local(session, day, EVENING[0]), _local(session, day, EVENING[1])):
+            found.append(day)
+    return found
+
+
+def best_evening(session: Session, now: datetime | None = None) -> date | None:
+    """The first free Friday or Saturday evening if there is one this week or next, else the first free evening."""
+    evenings = free_evenings(session, now)
+    return next((day for day in evenings if day.isoweekday() in (5, 6)), evenings[0] if evenings else None)
+
+
+def weather_on(session: Session, day: date) -> dict | None:
+    row = session.exec(select(WeatherCache).where(WeatherCache.forecast_date == day.isoformat())).first()
+    return json.loads(row.summary) if row else None
+
+
+def outdoor_ok(summary: dict | None) -> bool | None:
+    """True for a dry, mild day; False for wet or cold; None when there's no forecast yet."""
+    if not summary:
+        return None
+    wet = (summary.get("rain_chance") or 0) >= WET_RAIN_CHANCE
+    cold = summary.get("high") is not None and summary["high"] < COLD_HIGH
+    return not (wet or cold)
+
+
+def ideas(session: Session, for_whom: str) -> list[ActivityIdea]:
+    return list(session.exec(select(ActivityIdea).where(ActivityIdea.for_whom == for_whom, ActivityIdea.archived.is_(False))
+                             .order_by(ActivityIdea.text)).all())
+
+
+def pick_ideas(session: Session, for_whom: str, day: date | None, count: int = 3) -> list[ActivityIdea]:
+    """Plain rules: on a wet or cold day, indoor ones only; on a fine day, outdoor ones first; then the ones used
+    least recently, so the list keeps rotating."""
+    weather = outdoor_ok(weather_on(session, day)) if day else None
+    rows = [row for row in ideas(session, for_whom) if not (weather is False and row.setting == "outdoor")]
+    rows.sort(key=lambda row: (weather is True and row.setting == "indoor", row.last_used or date.min, row.id))
+    return rows[:count]
+
+
+def save_idea(session: Session, data: dict, now: datetime | None = None) -> ActivityIdea:
+    now = now or _now()
+    row = _by_key(session, ActivityIdea, data) or ActivityIdea(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
+    text = _words(data.get("text"), 160)
+    if not text and not row.text:
+        raise ValueError("Say what the idea is")
+    row.text = text or row.text
+    if data.get("for_whom") in ("date", "kids"):
+        row.for_whom = data["for_whom"]
+    if data.get("setting") in ("indoor", "outdoor", "either"):
+        row.setting = data["setting"]
+    if "cost" in data:
+        row.cost = _int(data["cost"], 0, 3, 1)
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:1000].strip()
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def idea_json(row: ActivityIdea) -> dict:
+    return {"id": row.id, "client_id": row.client_id, "for_whom": row.for_whom, "text": row.text, "setting": row.setting,
+            "cost": row.cost, "notes": row.notes, "last_used": row.last_used.isoformat() if row.last_used else None}
+
+
+def _evening_words(day: date, today: date) -> str:
+    return "Tonight" if day == today else "Tomorrow night" if day == today + timedelta(days=1) else f"{day:%A} night" \
+        if (day - today).days < 7 else f"{day:%A %-d %b}"
+
+
+def book_date_night(session: Session, day: date | None = None, idea_key: str | None = None, now: datetime | None = None) -> Gathering:
+    """Marcus's own tap: a date night that evening. It becomes a ghost block he accepts in Navigation, and a planned
+    get-together with her (so 'It happened' counts it). The idea moves to the back of the queue."""
+    now = now or _now()
+    row = partner(session)
+    if row is None:
+        raise ValueError("Add her first")
+    if day is None:
+        upcoming = [g for g in date_nights(session, row) if g.status == "planned" and g.on and g.on >= _today(session, now)]
+        if upcoming:
+            return min(upcoming, key=lambda g: g.on)  # one's already booked (or this is a repeat)
+    day = day or best_evening(session, now)
+    if day is None:
+        raise ValueError("No free evening in the next ten days")
+    idea = session.get(ActivityIdea, int(idea_key)) if idea_key and str(idea_key).isdigit() else None
+    if idea is None and idea_key:
+        idea = session.exec(select(ActivityIdea).where(ActivityIdea.client_id == str(idea_key))).first()
+    title = f"Date night: {idea.text}" if idea else "Date night"
+    same = next((g for g in date_nights(session, row) if g.on == day and g.status == "planned"), None)
+    if same is not None:
+        return same  # a repeat from the offline queue
+    block = ProposedBlock(title=title[:240], start_at=_local(session, day, DATENIGHT_HOURS[0]), end_at=_local(session, day, DATENIGHT_HOURS[1]),
+                          reason=f"Date night with {row.name}.", created_by=_steward_name(session), room=ROOM, track="life",
+                          tags=DATENIGHT_TAG, source="rule:datenight")
+    session.add(block)
+    gathering = Gathering(title=title[:160], on=day, at_time=DATENIGHT_HOURS[0].strftime("%H:%M"), people=json.dumps([row.id]),
+                          status="planned", room=ROOM, tags=DATENIGHT_TAG, created_at=now, updated_at=now)
+    session.add(gathering)
+    if idea is not None:
+        idea.last_used, idea.updated_at = day, now
+        session.add(idea)
+    session.commit()
+    session.refresh(gathering)
+    return gathering
+
+
+def log_date_night(session: Session, now: datetime | None = None) -> Gathering:
+    """'We had one': a date night tonight, done. A planned one for today is ticked instead of adding another."""
+    now = now or _now()
+    row = partner(session)
+    if row is None:
+        raise ValueError("Add her first")
+    today = _today(session, now)
+    planned = next((g for g in date_nights(session, row) if g.on == today and g.status == "planned"), None)
+    if planned is not None:
+        return gathering_done(session, planned, now)
+    done = next((g for g in date_nights(session, row) if g.on == today and g.status == "done"), None)
+    if done is not None:
+        return done
+    gathering = Gathering(title="Date night", on=today, people=json.dumps([row.id]), status="done", room=ROOM,
+                          tags=DATENIGHT_TAG, created_at=now, updated_at=now)
+    session.add(gathering)
+    session.commit()
+    _touch_people(session, gathering, now)
+    session.refresh(gathering)
+    return gathering
+
+
+def weekend_day(session: Session, today: date) -> date:
+    """Her break day: the next Saturday or Sunday from tomorrow with nothing booked in the day, else next Saturday."""
+    for offset in range(1, 22):
+        day = today + timedelta(days=offset)
+        if day.isoweekday() in (6, 7) and not _busy(session, _local(session, day, BREAKDAY_HOURS[0]), _local(session, day, BREAKDAY_HOURS[1])):
+            return day
+    return today + timedelta(days=(6 - today.isoweekday()) % 7 or 7)
+
+
+def plan_break_day(session: Session, day: date | None = None, now: datetime | None = None) -> ProposedBlock:
+    """Marcus's own tap: a break day for her, as a ghost block he confirms in Navigation (he has the day covered)."""
+    now = now or _now()
+    row = partner(session)
+    if row is None:
+        raise ValueError("Add her first")
+    today = _today(session, now)
+    day = day or weekend_day(session, today)
+    zone = day_context.zone_for(session)
+    same = next((block for block in break_blocks(session) if _aware(block.start_at).astimezone(zone).date() == day), None)
+    if same is not None:
+        return same
+    block = ProposedBlock(title=f"Break day for {row.name}"[:240], start_at=_local(session, day, BREAKDAY_HOURS[0]),
+                          end_at=_local(session, day, BREAKDAY_HOURS[1]),
+                          reason=f"You've got the day covered so {row.name} gets a proper break.", created_by=_steward_name(session),
+                          room=ROOM, track="life", tags=BREAKDAY_TAG, source="rule:breakday")
+    session.add(block)
+    session.commit()
+    session.refresh(block)
+    return block
+
+
+def _steward_name(session: Session) -> str:
+    member = session.exec(select(CrewMember).where(CrewMember.seat == "steward", CrewMember.active.is_(True))).first()
+    return member.name if member else "Quarters"
+
+
+def partner_json(session: Session, today: date, now: datetime | None = None) -> dict:
+    row = partner(session)
+    evening = best_evening(session, now)
+    weather = weather_on(session, evening) if evening else None
+    found = {"person": None, "datenight": [{"days": d, "label": l} for d, l in DATENIGHT.items()],
+             "breaks": [{"days": d, "label": l} for d, l in BREAK.items()],
+             "ideas": [idea_json(idea) for idea in ideas(session, "date")]}
+    if row is None:
+        return found
+    last = last_date_night(session, row, today)
+    planned = sorted((g for g in date_nights(session, row) if g.status == "planned" and g.on and g.on >= today), key=lambda g: g.on)
+    due = date_night_due(session, row, today)
+    zone = day_context.zone_for(session)
+    upcoming_break = next((_aware(b.start_at).astimezone(zone).date() for b in break_blocks(session)
+                           if _aware(b.start_at).astimezone(zone).date() >= today), None)
+    past_breaks = [_aware(b.start_at).astimezone(zone).date() for b in break_blocks(session) if _aware(b.start_at).astimezone(zone).date() < today]
+    break_due = break_day_due(session, row, today)
+    found.update({
+        "person": person_json(session, row, today),
+        "datenight_days": row.datenight_days, "break_days": row.break_days,
+        "last_date": last.isoformat() if last else None,
+        "date_words": ("Last one " + ("today" if last == today else _soft(ago_words(last, today).replace("In touch ", "")))) if last else "No date night logged yet",
+        "date_due": bool(due and due <= today),
+        "planned": gathering_json(session, planned[0], today) if planned else None,
+        "evening": {"date": evening.isoformat(), "words": _evening_words(evening, today), "weather": weather_line(weather),
+                    "outdoor": outdoor_ok(weather)} if evening else None,
+        "picks": [idea_json(idea) for idea in pick_ideas(session, "date", evening)],
+        "break_planned": upcoming_break.isoformat() if upcoming_break else None,
+        "break_words": (f"Planned for {upcoming_break:%A %-d %b}" if upcoming_break else
+                        f"Last one {past_breaks[-1]:%-d %b}" if past_breaks else "No break day planned yet"),
+        "break_due": bool(break_due and break_due <= today),
+    })
+    return found
+
+
+def weather_line(summary: dict | None) -> str:
+    if not summary:
+        return "No forecast yet"
+    bits = [summary.get("label") or ""]
+    if summary.get("high") is not None:
+        bits.append(f"{summary['high']}°")
+    if summary.get("rain_chance"):
+        bits.append(f"{summary['rain_chance']}% rain")
+    return ", ".join(bit for bit in bits if bit)
+
+
+def partner_pressing(session: Session, today: date) -> list[dict]:
+    row = partner(session)
+    if row is None:
+        return []
+    found = []
+    due = date_night_due(session, row, today)
+    if due and due <= today:
+        last = last_date_night(session, row, today)
+        found.append({"key": f"datenight-{row.id}", "section": "partner", "kind": "datenight", "id": row.id,
+                      "title": "Plan a date night", "person": row.name, "due": due.isoformat(),
+                      "when": ("Last one " + _soft(ago_words(last, today).replace("In touch ", ""))) if last else DATENIGHT.get(row.datenight_days, ""),
+                      "overdue": False, "starts": due.isoformat()})
+    due = break_day_due(session, row, today)
+    if due and due <= today:
+        found.append({"key": f"breakday-{row.id}", "section": "partner", "kind": "breakday", "id": row.id,
+                      "title": f"Plan a break day for {row.name}", "person": "", "due": due.isoformat(),
+                      "when": BREAK.get(row.break_days, ""), "overdue": False, "starts": due.isoformat()})
+    return found
+
+
+def _partner_line(session: Session, today: date) -> str:
+    row = partner(session)
+    if row is None:
+        return ""
+    info = partner_json(session, today)
+    gifts = [gift.text for gift in gifts_for(session, row.id) if gift.status == "idea"]
+    return (f"His wife {row.name}: {_soft(info['date_words'])}; {_soft(info['break_words'])}; "
+            f"things she's mentioned: {', '.join(gifts[:10]) or 'none noted'}. ")

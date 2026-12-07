@@ -5,6 +5,8 @@ struct PersonEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var row: PersonRecord
     let catchup: [EveryChoice]
+    var datenight: [EveryChoice] = []  // his wife only
+    var breaks: [EveryChoice] = []
     let isNew: Bool
     let save: (PersonRecord) -> Void
     let inTouch: (PersonRecord) -> Void
@@ -14,10 +16,12 @@ struct PersonEditor: View {
     @State private var knowYear: Bool
     @State private var newGift = ""
 
-    init(row: PersonRecord, catchup: [EveryChoice], isNew: Bool, save: @escaping (PersonRecord) -> Void,
-         inTouch: @escaping (PersonRecord) -> Void, remove: @escaping (PersonRecord) -> Void) {
+    init(row: PersonRecord, catchup: [EveryChoice], datenight: [EveryChoice] = [], breaks: [EveryChoice] = [], isNew: Bool,
+         save: @escaping (PersonRecord) -> Void, inTouch: @escaping (PersonRecord) -> Void, remove: @escaping (PersonRecord) -> Void) {
         _row = State(initialValue: row)
         self.catchup = catchup
+        self.datenight = datenight
+        self.breaks = breaks
         self.isNew = isNew
         self.save = save
         self.inTouch = inTouch
@@ -38,11 +42,26 @@ struct PersonEditor: View {
                 Section {
                     TextField("Name", text: $row.name).textContentType(.name)
                     TextField("Brother, Mum, uni friend", text: $row.relationship)
-                    Picker("Circle", selection: $row.circle) {
-                        Text("Family").tag("family")
-                        Text("Friend").tag("friend")
+                    if !isPartner {
+                        Picker("Circle", selection: $row.circle) {
+                            Text("Family").tag("family")
+                            Text("Friend").tag("friend")
+                        }
                     }
                 }
+                if isPartner {
+                    Section {
+                        Picker("Date night", selection: Binding(get: { row.datenightDays ?? 0 }, set: { row.datenightDays = $0 })) {
+                            ForEach(Self.with(datenight, row.datenightDays ?? 0), id: \.days) { Text($0.label).tag($0.days) }
+                        }
+                        Picker("Her break day", selection: Binding(get: { row.breakDays ?? 0 }, set: { row.breakDays = $0 })) {
+                            ForEach(Self.with(breaks, row.breakDays ?? 0), id: \.days) { Text($0.label).tag($0.days) }
+                        }
+                    } footer: {
+                        Text("A gentle nudge when it's been longer than this. A break day is a day you've got covered so she can rest.")
+                    }
+                }
+                if !isPartner {
                 Section {
                     Picker("Catch up", selection: $row.catchupDays) {
                         ForEach(choices, id: \.days) { Text($0.label).tag($0.days) }
@@ -55,6 +74,7 @@ struct PersonEditor: View {
                     }
                 } footer: {
                     Text(isNew ? "A gentle nudge when it's been longer than this." : row.inTouch)
+                }
                 }
                 Section("Birthday") {
                     Toggle("Has a birthday here", isOn: $hasBirthday)
@@ -77,7 +97,7 @@ struct PersonEditor: View {
                             .labelStyle(.iconOnly).disabled(!filled(newGift))
                     }
                 } header: {
-                    Text("Gift ideas")
+                    Text(isPartner ? "Things she mentions" : "Gift ideas")
                 } footer: {
                     Text("Tap one when it's bought. Swipe to remove.")
                 }
@@ -88,7 +108,7 @@ struct PersonEditor: View {
                     Section { Button("Remove", role: .destructive) { remove(row); dismiss() } }
                 }
             }
-            .editorChrome(isNew ? "New person" : row.name, canSave: filled(row.name)) {
+            .editorChrome(isNew ? (isPartner ? "Your wife" : "New person") : row.name, canSave: filled(row.name)) {
                 addGift()
                 var out = row
                 out.name = out.name.trimmingCharacters(in: .whitespaces)
@@ -103,6 +123,12 @@ struct PersonEditor: View {
                 save(out)
             }
         }
+    }
+
+    private var isPartner: Bool { row.circle == "partner" }
+
+    static func with(_ choices: [EveryChoice], _ days: Int) -> [EveryChoice] {
+        choices.contains { $0.days == days } ? choices : choices + [EveryChoice(days: days, label: "Every \(days) days")]
     }
 
     private func addGift() {
