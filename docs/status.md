@@ -2,6 +2,16 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice A (Quarters: life admin and the pressing list) built
+
+- **The Quarters is open** (it switches on the first time, like the Gym, and seats Steward Hugo). It opens on **Pressing**, with a chip for **Life admin**; later slices add Home, People, Kids and Trips chips.
+- **Life admin:** renewals, appointments, enrolments and documents, each with who it's for, a due date, a "remind me" window and an optional repeat. Documents say where they're kept. Tap a row to edit; long-press for Done or Remove. Done rolls a yearly renewal to next year.
+- **Pressing:** everything inside its reminder window or overdue, with a Done button. The carousel shows "N things pressing". The top item can take a Bridge slot (Done there ticks it here). Hugo mentions new ones once, in the morning, inside the daily budget.
+- Server: `quarters.py`, table `adminitem` (migration 0044), routes `GET /api/v2/quarters`, `PUT /api/v2/quarters/admin`, `POST /api/v2/quarters/admin/{id}/done`, `DELETE /api/v2/quarters/admin/{id}`. Phone: `Rooms/Quarters/`. Decision D30.
+- Tests: backend 461 pass (the known date failure); iPhone 119 pass. Checked in the simulator: the Quarters opens with Hugo, adding "Car rego · Mazda" due today shows on Pressing, and Done rolled it to 7 Dec 2027.
+
+**Next:** Phase 5 slice B (Quarters: home).
+
 ## 2026-12-07: Gym plan editor (places, equipment, edits in the app) built
 
 - **Edit plan** (in the plan card): rename it, set days a week, pick where, and change each day: add, remove and reorder exercises; sets, reps, starting weight and rest; "Swap for" lists moves in the same pattern that the place can do. Add workout days or runs. Saves straight away (no card); the old version is kept.

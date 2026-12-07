@@ -13,7 +13,7 @@ from .backups import backup_database
 from .meetings import _as_utc, run_meeting
 from .models import CalendarEvent, CrewMember, DailyBriefing, Meeting, Nudge, NotificationSettings, Opportunity, Project, ProjectTask, ProactiveReview
 from .notifications import deliver_nudge, deliver_pending, settings_for, utcnow
-from . import applications, comms, crew_moments, crew_rhythm, kitchen, observatory, proactive, week_load, opportunity_intelligence, daily_briefings, schedule, weekly_review
+from . import applications, comms, crew_life, crew_moments, crew_rhythm, kitchen, observatory, proactive, quarters, week_load, opportunity_intelligence, daily_briefings, schedule, weekly_review
 
 log = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
@@ -262,6 +262,23 @@ async def scheduler_tick() -> None:
                 if nudge.id is not None:
                     new_nudge_ids.append(nudge.id)
                 count += 1
+        # The Steward (the Quarters): one morning mention of life admin that starts pressing today, inside the budget.
+        if local_now.hour >= 8 and count < settings.max_per_day and not crew_quiet:
+            key = f"quarters-pressing-{local_today.isoformat()}"
+            fresh = quarters.starting_today(session, local_today)
+            if fresh and session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
+                steward = session.exec(select(CrewMember).where(CrewMember.seat == "steward", CrewMember.active.is_(True))).first()
+                if steward is not None:
+                    names = ", ".join(f"{row['title']} ({row['when'].lower()})" for row in fresh[:3])
+                    message = f"On the list now: {names}. It's in the Quarters when you're ready."
+                    nudge = Nudge(title=f"{steward.name}: life admin", message=message, kind="follow_up", source_key=key,
+                                  room="quarters", crew_member_id=steward.id, source=f"crew:{steward.name}")
+                    session.add(nudge)
+                    crew_life.post_crew_message(session, steward, message, kind="follow_up")
+                    session.flush()
+                    if nudge.id is not None:
+                        new_nudge_ids.append(nudge.id)
+                    count += 1
         if local_now.hour >= 10 and count < settings.max_per_day and not crew_quiet:
             for nudge in proactive.follow_ups(session, local_today, budget=min(2, settings.max_per_day - count)):
                 if nudge.id is not None:

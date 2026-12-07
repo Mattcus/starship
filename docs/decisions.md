@@ -153,3 +153,11 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **When swaps happen:** when he saves the plan, when he changes a place's kit (the plan follows), and for "Today at Home", which fits only today's workout and leaves the plan as it is.
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
+
+### D30 — 2026-12-07 · The Quarters: life admin and the pressing list
+- **Sections, one at a time.** The Quarters opens on "Pressing" with chips for each section (Life admin now; home, people, kids and trips as later slices land), so the room never shows everything at once.
+- **Life admin** is renewals, appointments, enrolments and documents. Each has a due date (a document's is optional, an expiry), how far ahead to warn (a month for renewals, two days for appointments, three weeks for enrolments by default), and an optional repeat in months. A document records where it's kept, never the document itself.
+- **Done rolls a repeating renewal on** by its repeat (paid early still counts for this round); anything else is finished. Remove hides a row.
+- **The pressing list** is everything whose warning window has started or that is overdue, most urgent first. Later slices add their own items to it.
+- **Budget, not noise.** Only the top pressing item is offered to the Bridge, where the Bridge's own scoring decides if it shows; "Done" there ticks it in the Quarters. Steward Hugo mentions things once, on the morning they start pressing or fall due, inside the daily notification budget and never in quiet hours or calm mode.
+- **No AI.** Plain rules run all of it. Hugo can see the list in chat (read only); Marcus makes every change himself.

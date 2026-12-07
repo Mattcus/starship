@@ -19,7 +19,7 @@ from sqlmodel import Session
 
 from . import quests, schedule
 from .db import engine, init_db
-from . import calendar_service, comms, crew_seats, gym, kitchen, observatory, vault, wardrobe, opportunity_intelligence, rooms, runtime, scheduler, tools
+from . import calendar_service, comms, crew_seats, gym, kitchen, observatory, quarters, vault, wardrobe, opportunity_intelligence, rooms, runtime, scheduler, tools
 from .api import v2 as api_v2
 from .api import auth, calendar, career, chat, crew, execution, inbox, opportunities, progress, projects, quests as quest_routes, today, rhythm
 # Re-exported for callers and tests that use these helpers through app.main.
@@ -49,6 +49,7 @@ async def lifespan(_: FastAPI):
         observatory.seed(session)  # and the Observatory (Phase 4)
         kitchen.seed(session)  # and the Kitchen (Phase 4, slice D)
         gym.seed(session)  # and the Gym (Phase 4, slice F)
+        quarters.seed(session)  # and the Quarters (Phase 5)
         crew_seats.fill(session)  # every room that is on has its crew member
     if not runtime.preview_mode():
         scheduler.start_scheduler()

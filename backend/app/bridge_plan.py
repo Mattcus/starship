@@ -152,6 +152,11 @@ def candidates(session: Session, today: date) -> list[dict]:
     found += vault.chase_candidates(session, today)
     found += paid_work.bridge_candidates(session, today)
     try:
+        from . import quarters
+        found += quarters.bridge_candidates(session, today)
+    except Exception:  # life admin must never stop the Bridge
+        pass
+    try:
         from . import outfits
         found += outfits.bridge_candidates(session, today)
     except Exception:  # the outfit card is a nice-to-have; it must never stop the Bridge
