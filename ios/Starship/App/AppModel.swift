@@ -626,6 +626,25 @@ final class AppModel {
         return try APIClient.decoder.decode([QuietenedKind].self, from: try await api.data("api/v2/suggestions/quietened/\(kind.key)", method: "DELETE"))
     }
 
+    // MARK: Evening wrap and Sunday planning (catch-up slice B): queued, so they work offline
+
+    /// "Not tonight" on the evening card.
+    func hideEvening() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/evening/hide", body: nil))
+        await flushQueue()
+    }
+
+    /// The week's focus goals and/or how last week felt.
+    func saveWeekPlan(_ change: WeekPlanChange) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/week-plan", body: Self.encode(change)))
+        await flushQueue()
+    }
+
+    func lockWeekPlan(_ weekStart: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/week-plan/\(weekStart)/lock", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Backups
 
     func backupStatus() async throws -> BackupStatus {

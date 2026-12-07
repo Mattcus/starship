@@ -12,7 +12,7 @@
 1. Every top-three suggestion on the Bridge carries a one-line reason, built by rules from what scored it: the day type, the track, a due date, goal priority, how he's answered that kind before. Hidden until he taps the small info button (or long-presses).
 2. **Not relevant** joins Done / Later / Skip. Three "not relevant" on the same kind of suggestion on the same kind of day stops that kind on that kind of day. He can see what's been quietened and bring it back (Settings).
 
-### B. Evening wrap and Sunday planning (design §6)
+### B. Evening wrap and Sunday planning (design §6) — built (D41)
 1. **Evening wrap** on the Bridge after 7 pm: what got done today (missions, habits, workouts, wins), tomorrow at a glance (day type, first event, the top mission), and a wind-down line. A card, never a notification.
 2. **Sunday planning** (about ten minutes, led by Navigator): look back (wins, what slipped, energy), pick the week's focus (one or two goals), go through the week's ghost blocks (accept, move, skip), what's coming up (events, deadlines, birthdays, bills, invoices, the Scout's picks), and lock it in. The focus goals score higher on the Bridge all week. Offered on Sundays from the Bridge; can be opened any day.
 

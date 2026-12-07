@@ -237,7 +237,19 @@ def _bridge(session: Session) -> dict:
         trophies = rewards.bridge_line(session)
     except Exception:  # rewards are a nice-to-have on the Bridge
         trophies = None
+    try:
+        from ... import evening
+        wrap = evening.wrap(session, moment)
+    except Exception:  # the evening wrap is a nice-to-have; it must never stop the Bridge
+        wrap = None
+    try:
+        from ... import week_plan
+        week = week_plan.bridge_line(session, today)
+    except Exception:  # Sunday planning is a nice-to-have on the Bridge
+        week = None
     return {
+        "evening": wrap,
+        "week_plan": week,
         "trophies": trophies,
         "date": today.isoformat(),
         "context": context,

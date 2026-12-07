@@ -102,6 +102,10 @@ struct BridgeView: View {
                     await app.wear(pick.itemIds, date: outfit.date, source: pick.saved == nil ? "pick" : "saved", outfitId: pick.saved?.id)
                     await afterWrite()
                 }
+            },
+            hideEvening: {
+                withAnimation(.snappy) { loader.update { $0.evening = nil } }
+                Task { await app.hideEvening() }
             })
     }
 }
@@ -116,6 +120,7 @@ struct BridgeActions {
     var inboxToMission: (InboxEntry, ProjectRef) -> Void = { _, _ in }
     var tickHabit: (HabitRow) -> Void = { _ in }
     var wearOutfit: (BridgeOutfit) -> Void = { _ in }
+    var hideEvening: () -> Void = {}
 }
 
 struct BridgeContent: View {
@@ -149,6 +154,14 @@ struct BridgeContent: View {
                 }
             }
 
+            if let wrap = bridge.evening {
+                EveningCard(wrap: wrap, hide: actions.hideEvening)
+            }
+
+            if let week = bridge.weekPlan, week.offer {
+                WeekPlanEntry(line: week)
+            }
+
             if let top = bridge.topThree {
                 TopThreeCard(items: top, answer: actions.answer)
             }
@@ -167,6 +180,10 @@ struct BridgeContent: View {
                     }
                 }
                 .buttonStyle(.plain)
+            }
+
+            if let week = bridge.weekPlan, !week.offer {
+                WeekPlanEntry(line: week)
             }
 
             if bridge.now.nextEvent != nil || !(bridge.upNext ?? []).isEmpty {

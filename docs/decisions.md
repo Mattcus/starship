@@ -154,6 +154,12 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D41 — 2026-12-08 · Evening wrap and Sunday planning
+- **Evening wrap** on the Bridge from 7 pm: what got done today (from the captain's log, plus habits kept, six shown and the rest counted), tomorrow (day type, first event that isn't the day job, a reminder or a routine, and the top mission), and the wind-down line from his day segments. A card, never a notification. "Not tonight" hides it until tomorrow.
+- **Sunday planning** with Nova (the Navigator), five steps: look back (last 7 days' wins, what slipped, energy 1–5), focus (one or two active goals), blocks (the week's suggested blocks: accept, move, skip, or suggest some), coming up (events, deadlines, birthdays, bills, unpaid invoices, the Scout's picks; mid-week it starts from today), and lock in. Offered as a big card on Sundays (for the week ahead); any other day it's a small row on the Bridge that opens this week's plan. All plain rules, no AI.
+- **Focus goals score higher on the Bridge** all week: missions in a focus goal's quest get +20 (times the day's weight) and the reason "this week's focus: …". Warnings are never boosted.
+- Server: new table `weekplan` (migration 0054); `GET/PUT /api/v2/week-plan`, `POST /api/v2/week-plan/{monday}/lock`, `POST /api/v2/evening/hide`. The Bridge payload gains `evening` and `week_plan`.
+
 ### D40 — 2026-12-08 · "Why am I seeing this?" and "Not relevant"
 - **Every top-three row carries a reason**, built by plain rules from what scored it: the day type and its boost, the kind (hero quest step, next mission, day job, commitment, inbox), a due date, and how he's answered that kind before ("you usually do these", "you've passed on a few like this"). Hidden until he taps the small info button or long-presses.
 - **Not relevant** joins Done / Later / Skip. It holds that row for a week and counts as a skip for scoring. Three on the same kind on the same kind of day (office, work from home, day off…) quietens that kind on that kind of day only.

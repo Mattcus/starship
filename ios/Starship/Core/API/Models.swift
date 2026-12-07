@@ -162,6 +162,9 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     var calm: CalmState?
     // Phase 5 slice I: the trophy room button.
     var trophies: BridgeTrophies?
+    // Catch-up slice B: the evening wrap (from 7 pm) and Sunday planning.
+    var evening: EveningWrap?
+    var weekPlan: WeekPlanLine?
 }
 
 /// One of the Bridge's top three: what to do now, scored by rules on the server.
