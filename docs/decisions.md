@@ -154,6 +154,15 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D31 — 2026-12-07 · The Quarters: home
+- **A Home chip** sits between Pressing and Life admin, with five cards: Jobs, Shopping, Projects, Wishlist, and Warranties and manuals.
+- **Jobs repeat by days** (every week, fortnight, month, 3 months, 6 months, year, or any number). Done rolls the next date on from when it was due, past today, and records the day it was done. A job joins the pressing list a set number of days ahead (default: on the day).
+- **Bin night:** a job marked "the evening before" shows on the Bridge from 4 pm the day before ("Bins out tonight"); Done there rolls it. Hugo's morning nudge leaves jobs out, so bins never become a notification.
+- **Warranties** join the pressing list in the 30 days before cover ends; they have no Done, only edit or remove. Links point to a manual or receipt; no files are stored.
+- **Wishlist → savings goal:** "Save for it" makes one Vault goal ("Save for X", the price as the target) and links it; a wish needs a price first. Wishes carry `for_person` so his wife's wishlist (slice D) uses the same table.
+- **Shopping is one list:** house lines live in the Quarters; the Kitchen's grocery lines show under "Groceries" and tick through the Kitchen, so there is still one grocery list.
+- **No AI.** Plain rules; Hugo can read home jobs and projects in chat.
+
 ### D30 — 2026-12-07 · The Quarters: life admin and the pressing list
 - **Sections, one at a time.** The Quarters opens on "Pressing" with chips for each section (Life admin now; home, people, kids and trips as later slices land), so the room never shows everything at once.
 - **Life admin** is renewals, appointments, enrolments and documents. Each has a due date (a document's is optional, an expiry), how far ahead to warn (a month for renewals, two days for appointments, three weeks for enrolments by default), and an optional repeat in months. A document records where it's kept, never the document itself.

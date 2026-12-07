@@ -17,6 +17,12 @@ struct QuartersRoomView: View {
                     switch section {
                     case .pressing: pressingCard(screen)
                     case .admin: adminSection(screen)
+                    case .home:
+                        if let home = screen.home {
+                            QuartersHomeView(loader: loader, home: home)
+                        } else {
+                            Card { Text("Pull down to load the home section.").foregroundStyle(Theme.Palette.textSecondary) }
+                        }
                     }
                 } else if let message = loader.errorMessage {
                     Card { Text(message).foregroundStyle(Theme.Palette.textSecondary) }
@@ -65,21 +71,29 @@ struct QuartersRoomView: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionTitle(text: "Pressing")
                 if screen.pressing.isEmpty {
-                    Text(screen.admin.isEmpty ? "Nothing here yet. Add renewals, appointments and documents in Life admin."
+                    Text(screen.admin.isEmpty && (screen.home?.jobs.isEmpty ?? true) ? "Nothing here yet. Add home jobs in Home, and renewals, appointments and documents in Life admin."
                                               : "Nothing pressing. Enjoy it.")
                         .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary)
-                    if screen.admin.isEmpty {
-                        Button("Go to Life admin") { section = .admin }.font(Theme.Font.bodyStrong).tint(Theme.Palette.accent)
+                    if screen.admin.isEmpty && (screen.home?.jobs.isEmpty ?? true) {
+                        HStack(spacing: Theme.Space.m) {
+                            Button("Go to Home") { section = .home }
+                            Button("Go to Life admin") { section = .admin }
+                        }
+                        .font(Theme.Font.bodyStrong).tint(Theme.Palette.accent)
                     }
                 }
                 ForEach(screen.pressing) { item in
                     HStack(alignment: .top, spacing: Theme.Space.s) {
-                        Image(systemName: AdminRow.symbol(item.kind))
+                        Image(systemName: item.kind == "job" ? "wrench.and.screwdriver.fill" : item.kind == "warranty" ? "shield.lefthalf.filled" : AdminRow.symbol(item.kind))
                             .foregroundStyle(item.overdue ? Theme.Palette.badge : Theme.Palette.accent)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             Button {
-                                if let row = screen.admin.first(where: { $0.id == item.id }) { editing = row }
+                                if item.section == "home" {
+                                    section = .home
+                                } else if let row = screen.admin.first(where: { $0.id == item.id }) {
+                                    editing = row
+                                }
                             } label: {
                                 Text(item.title).font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
                                     .multilineTextAlignment(.leading)
@@ -90,7 +104,8 @@ struct QuartersRoomView: View {
                                 .foregroundStyle(item.overdue ? Theme.Palette.badge : Theme.Palette.textSecondary)
                         }
                         Spacer()
-                        Button { done(item.id.description) } label: {
+                        if item.kind != "warranty" {
+                        Button { pressingDone(item) } label: {
                             Label("Done", systemImage: "checkmark")
                                 .font(Theme.Font.caption)
                                 .padding(.horizontal, 10).padding(.vertical, 6)
@@ -99,6 +114,7 @@ struct QuartersRoomView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Done: \(item.title)")
+                        }
                     }
                 }
             }
@@ -167,6 +183,18 @@ struct QuartersRoomView: View {
         Task { await app.adminDone(key); settle() }
     }
 
+    private func pressingDone(_ item: PressingItem) {
+        guard item.section == "home" else { return done(String(item.id)) }
+        loader.update { screen in
+            screen.pressing.removeAll { $0.key == item.key }
+            if let index = screen.home?.jobs.firstIndex(where: { $0.id == item.id }) {
+                screen.home?.jobs[index].pressing = false
+                screen.home?.jobs[index].when = ""
+            }
+        }
+        Task { await app.homeJobDone(String(item.id)); settle() }
+    }
+
     private func remove(_ row: AdminRecord) {
         loader.update { screen in
             screen.admin.removeAll { $0.key == row.key }
@@ -181,17 +209,19 @@ struct QuartersRoomView: View {
 }
 
 enum QuartersSection: String, CaseIterable, Identifiable {
-    case pressing, admin
+    case pressing, home, admin
     var id: String { rawValue }
     var title: String {
         switch self {
         case .pressing: "Pressing"
+        case .home: "Home"
         case .admin: "Life admin"
         }
     }
     var symbol: String {
         switch self {
         case .pressing: "exclamationmark.circle"
+        case .home: "house"
         case .admin: "doc.text"
         }
     }

@@ -1215,3 +1215,91 @@ class AdminItem(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class HomeJob(Placed, table=True):
+    """A repeating job around the house (Phase 5, slice B): bins, mowing, filters, gutters, smoke alarms.
+    `next_due` rolls on by `every_days` when he marks it done, keeping its rhythm. `evening_before` shows it on the
+    Bridge the evening before it's due (bin night). A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=160)
+    every_days: int = 7
+    next_due: Optional[date] = Field(default=None, index=True)
+    last_done: Optional[date] = None
+    warn_days: int = 0
+    evening_before: bool = False
+    notes: str = Field(default="", max_length=1000)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class HomeProject(Placed, table=True):
+    """A renovation or furniture project (Phase 5, slice B) with a few steps. `steps` is JSON: [{text, done}].
+    `status` is open or done. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=160)
+    steps: str = "[]"
+    budget_cents: Optional[int] = None
+    notes: str = Field(default="", max_length=1000)
+    status: str = Field(default="open", index=True)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class WishItem(Placed, table=True):
+    """Something wanted (Phase 5): for the house (`for_person` "home") or remembered for someone (slice D, "wife").
+    A price can become a savings goal on the Bridge (`goal_id`). `status` is wanted, got or removed (hidden)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=160)
+    for_person: str = Field(default="home", index=True, max_length=60)
+    price_cents: Optional[int] = None
+    link: str = Field(default="", max_length=500)
+    notes: str = Field(default="", max_length=1000)
+    goal_id: Optional[int] = None
+    status: str = Field(default="wanted", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class Warranty(Placed, table=True):
+    """A warranty or manual (Phase 5, slice B): the item, where and when it was bought, when cover ends, and a link
+    to the manual or receipt. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    item: str = Field(default="", max_length=160)
+    bought_at: str = Field(default="", max_length=160)
+    bought_on: Optional[date] = None
+    ends_on: Optional[date] = Field(default=None, index=True)
+    link: str = Field(default="", max_length=500)
+    notes: str = Field(default="", max_length=1000)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class ShoppingItem(Placed, table=True):
+    """One line on the house shopping list (Phase 5, slice B): hardware, cleaning, bits for a project. Groceries stay
+    in the Kitchen's list and show alongside. Clearing hides, never deletes."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    name: str = Field(default="", max_length=200)
+    amount: str = Field(default="", max_length=60)
+    ticked: bool = False
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

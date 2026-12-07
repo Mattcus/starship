@@ -191,6 +191,14 @@ Migration 0043. Somewhere Marcus trains: `key` (made on the phone so it works of
 ### `adminitem` (Phase 5, slice A)
 Migration 0044. Life admin in the Quarters: `kind` (renewal, appointment, enrolment, document), `title`, `person` (who or what it's for), `due` (optional for a document), `due_time` (HH:MM, appointments), `warn_days` (how far ahead it joins the pressing list), `repeat_months` (0 = once), `place` (where an appointment is), `kept_at` (where a document is kept), `cost_cents`, `notes`, `status` (open or done), `done_on`, `archived` (Remove hides it), `client_id`, `created_at`, `updated_at`, plus the shared fields.
 
+### Quarters home tables (Phase 5, slice B)
+Migration 0045. All carry `client_id`, `created_at`, `updated_at` and the shared fields.
+- `homejob`: `title`, `every_days`, `next_due`, `last_done`, `warn_days`, `evening_before` (shows on the Bridge from 4 pm the day before), `notes`, `archived`.
+- `homeproject`: `title`, `steps` (JSON list of `{text, done}`), `budget_cents`, `notes`, `status` (open or done), `archived`.
+- `wishitem`: `title`, `for_person` (`home` now; `wife` in slice D), `price_cents`, `link`, `notes`, `goal_id` (the Vault savings goal, once made), `status` (wanted, got, removed).
+- `warranty`: `item`, `bought_at`, `bought_on`, `ends_on`, `link` (manual or receipt), `notes`, `archived`.
+- `shoppingitem`: house shopping lines: `name`, `amount`, `ticked`, `archived`. The Kitchen's grocery lines stay in their own table.
+
 `goal.tracks` gained `workouts_week` (slice G): current value = workouts done this Monday-to-Sunday week.
 
 The Kitchen gauge now says where "burnt" came from (`burnt_from`: health or gym).

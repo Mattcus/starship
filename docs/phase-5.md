@@ -22,7 +22,7 @@
 1. **Life admin:** renewals (car rego, insurance, licence, passports) with due dates and how far ahead to warn; medical and dental appointments; enrolments; a list of important documents (what and where it's kept, never the document itself unless he adds a photo).
 2. **The pressing list:** anything due soon or overdue from the Quarters, in one list. The top item can take a Bridge slot, inside the suggestion budget.
 
-### B. Quarters: home
+### B. Quarters: home — built 2026-12-07 (D31)
 3. **Maintenance schedule:** repeating jobs (bin night, mowing, filters, gutters, smoke alarms) with "done" that rolls the next date on. Bin night can show on the Bridge the evening before.
 4. **Projects and wishlist:** renovation and furniture projects with a few steps each, and a wishlist with prices (can feed a Vault savings goal).
 5. **Warranties and manuals:** item, where bought, warranty end, and a photo or link.
