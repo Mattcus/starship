@@ -1471,3 +1471,59 @@ class TripItem(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class RecItem(Placed, table=True):
+    """Something on the Rec Room list (Phase 5, slice G): a show, film, game, book or podcast, added by hand.
+    `status` is want (the list), playing (now playing), done (history) or dropped. Progress is season and episode,
+    a percent, or a chapter, whichever fits. `minutes` is a sitting: an episode, the film, a game session, a chapter.
+    `effort` is easy or focused. `genres` and `people` are JSON lists (from TMDB/RAWG once linked, or typed).
+    `external` is "tmdb:movie:603", "tmdb:tv:1396" or "rawg:3498" once linked; only the title and that id are ever sent out."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    kind: str = Field(default="show", index=True, max_length=20)
+    title: str = Field(default="", max_length=200)
+    status: str = Field(default="want", index=True, max_length=20)
+    minutes: Optional[int] = None
+    episodes: Optional[int] = None
+    season: Optional[int] = None
+    episode: Optional[int] = None
+    percent: Optional[int] = None
+    chapter: str = Field(default="", max_length=80)
+    effort: str = Field(default="easy", max_length=10)
+    rating: Optional[int] = None
+    genres: str = "[]"
+    people: str = "[]"
+    year: Optional[int] = None
+    external: str = Field(default="", index=True, max_length=60)
+    started_on: Optional[date] = None
+    finished_on: Optional[date] = None
+    notes: str = Field(default="", max_length=1000)
+    sort: int = 0
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class ReleaseWatch(Placed, table=True):
+    """A release or recommendation the ship found (Phase 5, slice G), cached from TMDB or RAWG once a day.
+    `shelf` is coming (a new film, season or game) or like (something existing he might like). `state` is new, added
+    (now on his list) or not_for_me (remembered, never shown again). `reason` says why it's here in plain words."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    external: str = Field(default="", index=True, max_length=60)
+    kind: str = Field(default="film", max_length=20)
+    title: str = Field(default="", max_length=200)
+    shelf: str = Field(default="like", index=True, max_length=10)
+    release_on: Optional[date] = None
+    reason: str = Field(default="", max_length=200)
+    genres: str = "[]"
+    year: Optional[int] = None
+    minutes: Optional[int] = None
+    state: str = Field(default="new", index=True, max_length=20)
+    checked_at: datetime = Field(default_factory=now_utc)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "rule:releases"

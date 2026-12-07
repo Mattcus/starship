@@ -233,6 +233,11 @@ Migration 0049.
 - `tripitem`: `client_id`, `trip_id` (none = his usual packing list), `kind` (booking, packing, itinerary), `title`, `done`, `on`, `at_time`, `end_time`, `place`, `cost_cents`, `ref`, `notes`, `sort`, `block_id` (the itinerary's ghost block), `archived`, plus timestamps and the shared fields.
 - Itinerary ghost blocks are `proposedblock` rows with `tags` "trip" and `source` "rule:trip".
 
+### Rec Room (Phase 5, slice G)
+Migration 0050.
+- `recitem`: `client_id`, `kind` (show, film, game, book, podcast), `title`, `status` (want, playing, done, dropped), `minutes` (a sitting), `episodes` (a season), `season`, `episode`, `percent`, `chapter`, `effort` (easy, focused), `rating` (1–5), `genres` (JSON: names he typed, or `{id, name}` from TMDB/RAWG), `people` (JSON, unused yet), `year`, `external` ("tmdb:movie:603", "tmdb:tv:1396", "rawg:3498"), `started_on`, `finished_on`, `notes`, `sort`, `archived`, plus timestamps and the shared fields.
+- `releasewatch`: what the tracker found. `external` (a season is "tmdb:tv:<id>:s<n>"), `kind`, `title`, `shelf` (coming, like), `release_on`, `reason`, `genres`, `year`, `minutes`, `state` (new, added, not_for_me), `checked_at`, plus timestamps and the shared fields; `source` "rule:releases".
+
 ## 4. Deriving `room` and `track` for existing rows
 
 Run once as a migration (dry run first, prints counts, writes nothing):

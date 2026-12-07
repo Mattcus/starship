@@ -423,3 +423,7 @@ def reschedule_backup(timezone_name: str) -> None:
     from .weather import morning_job
     scheduler.add_job(morning_job, CronTrigger(hour=5, minute=30, timezone=backup_timezone),
                       id="weather-morning", replace_existing=True)
+    from .rec import releases_job
+    # The Rec Room's release tracker, once a day (only with Marcus's own TMDB/RAWG keys).
+    scheduler.add_job(releases_job, CronTrigger(hour=6, minute=15, timezone=backup_timezone),
+                      id="rec-releases", replace_existing=True)
