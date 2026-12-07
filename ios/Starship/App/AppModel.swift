@@ -929,6 +929,18 @@ final class AppModel {
     // MARK: Quarters (Phase 5, slice C): family and friends
 
     /// "In touch today", "sorted for this year" or "it happened": `kind` is people, dates or gatherings.
+    /// Book a date night (`day` and `idea` optional), log one ("we had one"), or plan her a break day.
+    func bookDateNight(day: String?, idea: String?, done: Bool = false) async {
+        struct Body: Encodable { let day: String?; let idea: String?; let done: Bool }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/partner/date-night", body: Self.encode(Body(day: day, idea: idea, done: done))))
+        await flushQueue()
+    }
+
+    func planBreakDay() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/partner/break-day", body: Self.encode([String: String]())))
+        await flushQueue()
+    }
+
     func quartersTick(_ kind: String, _ key: String) async {
         let action = kind == "people" ? "in-touch" : "done"
         enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/\(kind)/\(key)/\(action)", body: nil))

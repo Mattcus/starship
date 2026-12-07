@@ -23,6 +23,13 @@ struct QuartersRoomView: View {
                         } else {
                             Card { Text("Pull down to load family and friends.").foregroundStyle(Theme.Palette.textSecondary) }
                         }
+                    case .partner:
+                        if let partner = screen.partner {
+                            QuartersPartnerView(loader: loader, partner: partner, dates: screen.people?.dates ?? [],
+                                                catchup: screen.people?.catchup ?? [])
+                        } else {
+                            Card { Text("Pull down to load date nights.").foregroundStyle(Theme.Palette.textSecondary) }
+                        }
                     case .home:
                         if let home = screen.home {
                             QuartersHomeView(loader: loader, home: home)
@@ -59,7 +66,7 @@ struct QuartersRoomView: View {
             HStack(spacing: Theme.Space.s) {
                 ForEach(QuartersSection.allCases) { item in
                     Button { section = item } label: {
-                        Label(item.title, systemImage: item.symbol)
+                        Label(item == .partner ? loader.value?.partner?.person?.name ?? item.title : item.title, systemImage: item.symbol)
                             .font(Theme.Font.caption)
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .foregroundStyle(section == item ? Theme.Palette.background : Theme.Palette.textPrimary)
@@ -100,6 +107,8 @@ struct QuartersRoomView: View {
                                     section = .home
                                 } else if item.section == "people" {
                                     section = .people
+                                } else if item.section == "partner" {
+                                    section = .partner
                                 } else if let row = screen.admin.first(where: { $0.id == item.id }) {
                                     editing = row
                                 }
@@ -198,6 +207,8 @@ struct QuartersRoomView: View {
         case "warranty": "shield.lefthalf.filled"
         case "catchup": "person.fill"
         case "gathering": "fork.knife"
+        case "datenight": "heart.fill"
+        case "breakday": "sun.max.fill"
         case "birthday", "anniversary", "other": QuartersPeopleView.symbol(item.kind)
         default: AdminRow.symbol(item.kind)
         }
@@ -205,6 +216,7 @@ struct QuartersRoomView: View {
 
     private func pressingDone(_ item: PressingItem) {
         if item.section == "people" { return peopleDone(item) }
+        if item.section == "partner" { return partnerDone(item) }
         guard item.section == "home" else { return done(String(item.id)) }
         loader.update { screen in
             screen.pressing.removeAll { $0.key == item.key }
@@ -233,6 +245,24 @@ struct QuartersRoomView: View {
         Task { await app.quartersTick(kind, String(item.id)); settle() }
     }
 
+    /// Done from Pressing for her: a date night happened today, or a break day is planned on the next free weekend day.
+    private func partnerDone(_ item: PressingItem) {
+        loader.update { screen in
+            screen.pressing.removeAll { $0.key == item.key }
+            if item.kind == "datenight" {
+                screen.partner?.dateDue = false
+                screen.partner?.dateWords = "Last one today"
+            } else {
+                screen.partner?.breakDue = false
+                screen.partner?.breakWords = "Planning it…"
+            }
+        }
+        Task {
+            if item.kind == "datenight" { await app.bookDateNight(day: nil, idea: nil, done: true) } else { await app.planBreakDay() }
+            settle()
+        }
+    }
+
     private func remove(_ row: AdminRecord) {
         loader.update { screen in
             screen.admin.removeAll { $0.key == row.key }
@@ -247,12 +277,13 @@ struct QuartersRoomView: View {
 }
 
 enum QuartersSection: String, CaseIterable, Identifiable {
-    case pressing, home, people, admin
+    case pressing, home, people, partner, admin
     var id: String { rawValue }
     var title: String {
         switch self {
         case .pressing: "Pressing"
         case .people: "People"
+        case .partner: "Date night"
         case .home: "Home"
         case .admin: "Life admin"
         }
@@ -262,6 +293,7 @@ enum QuartersSection: String, CaseIterable, Identifiable {
         case .pressing: "exclamationmark.circle"
         case .home: "house"
         case .people: "person.2"
+        case .partner: "heart"
         case .admin: "doc.text"
         }
     }

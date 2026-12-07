@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ... import quarters
-from ...models import AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Person, ShoppingItem, Warranty, WishItem
+from ...models import ActivityIdea, AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Person, ShoppingItem, Warranty, WishItem
 from ..common import session_dep
 from .auth import require_device
 
@@ -184,7 +184,7 @@ def save_warranty(body: WarrantyIn, session: Session = Depends(session_dep)) -> 
 def remove_home(kind: str, key: str, session: Session = Depends(session_dep)) -> dict:
     """Hide a job, project, wish, warranty, person, date or get-together. Safe to repeat."""
     model = {"jobs": HomeJob, "projects": HomeProject, "wishes": WishItem, "warranties": Warranty,
-             "people": Person, "dates": KeyDate, "gatherings": Gathering}.get(kind)
+             "people": Person, "dates": KeyDate, "gatherings": Gathering, "ideas": ActivityIdea}.get(kind)
     if model is None:
         raise HTTPException(404, "Not found")
     row = _find(session, model, key)
@@ -248,6 +248,8 @@ class PersonIn(BaseModel):
     circle: str = "family"
     relationship: str = Field(default="", max_length=60)
     catchup_days: int = 0
+    datenight_days: int | None = None  # his wife only
+    break_days: int | None = None  # his wife only
     notes: str = Field(default="", max_length=1000)
     birthday: BirthdayIn | None = None
     gifts: list[GiftIn] = []
@@ -325,3 +327,51 @@ def save_gathering(body: GatheringIn, session: Session = Depends(session_dep)) -
 def gathering_done(key: str, session: Session = Depends(session_dep)) -> dict:
     row = quarters.gathering_done(session, _found(session, Gathering, key))
     return quarters.gathering_json(session, row, quarters._today(session))
+
+
+# ---------------------------------------------------------------- slice D: his wife
+
+class IdeaIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    for_whom: str = "date"
+    text: str = Field(default="", max_length=160)
+    setting: str = "either"
+    cost: int = 1
+    notes: str = Field(default="", max_length=1000)
+
+
+class DateNightIn(BaseModel):
+    day: str | None = None  # an evening; the best free one if left out
+    idea: str | int | None = None  # an idea's id or client_id
+    done: bool = False  # "we had one tonight"
+
+
+class BreakDayIn(BaseModel):
+    day: str | None = None
+
+
+@router.put("/api/v2/quarters/ideas")
+def save_idea(body: IdeaIn, session: Session = Depends(session_dep)) -> dict:
+    return quarters.idea_json(_save(quarters.save_idea, session, body))
+
+
+@router.post("/api/v2/quarters/partner/date-night")
+def date_night(body: DateNightIn, session: Session = Depends(session_dep)) -> dict:
+    try:
+        if body.done:
+            row = quarters.log_date_night(session)
+        else:
+            row = quarters.book_date_night(session, quarters._date(body.day), str(body.idea) if body.idea is not None else None)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return quarters.gathering_json(session, row, quarters._today(session))
+
+
+@router.post("/api/v2/quarters/partner/break-day")
+def break_day(body: BreakDayIn, session: Session = Depends(session_dep)) -> dict:
+    try:
+        block = quarters.plan_break_day(session, quarters._date(body.day))
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return {"id": block.id, "title": block.title, "start_at": block.start_at.isoformat(), "status": block.status}

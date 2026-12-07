@@ -154,6 +154,16 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D33 — 2026-12-07 · The Quarters: his wife
+- **One of her.** She is a `person` with circle `partner`; there is only ever one (adding her again updates the same row). She has her own chip (her name) instead of sitting in Family or Friends, and no catch-up rhythm.
+- **Date nights on a rhythm** (weekly to monthly, fortnightly by default). A date night is a get-together tagged `datenight` with her in it. When it's been longer than the rhythm and none is planned, "Plan a date night" joins Pressing, gently (never overdue). "We had one tonight" logs one and restarts the clock.
+- **The next free evening:** the first evening in the next ten days with nothing in the calendar or Navigation from 6 to 10 pm, Fridays and Saturdays first; tonight counts until 5 pm. Its forecast shows when there is one.
+- **Ideas fit the weather.** A shared `activityidea` list (date ideas now, the kids' activities in slice E): inside, outside or either, and a rough cost. On a wet (50%+ rain) or cold (under 14°) evening, outside ideas are left out; on a fine one they come first. The least recently used come first, and booking one moves it to the back.
+- **Booking** makes a planned date night and a ghost block (6:30–9:30 pm) he confirms in Navigation. Booking again while one is planned changes nothing.
+- **Things she mentions** are her gift ideas (the same `giftidea` rows as everyone else's), so they show with her birthday and your anniversary. The home wishlist's `for_person` stays for things to save up for.
+- **Her break day** has a rhythm too (every 2 months by default). "Plan one" puts a 9–5 ghost block, "Break day for" and her name, on the next free weekend day. If he declines the block, the nudge comes back.
+- **No AI.** Plain rules; Hugo can see when the last date night was in chat.
+
 ### D32 — 2026-12-07 · The Quarters: family and friends
 - **Typed in, not imported.** Marcus adds his people himself (a new `person` table, not the work-contacts `contact` table). Family and friends now; his wife (`partner`) and the kids (`child`) use the same table in slices D and E.
 - **Catch-up rhythm:** none, weekly, fortnightly, every 3 weeks, monthly, every 2, 3 or 6 months. When it's been longer, "Catch up with Tom" joins Pressing, gently: never counted as overdue or shown in red. A new person waits a full round before the first nudge. "In touch today" (on the row, on Pressing, on the Bridge or in their editor) starts the clock again.

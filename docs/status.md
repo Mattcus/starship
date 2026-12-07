@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice D (Quarters: his wife) built
+
+- **Her chip** in the Quarters (her name once she's added): **Date night** (when the last one was, the next free evening and its forecast, ideas that suit it with **Book**, "We had one tonight", and the full idea list), **Things she mentions** (type one in; tap when bought), **A break day for her** ("Plan one on the next free weekend day") and **Her dates**.
+- Booking makes a planned date night and a ghost block in Navigation; a break day is a 9–5 ghost block. Pressing gently asks for a date night or a break day when one is due, and Done there logs or plans it.
+- Server: `person.datenight_days` and `break_days`, table `activityidea` (migration 0047); routes `PUT /api/v2/quarters/ideas`, `POST /api/v2/quarters/partner/date-night`, `POST /api/v2/quarters/partner/break-day`, `DELETE /api/v2/quarters/ideas/{id}`. The Quarters screen adds `partner`. Phone: `QuartersPartnerView.swift` (with `IdeaEditor`), a partner-aware `PersonEditor`. Decision D33.
+- Tests: backend 483 pass (the known date failure); iPhone 136 pass. Checked in the simulator: adding her, adding an idea, booking it for Friday (a planned date night and a 6:30 pm ghost block on the ship) and planning a break day (a ghost block on the next free weekend day).
+
+**Next:** Phase 5 slice E (Quarters: kids).
+
 ## 2026-12-07: Phase 5 slice C (Quarters: family and friends) built
 
 - **People chip** in the Quarters: **Coming up** (birthdays, anniversaries and other days in the next two months, with gift-idea counts and "Sorted"), **Family** and **Friends** (relationship, when you were last in touch, the catch-up rhythm and birthday; "In touch" when it's been too long), and **Get-togethers** (plan one with who's coming and what they're bringing, or log one; "It happened" counts everyone as in touch).

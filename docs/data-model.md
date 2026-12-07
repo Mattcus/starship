@@ -215,6 +215,12 @@ Migration 0046. All carry `client_id`, `created_at`, `updated_at` and the shared
 - `giftidea`: `person_id`, `text`, `price_cents`, `link`, `status` (idea, bought, given, removed).
 - `gathering`: `title`, `on`, `at_time`, `place`, `people` (JSON person ids), `guests` (JSON `[{name, bringing}]`), `notes`, `status` (planned, done, cancelled), `archived`.
 
+### Quarters: his wife (Phase 5, slice D)
+Migration 0047.
+- `person` gains `datenight_days` and `break_days` (0 = no rhythm; only used for circle `partner`).
+- `activityidea`: `client_id`, `for_whom` (date, kids), `text`, `setting` (indoor, outdoor, either), `cost` (0 free to 3), `notes`, `last_used`, `archived`, plus the shared fields.
+- A date night is a `gathering` with `tags` "datenight" and her id in `people`. Booked date nights and break days are `proposedblock` rows with `tags` "datenight" or "breakday" and `source` "rule:datenight" or "rule:breakday".
+
 ## 4. Deriving `room` and `track` for existing rows
 
 Run once as a migration (dry run first, prints counts, writes nothing):

@@ -33,7 +33,7 @@
 8. **Key dates:** birthdays and anniversaries (from Contacts if they're there, or typed), with gift ideas kept per person and a reminder ahead of time.
 9. **Get-togethers:** a simple log of family dinners and catch-ups ("In touch today" counts), and event planning: guest list and who's bringing what.
 
-### D. Quarters: his wife
+### D. Quarters: his wife — built 2026-12-07 (D33)
 10. **Date nights:** a rhythm he sets, a gentle nudge when it's been a while, and ideas that fit a free evening and the weather.
 11. **Her wishlist memory:** things she mentions, kept for birthdays, anniversaries and holidays, with a reminder ahead of each.
 12. **A break day for her:** a reminder to plan one, which becomes a ghost block he confirms.

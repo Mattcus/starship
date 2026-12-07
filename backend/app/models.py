@@ -1317,6 +1317,8 @@ class Person(Placed, table=True):
     catchup_days: int = 0
     last_in_touch: Optional[date] = None
     contact_id: Optional[int] = None  # a Phase 2 contact, if he links one
+    datenight_days: int = 0  # his wife (slice D): how often he'd like a date night; 0 = no rhythm
+    break_days: int = 0  # his wife (slice D): how often to plan her a break day; 0 = no rhythm
     notes: str = Field(default="", max_length=1000)
     archived: bool = False
     created_at: datetime = Field(default_factory=now_utc)
@@ -1376,6 +1378,25 @@ class Gathering(Placed, table=True):
     guests: str = "[]"
     notes: str = Field(default="", max_length=1000)
     status: str = Field(default="planned", index=True)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class ActivityIdea(Placed, table=True):
+    """An idea from a list Marcus keeps (Phase 5): date nights now (`for_whom` "date"), the kids' activities in slice E
+    ("kids"). Plain rules pick from it for a free evening and the weather. `setting` is indoor, outdoor or either;
+    `cost` is 0 (free) to 3 ($$$). `last_used` keeps the picks rotating. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    for_whom: str = Field(default="date", index=True, max_length=20)
+    text: str = Field(default="", max_length=160)
+    setting: str = Field(default="either", max_length=10)
+    cost: int = 1
+    notes: str = Field(default="", max_length=1000)
+    last_used: Optional[date] = None
     archived: bool = False
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)

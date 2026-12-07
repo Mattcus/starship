@@ -8,6 +8,7 @@ nonisolated struct QuartersScreen: Codable, Sendable {
     var kinds: [AdminKind]
     var home: QuartersHome?  // slice B; an older cache has none
     var people: QuartersPeople?  // slice C
+    var partner: QuartersPartner?  // slice D
 }
 
 /// The home (slice B): repeating jobs, projects, the wishlist, warranties and one shopping list.
@@ -299,11 +300,14 @@ nonisolated struct PersonRecord: Codable, Hashable, Sendable, Identifiable {
     var nextBirthday: String
     var gifts: [GiftRecord]
     var notes: String
+    var datenightDays: Int?  // his wife only (slice D)
+    var breakDays: Int?
     var key: String { id.map(String.init) ?? clientId }
 
     static func blank(circle: String) -> PersonRecord {
-        PersonRecord(id: nil, clientId: UUID().uuidString, name: "", circle: circle, relationship: "", catchupDays: 0, catchup: "No rhythm",
-                     lastInTouch: nil, inTouch: "Not logged yet", catchupDue: false, birthday: nil, nextBirthday: "", gifts: [], notes: "")
+        PersonRecord(id: nil, clientId: UUID().uuidString, name: "", circle: circle, relationship: circle == "partner" ? "Wife" : "",
+                     catchupDays: 0, catchup: "No rhythm", lastInTouch: nil, inTouch: "Not logged yet", catchupDue: false, birthday: nil,
+                     nextBirthday: "", gifts: [], notes: "", datenightDays: circle == "partner" ? 14 : nil, breakDays: circle == "partner" ? 61 : nil)
     }
 }
 
@@ -359,5 +363,50 @@ nonisolated struct GatheringRecord: Codable, Hashable, Sendable, Identifiable {
     static func blank() -> GatheringRecord {
         GatheringRecord(id: nil, clientId: UUID().uuidString, title: "", on: QuartersDay.string(.now), atTime: "", place: "", people: [],
                         names: [], guests: [], notes: "", status: "planned", when: "")
+    }
+}
+
+
+// MARK: Slice D: his wife
+
+/// His wife (slice D): date nights on a rhythm with ideas that fit a free evening and the weather, things she
+/// mentions (her gift ideas), and break days for her. Everything but `ideas` and the choices is missing until he adds her.
+nonisolated struct QuartersPartner: Codable, Sendable {
+    var person: PersonRecord?
+    var datenight: [EveryChoice]
+    var breaks: [EveryChoice]
+    var ideas: [IdeaRecord]
+    var lastDate: String?
+    var dateWords: String?
+    var dateDue: Bool?
+    var planned: GatheringRecord?
+    var evening: FreeEvening?
+    var picks: [IdeaRecord]?
+    var breakPlanned: String?
+    var breakWords: String?
+    var breakDue: Bool?
+}
+
+nonisolated struct FreeEvening: Codable, Hashable, Sendable {
+    var date: String
+    var words: String
+    var weather: String
+    var outdoor: Bool?
+}
+
+nonisolated struct IdeaRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var forWhom: String  // date or kids
+    var text: String
+    var setting: String  // indoor, outdoor or either
+    var cost: Int  // 0 free … 3 $$$
+    var notes: String
+    var lastUsed: String?
+    var key: String { id.map(String.init) ?? clientId }
+    var costLabel: String { cost == 0 ? "Free" : String(repeating: "$", count: cost) }
+
+    static func blank(for whom: String) -> IdeaRecord {
+        IdeaRecord(id: nil, clientId: UUID().uuidString, forWhom: whom, text: "", setting: "either", cost: 1, notes: "", lastUsed: nil)
     }
 }
