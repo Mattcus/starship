@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D39 — 2026-12-08 · Backups off the Mac mini, and on the phone
+
+- **Nightly, as before** (3 am): a snapshot on the Mac, the latest 14 kept. Each snapshot is checked (`PRAGMA integrity_check`) before it's copied anywhere.
+- **Off the Mac:** compressed into `iCloud Drive/Starship Backups/` when iCloud Drive is on, and into any folder or drive named in `STARSHIP_BACKUP_COPIES` (":"-separated). Off the Mac it keeps the latest 14 nights plus the last of each month for a year. Photos are copied once and never removed. A drive that isn't plugged in shows as "not connected", not as a failure. The preview copy never writes off the Mac. Not encrypted by Starship: iCloud's own encryption applies (end-to-end with Advanced Data Protection).
+- **On the phone:** the newest snapshot, compressed, in Files › On My iPhone › Starship › Ship backups, with the latest three kept and file protection on. The phone checks at most once a day when it opens (a status call) and downloads only a newer snapshot. "Save a copy now" makes a fresh snapshot and fetches it. "Send the newest copy" shares it (AirDrop to a Mac).
+- **Settings › Backups** shows each place and when it last worked; a copy older than two days is marked.
+- **Restore** is `backend/scripts/restore.sh` on the Mac: it lists every backup (Mac, iCloud, drives) or takes a file from the phone, checks it, asks for "yes", keeps the current database as `backups/before-restore-…`, and restarts. Nothing is deleted.
+
 ### D38 — 2026-12-07 · Goal rewards
 - **Plain rules award everything, once.** A trophy for each finished quest (gold for a main quest, silver for a side quest) and each achieved goal (gold); a skill reaching level 5 (silver) and 10 (gold); outside income reaching 25, 50, 75 and 100% of the freedom target. Badges for a habit or routine's best streak reaching 7, 30 and 100 in a row, and for 10, 50, 100 and 250 workouts and 10 and 50 Rec Room finishes. Each says what it was for and the day it was earned, and stays even if the thing is undone. Checked when the Bridge or the trophy room opens and every 3 hours (7 am–10 pm). Existing finished quests and goals count from day one.
 - **The trophy room** opens from a trophy button on the Bridge, with a count of new ones. No notifications.

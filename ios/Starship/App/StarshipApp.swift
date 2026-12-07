@@ -28,8 +28,8 @@ struct StarshipApp: App {
         if let container = try? ModelContainer(for: Schema(types), configurations: ModelConfiguration(url: store)) { return container }
         let stamp = Int(Date().timeIntervalSince1970)
         for suffix in ["", "-shm", "-wal"] {
-            let file = URL(filePath: store.path() + suffix)
-            try? FileManager.default.moveItem(at: file, to: URL(filePath: store.path() + ".unreadable-\(stamp)" + suffix))
+            let file = URL(filePath: store.path(percentEncoded: false) + suffix)
+            try? FileManager.default.moveItem(at: file, to: URL(filePath: store.path(percentEncoded: false) + ".unreadable-\(stamp)" + suffix))
         }
         if let container = try? ModelContainer(for: Schema(types), configurations: ModelConfiguration(url: store)) { return container }
         // Last resort: keep running from memory for this launch.
