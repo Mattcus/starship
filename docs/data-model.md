@@ -173,6 +173,17 @@ Migration 0040. A planned dinner: `day`, `meal` (dinner for now), `recipe_id`, `
 ### `groceryitem` (Phase 4, slice E)
 Migration 0040. A line on the Kitchen's list: `name`, `key` (lower-case name, how plan lines match), `amount` (text, e.g. "450 g"), `grams`, `from_plan` (rebuilt from the dinners) or his own, `ticked`, `archived`, `client_id`, plus the shared fields (`source` phone/plan).
 
+### `trainingplan` (Phase 4, slice F)
+Migration 0041. The Gym's plan: `name`, `goal`, `days_per_week`, `place` (gym/home), `equipment` (JSON), `injuries`, `days` (JSON list: key, name, kind strength/run, minutes, outdoor, distance_km, exercises [{name, sets, reps, weight_kg, step_kg, rest_s}]), `status` (active/archived, only one active), `written_by` (you or a crew member), `created_at`, `updated_at`, plus the shared fields.
+
+### `workout` (Phase 4, slice F)
+Migration 0041. One session: `day`, `plan_id`, `day_key`, `name`, `kind` (strength/run), `status` (done/skipped), `shortened`, `started_at`, `finished_at`, `minutes`, `kj` (estimate), `note`, `archived` (Remove hides it), `client_id` (a resend changes nothing), `created_at`, plus the shared fields.
+
+### `workoutset` (Phase 4, slice F)
+Migration 0041. A set in a workout: `workout_id`, `exercise`, `set_no`, `target_reps`, `reps`, `weight_kg`, `done`. The next-weight rule reads these.
+
+The Kitchen gauge now says where "burnt" came from (`burnt_from`: health or gym).
+
 Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "rule:rest".
 
 ### `rule` (Phase 2+, shape now)

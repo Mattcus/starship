@@ -73,6 +73,10 @@ def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Pr
         opportunity_context += "\n\nWardrobe (what Marcus can wear):\n" + outfits.chat_context(session)
     needs_wellbeing = member.seat == "wellbeing_officer" or bool(re.search(r"\b(tired|exhausted|busy|overwhelm\w*|stress\w*|rest|break|evening off|load|burn\w*|calm|mood|energy|wins?)\b", latest_message, re.I))
     needs_kitchen = member.seat == "cook" or bool(re.search(r"\b(kj|kilojoules?|calories?|ate|eaten|eat|food|meal|snack|dinner|lunch|breakfast|protein|budget|hungry)\b", latest_message, re.I))
+    needs_gym = member.seat == "coach" or bool(re.search(r"\b(gym|workouts?|training|train|lift\w*|squat|bench|deadlift|exercises?|sets?|reps?|run|running|coach|strength)\b", latest_message, re.I))
+    if needs_gym:
+        from . import gym
+        opportunity_context += "\n\nThe Gym (Marcus's training):\n" + gym.chat_context(session)
     if needs_kitchen:
         from . import kitchen
         opportunity_context += "\n\nThe Kitchen (today's energy gauge, read only):\n" + kitchen.chat_context(session)
@@ -294,7 +298,7 @@ async def send_message(session: Session, member: CrewMember, thread: ChatThread,
                     args = dict(args)
                     if name in {"set_commitment", "plan_day"}:
                         args["crew_member_id"] = member.id
-                    if name in {"plan_day", "suggest_content_idea", "suggest_style_rule"}:
+                    if name in {"plan_day", "suggest_content_idea", "suggest_style_rule", "propose_training_plan"}:
                         args["created_by"] = member.name
                     if name == "add_opportunity":
                         args["recommended_by"] = member.name

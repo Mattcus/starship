@@ -47,6 +47,8 @@ nonisolated enum Theme {
         static let protein = Color(red: 0.45, green: 0.66, blue: 0.98)
         static let carbs = Color(red: 0.96, green: 0.72, blue: 0.24)
         static let fat = Color(red: 0.80, green: 0.55, blue: 0.95)
+        // The Gym (Phase 4, slice F)
+        static let gym = Color(red: 0.96, green: 0.45, blue: 0.24)
         // Tracks: the day job, creative work and the rest of life
         static let trackDayJob = Color(red: 0.45, green: 0.66, blue: 0.98)
         static let trackCreative = Color(red: 0.96, green: 0.72, blue: 0.24)

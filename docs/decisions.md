@@ -121,3 +121,13 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **One guess for the whole plate** (name, foods with grams, total kJ and macros). Numbers out of range are refused. He fixes it with a portion slider (a quarter to three times) or types his own kJ (the macros follow it), and can rename it.
 - **Dinners are planned from saved meals**, one a day, for the next 7 days, with serves. The grocery list is plain rules: each dinner's foods scaled by serves, added up by name, from today on. A line he ticked stays ticked when amounts change; lines no dinner needs any more are hidden. His own lines stay until he clears them. Clearing hides, never deletes.
 - The Kitchen keeps its own list for now; sharing it with the Quarters' shopping is Phase 5.
+
+### D26 — 2026-12-07 · How the Gym picks and sizes today's workout
+- **One active plan.** Marcus can start a simple plan himself (gym or home, 2–4 days: upper, lower, and an easy run). The coach writes a fuller one in chat as an approval card (`propose_training_plan`); approving it archives the old plan, never deletes it.
+- **Which day:** the plan's days in turn, after the last one he finished (skips don't move it on).
+- **Fit to the day, plain rules:** sick → rest. Week target already met → rest. A short night (under 6 hours), a low-energy day type, or a check-in with energy 2 or less → shorten (about 70% of the time, one set fewer). Otherwise go. He can always "Start anyway".
+- **When:** the first free window long enough today from the calendar. For an outdoor run, the driest one; 60% chance of rain or more says so.
+- **Next weight (progressive overload):** every rep of every set two sessions running → up one step (2.5 kg, 2 kg dumbbells, 5 kg leg press). Missed reps two sessions running → down one step. Otherwise the same. If he lifts a different weight, the rule follows what he actually lifted. Bodyweight moves never change. Each suggestion says why in one line.
+- **Logging:** a workout runs on the phone (kept across launches) with a rest timer per exercise and goes to the ship once, at the end, with a client id so a resend changes nothing. It needs at least one ticked set (runs need none).
+- **Energy:** a rough MET estimate (strength 5, running 9 × body weight × hours). The Kitchen's "burnt" uses Apple Health's workout energy or the Gym's estimate, whichever is more, never both.
+
