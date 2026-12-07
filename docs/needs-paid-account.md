@@ -38,7 +38,13 @@ Everything we've skipped because it needs the paid Apple Developer account or te
 - [ ] 27. Notifications with buttons: the evening check, wind-down, "workout in 30 minutes".
 - [ ] Marcus ticks the Phase 4 acceptance checklist on the phone.
 
-## 7. Checks only the real iPhone can prove
+## 7. Phase 5, slice J (`docs/phase-5.md`)
+- [ ] 29. Notifications with buttons for bin night, renewals, birthdays and catch-ups.
+- [ ] 30. Reminders sync for chores and life admin, and the share sheet into the Rec Room ("add this show").
+- [ ] 31. Taking document and warranty photos with the real camera.
+- [ ] Marcus ticks the Phase 5 acceptance checklist on the phone.
+
+## 8. Checks only the real iPhone can prove
 Built and checked in the simulator already; still worth a look on the phone.
 - [ ] Face ID on open and after 5 minutes away.
 - [ ] Offline over a real connection: open in flight mode, tick a mission, capture on the train, then it syncs through Tailscale.
@@ -50,3 +56,4 @@ Built and checked in the simulator already; still worth a look on the phone.
 - [ ] The Scriptable widget and the web app still work alongside the app.
 - [ ] The Bridge's morning outfit card (5–11am) and an event look in the top three, on the phone. Only checked by tests so far.
 - [ ] Swiping layers in Try it on feels right on the phone.
+- [ ] The trophy room, placed decorations and trophy crew looks look right on the phone.

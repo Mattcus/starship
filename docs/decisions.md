@@ -154,6 +154,15 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D38 — 2026-12-07 · Goal rewards
+- **Plain rules award everything, once.** A trophy for each finished quest (gold for a main quest, silver for a side quest) and each achieved goal (gold); a skill reaching level 5 (silver) and 10 (gold); outside income reaching 25, 50, 75 and 100% of the freedom target. Badges for a habit or routine's best streak reaching 7, 30 and 100 in a row, and for 10, 50, 100 and 250 workouts and 10 and 50 Rec Room finishes. Each says what it was for and the day it was earned, and stays even if the thing is undone. Checked when the Bridge or the trophy room opens and every 3 hours (7 am–10 pm). Existing finished quests and goals count from day one.
+- **The trophy room** opens from a trophy button on the Bridge, with a count of new ones. No notifications.
+- **Every trophy or badge unlocks the next piece** from one fixed list, decorations and crew looks taking turns: plant, captain's hat, lamp, silver top, rug, star shades, trophy stand, gold background, globe, crown, beanbag, flight jacket, fish tank, silver hair, neon sign, space helmet. New pieces only ever go on the end.
+- **Decorations** are placed in any room from the trophy room (two per room: front left and back right, clear of the crew member) or put away. They're drawn into the room's diorama on the carousel.
+- **Crew looks** appear in every crew member's look editor once unlocked; locked ones show with a padlock. Trophy looks are never picked by Randomise.
+- **Real treats are optional and off by default.** He sets his own: a treat, what earns it (a quest, a goal, or something he names) and roughly what it costs. It's marked earned when the quest is done or the goal achieved; he marks "earned" or "had" himself otherwise. The Vault check is plain: this month's creative income, less the tax set-aside and treats already had this month, is what's spare. Nothing is bought for him.
+- **No AI.**
+
 ### D37 — 2026-12-07 · The Library
 - **Skills he adds himself**, each with an area, an optional "why", and a weekly practice target (60 min by default). Levels 0 ("Starting out") to 10.
 - **Levels come from the checklist, never a guess.** A skill's level is the highest level whose steps are all ticked. Ticking or unticking a step (or adding one) works it out again.

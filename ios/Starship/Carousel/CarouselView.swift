@@ -53,6 +53,8 @@ struct CarouselView: View {
                     RoutinePlayerView(id: routine)
                 } else if key == SearchView.route {
                     SearchView()
+                } else if key == TrophyRoute.value {
+                    TrophyRoomView()
                 } else if let opportunity = OpportunityRoute.id(from: key) {
                     OpportunityDetailView(id: opportunity)
                 } else if key == ContactRoute.list {

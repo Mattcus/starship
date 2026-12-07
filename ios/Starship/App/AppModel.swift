@@ -1040,6 +1040,36 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Rewards (Phase 5, slice I)
+
+    func rewardsSeen() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/rewards/seen", body: nil))
+        await flushQueue()
+    }
+
+    /// Put a decoration in a room ("" puts it away). Sends the room, so a retry lands the same.
+    func placeDecor(_ key: String, room: String) async {
+        struct Body: Encodable { let room: String }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/rewards/decor/\(key)", body: Self.encode(Body(room: room))))
+        await flushQueue()
+    }
+
+    func setTreats(_ on: Bool) async {
+        struct Body: Encodable { let on: Bool }
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/rewards/treats-on", body: Self.encode(Body(on: on))))
+        await flushQueue()
+    }
+
+    func saveTreat(_ body: TreatBody) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/rewards/treats", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func removeTreat(_ key: String) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/rewards/treats/\(key)", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {

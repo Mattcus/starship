@@ -101,9 +101,11 @@ struct RoomInteriorView: View {
     }
 
     private func furniture(back: CGRect) -> some View {
-        let colour = colour, glow = glow, key = room.key
+        let colour = colour, glow = glow, key = room.key, decor = room.decor ?? []
         return Canvas { context, size in
-            Furniture.draw(key, in: Sketch(context: context, size: size, back: back, accent: colour, glow: glow))
+            let sketch = Sketch(context: context, size: size, back: back, accent: colour, glow: glow)
+            Furniture.draw(key, in: sketch)
+            Decor.draw(decor, in: sketch)
         }
     }
 }

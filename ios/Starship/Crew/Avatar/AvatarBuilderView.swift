@@ -13,6 +13,8 @@ struct AvatarBuilderView: View {
     @Environment(\.dismiss) private var dismiss
     let id: Int
     @State private var loader = ScreenLoader<[CrewConversation]>(key: "crew", path: "api/v2/crew")
+    /// What trophies have unlocked (Phase 5 slice I); locked looks show with a padlock.
+    @State private var rewards = ScreenLoader<RewardsScreen>(key: "rewards", path: "api/v2/rewards")
     @State private var look: AvatarSpec?
     @State private var name = ""
     @State private var part: AvatarPart = .skin
@@ -45,6 +47,7 @@ struct AvatarBuilderView: View {
         .task {
             await loader.load(using: app)
             start()
+            await rewards.load(using: app)
         }
         .onChange(of: crew) { start() }
     }
@@ -98,8 +101,14 @@ struct AvatarBuilderView: View {
         }
     }
 
+    /// A trophy look he hasn't unlocked yet (one already worn stays wearable).
+    private func locked(_ option: String, in look: AvatarSpec) -> Bool {
+        part.isReward(option) && look[part] != option && !(rewards.value?.unlockedLooks.contains(part.rewardKey(option)) ?? false)
+    }
+
     private func optionButton(_ crew: CrewInfo, _ look: AvatarSpec, _ option: (key: String, label: String)) -> some View {
         let chosen = look[part] == option.key
+        let isLocked = locked(option.key, in: look)
         var preview = look
         preview[part] = option.key
         return Button {
@@ -116,13 +125,18 @@ struct AvatarBuilderView: View {
                     }
                 }
                 .frame(width: 64, height: 64)
+                .opacity(isLocked ? 0.35 : 1)
                 .overlay(Circle().strokeBorder(chosen ? Theme.Palette.accent : .clear, lineWidth: 3))
-                Text(option.label).font(Theme.Font.caption).lineLimit(1).minimumScaleFactor(0.8)
+                .overlay {
+                    if isLocked { Image(systemName: "lock.fill").font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary) }
+                }
+                Text(isLocked ? "Trophy" : option.label).font(Theme.Font.caption).lineLimit(1).minimumScaleFactor(0.8)
                     .foregroundStyle(chosen ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(part.label): \(option.label)")
+        .disabled(isLocked)
+        .accessibilityLabel(isLocked ? "\(part.label): \(option.label), unlocked by a trophy" : "\(part.label): \(option.label)")
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 

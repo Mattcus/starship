@@ -30,11 +30,27 @@ struct BridgeView: View {
         .navigationTitle("Bridge")
         .toolbarTitleDisplayMode(.large)
         .toolbar {
+            NavigationLink(value: TrophyRoute.value) {
+                Image(systemName: "trophy")
+                    .overlay(alignment: .topTrailing) {
+                        if let new = loader.value?.trophies?.new, new > 0 {
+                            Text("\(new)").font(Theme.Font.badge).foregroundStyle(Theme.Palette.textPrimary)
+                                .padding(.horizontal, 4).background(Theme.Palette.badge, in: Capsule())
+                                .offset(x: 10, y: -8)
+                        }
+                    }
+            }
+            .accessibilityLabel(trophyLabel)
             NavigationLink(value: SearchView.route) { Image(systemName: "magnifyingglass") }
                 .accessibilityLabel("Search")
         }
         .task { await loader.load(using: app) }
         .refreshable { await loader.refresh(using: app) }
+    }
+
+    private var trophyLabel: String {
+        let new = loader.value?.trophies?.new ?? 0
+        return new > 0 ? "Trophy room, \(new) new" : "Trophy room"
     }
 
     /// Every change shows at once, is sent (or queued if offline), then the Bridge reloads so every panel re-plans.

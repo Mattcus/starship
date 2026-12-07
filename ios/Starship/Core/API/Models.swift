@@ -56,6 +56,7 @@ nonisolated struct RoomSummary: Codable, Hashable, Identifiable, Sendable {
     let setupStatus: String?
     let glance: Glance?
     var note: RoomNote? = nil  // the crew member's latest word, shown as a speech bubble in the room
+    var decor: [RoomDecor]? = nil  // Phase 5 slice I: decorations he's placed here, from the trophy room
 
     var id: String { key }
 }
@@ -159,6 +160,8 @@ nonisolated struct BridgeResponse: Codable, Hashable, Sendable {
     var outfit: BridgeOutfit?
     // Phase 4 slice A: calm mode is on (the crew are quiet until then).
     var calm: CalmState?
+    // Phase 5 slice I: the trophy room button.
+    var trophies: BridgeTrophies?
 }
 
 /// One of the Bridge's top three: what to do now, scored by rules on the server.

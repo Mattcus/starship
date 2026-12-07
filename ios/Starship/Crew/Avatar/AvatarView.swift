@@ -29,6 +29,17 @@ struct AvatarPainter {
         func R(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * s, y: y * s, width: w * s, height: h * s) }
         func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
         func ellipse(_ r: CGRect) -> Path { Ellipse().path(in: r) }
+        func star(center: CGPoint, outer: CGFloat, inner: CGFloat) -> Path {
+            var path = Path()
+            for index in 0..<10 {
+                let angle = CGFloat(index) * .pi / 5 - .pi / 2
+                let radius = index.isMultiple(of: 2) ? outer : inner
+                let point = CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+            return path
+        }
         func rounded(_ r: CGRect, _ radius: CGFloat) -> Path { RoundedRectangle(cornerRadius: radius * s, style: .continuous).path(in: r) }
         func fill(_ path: Path, _ colour: Color) { c.fill(path, with: .color(colour)) }
         func stroke(_ path: Path, _ colour: Color, _ width: CGFloat) {
@@ -132,6 +143,20 @@ struct AvatarPainter {
             let roll = rounded(R(0.41, chinY + 0.02, 0.18, 0.82 - chinY), 0.03)
             fill(roll, cloth)
             fill(roll, A.shade.opacity(0.14))
+        case "jacket":  // a trophy look: lapels and a zip
+            neckOpening(0.075)
+            for side in [-1.0, 1.0] as [CGFloat] {
+                var lapel = Path()
+                lapel.move(to: P(0.5 + side * 0.075, 0.80))
+                lapel.addLine(to: P(0.5 + side * 0.20, 0.81))
+                lapel.addLine(to: P(0.5 + side * 0.03, 1.0))
+                lapel.closeSubpath()
+                fill(lapel, A.shade.opacity(0.28))
+            }
+            var zip = Path()
+            zip.move(to: P(0.5, 0.86)); zip.addLine(to: P(0.5, 1.0))
+            stroke(zip, A.trim, 0.012)
+            fill(rounded(R(0.30, 0.88, 0.07, 0.035), 0.01), A.trim)
         default:
             neckOpening(0.075)
         }
@@ -303,6 +328,15 @@ struct AvatarPainter {
             chain.move(to: P(x + 0.02, eyeY + 0.064))
             chain.addQuadCurve(to: P(x + 0.06, eyeY + 0.22), control: P(x + 0.07, eyeY + 0.12))
             stroke(chain, A.trim.opacity(0.8), 0.007)
+        case "stars":  // a trophy look
+            for side in [-1.0, 1.0] as [CGFloat] {
+                let lens = star(center: P(0.5 + side * eyeDX, eyeY), outer: 0.078 * s, inner: 0.036 * s)
+                fill(lens, A.trim.opacity(0.85))
+                stroke(lens, A.ink, 0.010)
+            }
+            var bridge = Path()
+            bridge.move(to: P(0.5 - eyeDX + 0.05, eyeY - 0.01)); bridge.addLine(to: P(0.5 + eyeDX - 0.05, eyeY - 0.01))
+            stroke(bridge, A.ink, 0.012)
         default: break
         }
 
@@ -338,6 +372,39 @@ struct AvatarPainter {
             fill(beret, hat)
             fill(beret, A.shade.opacity(0.10))
             fill(rounded(R(hx + hw * 0.4, hy - 0.095, 0.02, 0.03), 0.01), hat)
+        case "captain":  // trophy looks from here down
+            let top = ellipse(R(hx - 0.06, hy - 0.09, hw + 0.12, hh * 0.42))
+            fill(top, A.eyeWhite)
+            fill(top, A.shade.opacity(0.06))
+            let band = rounded(R(hx - 0.02, hy + hh * 0.10, hw + 0.04, 0.07), 0.02)
+            fill(band, A.ink)
+            let peak = ellipse(R(hx + 0.01, hy + hh * 0.10 + 0.045, hw - 0.02, 0.06))
+            fill(peak, A.ink)
+            fill(Circle().path(in: R(0.5 - 0.035, hy + hh * 0.10 - 0.02, 0.07, 0.07)), A.trim)
+        case "crown":
+            var crown = Path()
+            let base = hy + 0.02, peak = hy - 0.12, left = hx + 0.02, right = hx + hw - 0.02
+            crown.move(to: P(left, base))
+            for index in 0...4 {
+                let x = left + (right - left) * CGFloat(index) / 4
+                crown.addLine(to: P(x, index % 2 == 0 ? peak : peak + 0.07))
+            }
+            crown.addLine(to: P(right, base))
+            crown.closeSubpath()
+            fill(crown, A.trim)
+            fill(rounded(R(left, base - 0.035, right - left, 0.035), 0.008), A.trim)
+            fill(rounded(R(left, base - 0.035, right - left, 0.035), 0.008), A.shade.opacity(0.15))
+            for (index, x) in [left, (left + right) / 2, right].enumerated() {
+                fill(Circle().path(in: R(x - 0.018, peak - 0.018, 0.036, 0.036)), index == 1 ? A.jewel : A.visor)
+            }
+        case "helmet":
+            let bubble = Circle().path(in: R(0.5 - 0.34, hy - 0.15, 0.68, 0.68))
+            fill(bubble, A.visor.opacity(0.14))
+            stroke(bubble, A.eyeWhite.opacity(0.55), 0.016)
+            fill(rounded(R(0.22, hy + 0.47, 0.56, 0.06), 0.03), A.colour(A.cloth, "silver"))
+            var shine = Path()
+            shine.addArc(center: P(0.5, hy + 0.19), radius: 0.28 * s, startAngle: .degrees(200), endAngle: .degrees(240), clockwise: false)
+            stroke(shine, A.eyeWhite.opacity(0.7), 0.018)
         default: break
         }
     }

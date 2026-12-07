@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice I (goal rewards) built. Phase 5 A–I done; J waits for the paid account.
+
+- **Trophy room** from a trophy button on the Bridge (with a count of new ones): trophies and badges with what each was for and when, counts, and what the next one unlocks. Plain rules: finished quests, achieved goals, skill levels 5 and 10, freedom milestones, habit and routine streaks, workout and Rec Room counts.
+- **Unlocks:** each trophy or badge unlocks the next decoration or crew look in turn. Decorations are placed in any room (two each) and drawn into its diorama; crew looks (captain's hat, crown, space helmet, star shades, flight jacket, silver top, silver hair, gold background) show in the look editor, locked until earned.
+- **Real treats** (off by default): his own treat for a quest, goal or anything, with the Vault's "spare this month" check.
+- Server: tables `trophy`, `unlock`, `treat`, `rewardsettings` (migration 0052); `app/rewards.py`; routes `GET /api/v2/rewards`, `POST /api/v2/rewards/seen`, `PUT /api/v2/rewards/decor/{key}`, `PUT /api/v2/rewards/treats-on`, `PUT /api/v2/rewards/treats`, `DELETE /api/v2/rewards/treats/{id}`; a check every 3 hours; `trophies` on the Bridge; `decor` on each carousel room. Phone: `Rewards/`, `Carousel/Decor.swift`, new avatar options. Decision D38.
+- Slice J (notifications with buttons, Reminders sync, the share sheet, camera photos) is on `docs/needs-paid-account.md`.
+- Tests: backend 512 pass (the same two known failures); iPhone 158 pass. Checked in the simulator: two trophies from finished side quests on the preview copy, placing the plant in the Gym (it shows in the diorama), turning treats on and adding headphones for Bravado Score, and the captain's hat unlocked in Quinn's look editor with the crown and helmet locked.
+
+**Next:** Phase 5 is built apart from slice J. Waiting on Marcus: the paid developer account (everything on `docs/needs-paid-account.md`), and his own TMDB and RAWG keys for the release tracker.
+
 ## 2026-12-07: Phase 5 slice H (Library) built
 
 - **The Library opens:** add a skill (area, why, weekly target); each card shows its level bar, the steps to reach the next level, "All levels", and practice for the week. **Ask Iris** writes a 10-level checklist as an approval card in her chat; the room links to it while it waits. Ticking every step of a level moves the skill up. **Log practice**, **Find a time** (a 30-min ghost block in Navigation) and a **learning list** with progress.
