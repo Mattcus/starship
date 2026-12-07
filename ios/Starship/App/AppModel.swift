@@ -841,6 +841,31 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Gym (Phase 4, slice G): the build tracker
+
+    func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {
+        struct Body: Encodable { let clientId: String; let kind: String; let value: Double; let day: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/measures", body: Self.encode(Body(clientId: clientId, kind: kind, value: value, day: day))))
+        await flushQueue()
+    }
+
+    func removeMeasure(_ id: Int) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/gym/measures/\(id)", body: nil))
+        await flushQueue()
+    }
+
+    func setBody(heightCm: Double, body: String) async {
+        struct Body: Encodable { let heightCm: Double; let body: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/body", body: Self.encode(Body(heightCm: heightCm, body: body))))
+        await flushQueue()
+    }
+
+    func addHealthGoal() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/goal", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Observatory slice B: the captain's log, wins, the week, rest and wind-down (all queued)
 
     func addLogEntry(_ text: String) async {

@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from ... import gym
-from ...models import Workout
+from ... import build, gym
+from ...models import BodyMeasure, Workout
 from ..common import session_dep
 from .auth import require_device
 
@@ -86,4 +86,54 @@ def remove_workout(workout_id: int, session: Session = Depends(session_dep)) -> 
     row = session.get(Workout, workout_id)
     if row is not None and not row.archived:
         gym.remove(session, row)
+    return gym.screen(session)
+
+
+# ---------------------------------------------------------------- the build tracker (slice G)
+
+class MeasureIn(BaseModel):
+    client_id: str = Field(default="", max_length=120)
+    day: str | None = None
+    kind: str = Field(max_length=20)
+    value: float
+    note: str = Field(default="", max_length=200)
+
+
+class BodyIn(BaseModel):
+    height_cm: float | None = None
+    body: str | None = None
+
+
+@router.post("/api/v2/gym/measures")
+def add_measure(body: MeasureIn, session: Session = Depends(session_dep)) -> dict:
+    try:
+        build.add_measure(session, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return gym.screen(session)
+
+
+@router.delete("/api/v2/gym/measures/{measure_id}")
+def remove_measure(measure_id: int, session: Session = Depends(session_dep)) -> dict:
+    row = session.get(BodyMeasure, measure_id)
+    if row is not None and not row.archived:
+        build.remove_measure(session, row)
+    return gym.screen(session)
+
+
+@router.post("/api/v2/gym/body")
+def set_body(body: BodyIn, session: Session = Depends(session_dep)) -> dict:
+    """Height and which formula, shared with the Kitchen's energy budget."""
+    from ... import kitchen
+    try:
+        kitchen.set_profile(session, body.model_dump(exclude_none=True))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return gym.screen(session)
+
+
+@router.post("/api/v2/gym/goal")
+def add_goal(session: Session = Depends(session_dep)) -> dict:
+    """Marcus's own tap: put the weekly workouts goal on the Bridge."""
+    build.add_goal(session)
     return gym.screen(session)

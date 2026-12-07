@@ -95,12 +95,17 @@ struct ActiveWorkoutView: View {
         let item = workout.exercises[exercise]
         let row = item.sets[set]
         let step = item.stepKg > 0 ? item.stepKg : 2.5
+        let bodyweight = item.stepKg == 0 && row.weightKg == 0
         return HStack(spacing: Theme.Space.s) {
             Text("\(row.setNo)").font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textFaint).frame(width: 20)
-            nudger(text: Gym.weight(row.weightKg), label: "weight",
-                   down: { workout.exercises[exercise].sets[set].weightKg = max(0, row.weightKg - step); save() },
-                   up: { workout.exercises[exercise].sets[set].weightKg = row.weightKg + step; save() })
-            nudger(text: "\(row.reps) reps", label: "reps",
+            if bodyweight {
+                Text("Bodyweight").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+            } else {
+                nudger(text: Gym.weight(row.weightKg), label: "weight",
+                       down: { workout.exercises[exercise].sets[set].weightKg = max(0, row.weightKg - step); save() },
+                       up: { workout.exercises[exercise].sets[set].weightKg = row.weightKg + step; save() })
+            }
+            nudger(text: Gym.reps(row.reps, exercise: item.name), label: "reps",
                    down: { workout.exercises[exercise].sets[set].reps = max(0, row.reps - 1); save() },
                    up: { workout.exercises[exercise].sets[set].reps = row.reps + 1; save() })
             Spacer(minLength: 0)

@@ -13,7 +13,7 @@ from .common import _ensure_block_available, log, require_auth, session_dep
 
 router = APIRouter(dependencies=[Depends(require_auth)])
 GOAL_AREAS = {"career", "creative", "financial", "wellbeing", "life"}
-GOAL_TRACKING = {"manual", "monthly_income", "projects_shipped"}
+GOAL_TRACKING = {"manual", "monthly_income", "projects_shipped", "workouts_week"}
 
 
 class GoalRequest(BaseModel):
@@ -95,6 +95,9 @@ def goal_json(session: Session, goal: Goal, projects: list[Project], today: date
         current = three_month_average_cents(session, today) / 100
     elif goal.tracks == "projects_shipped":
         current = float(sum(1 for p in linked if p.status == "done"))
+    elif goal.tracks == "workouts_week":  # the Gym's Health goal: workouts done this week (Phase 4, slice G)
+        from ..build import week_done
+        current = float(week_done(session, today))
     if target:
         percent = max(0, min(100, round((current or 0) * 100 / target)))
     elif linked:
@@ -118,7 +121,7 @@ def _apply_goal(goal: Goal, body: GoalRequest) -> Goal:
     if "area" in data and data["area"] not in GOAL_AREAS:
         raise HTTPException(422, "Area must be career, creative, financial, wellbeing or life.")
     if "tracks" in data and data["tracks"] not in GOAL_TRACKING:
-        raise HTTPException(422, "Tracking must be manual, monthly_income or projects_shipped.")
+        raise HTTPException(422, "Tracking must be manual, monthly_income, projects_shipped or workouts_week.")
     if "status" in data and data["status"] not in {"active", "achieved", "paused", "dropped"}:
         raise HTTPException(422, "Unsupported goal status.")
     for key, value in data.items():

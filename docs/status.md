@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice G (Gym: build tracker, workouts as wins, Health goal) built
+
+- **Build card** in the Gym: where you sit on average → athletic → muscular, which way it's heading over the last month, and a 12-week trend line. Below it, the parts (lean-mass index, strength against body weight for the big barbell lifts, consistency) and "A guess: body fat about 16%, lean mass 67 kg" (US Navy tape method, clearly labelled).
+- **Measure:** waist, neck, hips, chest, arm, thigh or weight, with a tip for each. Each shows the latest and its change over 4 weeks; long-press to remove the last one. "Height" appears until height and formula are set (shared with the Kitchen). A new weigh-in also updates the Kitchen's weight.
+- **Wins and the Bridge:** every workout is a win in the captain's log. "Show my weekly workouts on the Bridge" adds a Health goal, "Train 3 times a week", filled in by this week's workouts.
+- Plank and other timed moves now say "30 s", and bodyweight moves don't show weight buttons.
+- Server: `build.py`, table `bodymeasure` (migration 0042), routes `POST /api/v2/gym/measures`, `DELETE measures/{id}`, `POST body`, `POST goal`; the Gym screen carries `build`. Phone: `BuildModels.swift`, `BuildViews.swift` (Swift Charts for the trend).
+- Tests: backend 449 pass (the known date failure); iPhone 106 pass. Checked in the simulator: setting height, a waist from the phone reaching the ship, the scale reading Athletic and "Building" with a 5 cm smaller waist than a month ago, body fat 16.1%, and the goal button making "Train 3 times a week".
+
+**Next:** slice H (Apple Watch workout app in the simulator) on `phase-4/watch`.
+
 ## 2026-12-07: Phase 4 slice F (Gym: training plan, workout logging, next weight) built
 
 - **Gym room** (on the carousel between the Vault and the Kitchen): with no plan, pick "At a gym" or "At home" and 2–4 days, then "Start this plan", or tap Rafe to write a fuller plan in chat (it comes as an approval card).
