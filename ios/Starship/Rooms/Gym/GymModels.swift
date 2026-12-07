@@ -10,6 +10,7 @@ nonisolated struct GymScreen: Codable, Sendable {
     var places: [GymChoice]
     var kjToday: Int
     var weightKg: Double
+    var build: BuildTracker?  // slice G; an older cache has none
 }
 
 nonisolated struct GymChoice: Codable, Hashable, Sendable {
@@ -193,6 +194,11 @@ enum Gym {
     static func weight(_ kilos: Double) -> String {
         if kilos == 0 { return "Bodyweight" }
         return kilos.rounded() == kilos ? "\(Int(kilos)) kg" : "\(kilos.formatted(.number.precision(.fractionLength(0...2)))) kg"
+    }
+
+    /// "8 reps", or "30 s" for a timed move like the plank.
+    static func reps(_ count: Int, exercise: String) -> String {
+        exercise.localizedCaseInsensitiveContains("(seconds)") ? "\(count) s" : "\(count) reps"
     }
 
     static func changeSymbol(_ change: String) -> String? {

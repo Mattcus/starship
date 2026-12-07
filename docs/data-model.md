@@ -182,6 +182,11 @@ Migration 0041. One session: `day`, `plan_id`, `day_key`, `name`, `kind` (streng
 ### `workoutset` (Phase 4, slice F)
 Migration 0041. A set in a workout: `workout_id`, `exercise`, `set_no`, `target_reps`, `reps`, `weight_kg`, `done`. The next-weight rule reads these.
 
+### `bodymeasure` (Phase 4, slice G)
+Migration 0042. A tape measurement or weigh-in for the build tracker: `day`, `kind` (weight kg; waist, neck, hips, chest, arm, thigh cm), `value`, `note`, `archived` (Remove hides it), `client_id`, `created_at`, plus the shared fields. The scale and the body-fat guess are worked out from these each time, never stored.
+
+`goal.tracks` gained `workouts_week` (slice G): current value = workouts done this Monday-to-Sunday week.
+
 The Kitchen gauge now says where "burnt" came from (`burnt_from`: health or gym).
 
 Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "rule:rest".

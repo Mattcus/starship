@@ -1156,3 +1156,18 @@ class WorkoutSet(SQLModel, table=True):
     reps: int = 0
     weight_kg: float = 0
     done: bool = False
+
+
+class BodyMeasure(Placed, table=True):
+    """One tape measurement or weigh-in for the build tracker (Phase 4, slice G): waist, neck, hips, chest, arm,
+    thigh in cm, or weight in kg. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(index=True)  # Melbourne date
+    kind: str = Field(index=True)  # see build.KINDS
+    value: float = 0
+    note: str = Field(default="", max_length=200)
+    archived: bool = False
+    client_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

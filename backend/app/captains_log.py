@@ -16,7 +16,7 @@ from sqlmodel import Session, select
 
 from . import day_context
 from .models import (FinancialProfile, Habit, HabitCheck, LogEntry, ObservatorySettings, Outfit, Project, ProjectTask,
-                     ReceivedIncome, Routine, RoutineRun, WearLog, Win)
+                     ReceivedIncome, Routine, RoutineRun, WearLog, Win, Workout)
 
 ROOM = "observatory"
 WEEKS = 8
@@ -203,6 +203,11 @@ def collect(session: Session, since: date, until: date) -> list[dict]:
         if outfit:
             wins.append({"kind": "outfit", "title": f"Wore {outfit.name}", "detail": "", "day": date.fromisoformat(worn.worn_on),
                          "symbol": "tshirt.fill"})
+    for workout in session.exec(select(Workout).where(Workout.status == "done", Workout.archived.is_(False),
+                                                      Workout.day >= since, Workout.day <= until)).all():
+        wins.append({"kind": "workout", "title": f"Trained: {workout.name or 'workout'}",
+                     "detail": f"{workout.minutes} min" if workout.minutes else "", "day": workout.day,
+                     "symbol": "figure.strengthtraining.traditional"})
     for own in session.exec(select(Win).where(Win.archived.is_(False), Win.day >= since, Win.day <= until)).all():
         wins.append({"kind": "own", "id": own.id, "title": own.title, "detail": "", "day": own.day, "symbol": "star.fill"})
     wins.sort(key=lambda row: (row["day"], row["kind"] == "own"), reverse=True)

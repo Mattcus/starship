@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import day_context, health
+from . import build, day_context, health
 from .models import CheckIn, Room, TrainingPlan, Workout, WorkoutSet
 
 ROOM = "gym"
@@ -133,6 +133,7 @@ def set_plan(session: Session, data: dict, written_by: str = "you", source: str 
     session.add(row)
     session.commit()
     session.refresh(row)
+    build.follow_plan(session, row.days_per_week)
     return row
 
 
@@ -457,6 +458,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "places": [{"key": key, "label": label} for key, label in PLACES.items()],
         "kj_today": round(kj_on(session, today)),
         "weight_kg": body_weight(session, today),
+        "build": build.screen_json(session, now),
         "generated_at": now.isoformat(),
     }
 

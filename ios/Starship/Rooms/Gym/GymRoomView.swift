@@ -9,6 +9,8 @@ struct GymRoomView: View {
     @State private var showingWorkout = false
     @State private var place = "gym"
     @State private var days = 3
+    @State private var measuring = false
+    @State private var settingBody = false
 
     var body: some View {
         ScrollView {
@@ -23,6 +25,10 @@ struct GymRoomView: View {
                         if let next = screen.next, active == nil { nextCard(next) }
                         weekCard(screen.week)
                         if let plan = screen.plan { planCard(plan) }
+                    }
+                    if let build = screen.build {
+                        BuildCard(build: build, addMeasure: { measuring = true }, setBody: { settingBody = true },
+                                  remove: removeMeasure, addGoal: addGoal)
                     }
                     if !screen.recent.isEmpty { recentCard(screen.recent) }
                 } else if let message = loader.errorMessage {
@@ -45,7 +51,40 @@ struct GymRoomView: View {
                                   cancel: { active = nil; GymSessionStore.save(nil); showingWorkout = false })
             }
         }
+        .sheet(isPresented: $measuring) {
+            if let build = loader.value?.build {
+                MeasureSheet(kinds: build.kinds, last: Dictionary(uniqueKeysWithValues: build.measures.map { ($0.kind, $0.value) }),
+                             save: addMeasure)
+            }
+        }
+        .sheet(isPresented: $settingBody) {
+            if let build = loader.value?.build {
+                BodySheet(estimate: build.estimate) { cm, body in
+                    Task { await app.setBody(heightCm: cm, body: body); settle() }
+                }
+            }
+        }
         .task { await loader.load(using: app) }
+    }
+
+    // MARK: Build tracker (slice G)
+
+    private func addMeasure(_ kind: MeasureKind, _ value: Double) {
+        let today = Observatory.todayISO(.now)
+        loader.update { screen in
+            if var build = screen.build { Build.adding(kind: kind, value: value, day: today, to: &build); screen.build = build }
+        }
+        Task { await app.addMeasure(kind: kind.key, value: value, day: today); settle() }
+    }
+
+    private func removeMeasure(_ measure: BuildMeasure) {
+        guard let id = measure.lastId else { return }
+        Task { await app.removeMeasure(id); settle() }
+    }
+
+    private func addGoal() {
+        loader.update { $0.build?.goalOnBridge = true }
+        Task { await app.addHealthGoal(); settle() }
     }
 
     // MARK: Cards
@@ -131,7 +170,7 @@ struct GymRoomView: View {
                 if let symbol = Gym.changeSymbol(item.change) {
                     Image(systemName: symbol).foregroundStyle(item.change == "up" ? Theme.Palette.success : Theme.Palette.warning)
                 }
-                Text("\(item.sets) × \(item.reps) · \(Gym.weight(item.weightKg))")
+                Text("\(item.sets) × \(Gym.reps(item.reps, exercise: item.name)) · \(Gym.weight(item.weightKg))")
                     .font(Theme.Font.body).monospacedDigit().foregroundStyle(Theme.Palette.textSecondary)
             }
             if !item.why.isEmpty { Text(item.why).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint) }
