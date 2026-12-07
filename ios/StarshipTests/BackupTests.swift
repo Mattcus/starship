@@ -47,3 +47,20 @@ struct BackupTests {
         try? FileManager.default.removeItem(at: folder)
     }
 }
+
+/// Catch-up A: the reason line and quietened kinds, as the ship really sends them.
+struct WhyTests {
+    @Test func aSuggestionCarriesItsReason() throws {
+        let json = #"{"key": "commitment-1", "kind": "commitment", "track": "life", "title": "Ring the plumber", "detail": "You said you'd do this today", "room": "bridge", "commitment_id": 1, "score": 65.0, "why": "Day off · you said you'd do it today"}"#
+        let item = try APIClient.decoder.decode(TopItem.self, from: Data(json.utf8))
+        #expect(item.why == "Day off · you said you'd do it today")
+        let old = #"{"key": "x", "kind": "inbox", "track": "life", "title": "Buy rosin"}"#
+        #expect(try APIClient.decoder.decode(TopItem.self, from: Data(old.utf8)).why == nil)  // a Bridge cached before this
+    }
+
+    @Test func quietenedKindsDecode() throws {
+        let json = #"[{"key": "commitment:office", "kind": "commitment", "day_type": "office", "label": "Things you said you'd do on office days", "since": "2026-12-08T00:00:00+00:00"}]"#
+        let kinds = try APIClient.decoder.decode([QuietenedKind].self, from: Data(json.utf8))
+        #expect(kinds.first?.dayType == "office" && kinds.first?.label.hasSuffix("office days") == true)
+    }
+}

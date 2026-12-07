@@ -613,6 +613,19 @@ final class AppModel {
         await syncHealth(force: true)
     }
 
+    // MARK: Quietened suggestions (catch-up A)
+
+    func quietened() async throws -> [QuietenedKind] {
+        guard let api else { throw APIError.unauthorized }
+        return try await api.get("api/v2/suggestions/quietened")
+    }
+
+    func bringBack(_ kind: QuietenedKind) async throws -> [QuietenedKind] {
+        guard let api else { throw APIError.unauthorized }
+        // The API client escapes the path itself; escaping here too sent "%253A" and a 404.
+        return try APIClient.decoder.decode([QuietenedKind].self, from: try await api.data("api/v2/suggestions/quietened/\(kind.key)", method: "DELETE"))
+    }
+
     // MARK: Backups
 
     func backupStatus() async throws -> BackupStatus {

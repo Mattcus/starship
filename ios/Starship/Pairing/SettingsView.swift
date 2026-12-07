@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var errorMessage: String?
     @State private var confirmRevoke: PairedDevice?
     @State private var healthMessage: String?
+    @State private var quietened: [QuietenedKind] = []
 
     var body: some View {
         NavigationStack {
@@ -23,6 +24,7 @@ struct SettingsView: View {
                     }
                 }
                 BackupsSection()
+                QuietenedSection(kinds: $quietened)
                 healthSection
                 Section {
                     if let errorMessage {
@@ -97,6 +99,7 @@ struct SettingsView: View {
     }
 
     private func load() async {
+        quietened = (try? await app.quietened()) ?? []
         do {
             devices = try await app.devices()
             errorMessage = nil

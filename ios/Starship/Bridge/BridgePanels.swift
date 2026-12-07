@@ -48,6 +48,7 @@ struct QuickCaptureBar: View {
 struct TopThreeCard: View {
     let items: [TopItem]
     var answer: (TopItem, String) -> Void
+    @State private var explaining: String?  // the one whose "why" is open
 
     var body: some View {
         Card {
@@ -81,14 +82,39 @@ struct TopThreeCard: View {
                         if let detail = item.detail, !detail.isEmpty {
                             Text(detail).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(3)
                         }
+                        if explaining == item.key, let why = item.why, !why.isEmpty {
+                            // Warnings stay: they can be put off, never quietened.
+                            WhyLine(text: why, notRelevant: item.kind == "warning" ? nil : { answer(item, "not_relevant") })
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                         HStack(spacing: Theme.Space.s) {
                             if item.kind != "warning" {
                                 answerButton(item.kind == "follow_up" ? "Followed up" : item.kind == "chase" ? "Chased" : "Done", "checkmark", item, "done", prominent: true)
                             }
                             answerButton("Later", "clock", item, "later")
                             answerButton("Skip", "xmark", item, "skip")
+                            Spacer(minLength: 0)
+                            if item.why?.isEmpty == false {
+                                Button {
+                                    withAnimation(.snappy) { explaining = explaining == item.key ? nil : item.key }
+                                } label: {
+                                    Image(systemName: explaining == item.key ? "info.circle.fill" : "info.circle")
+                                        .font(Theme.Font.body).foregroundStyle(Theme.Palette.textFaint)
+                                        .frame(minWidth: 44, minHeight: 32)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Why am I seeing this?")
+                            }
                         }
                         .padding(.top, Theme.Space.xs)
+                    }
+                    .contextMenu {
+                        if let why = item.why, !why.isEmpty {
+                            Button("Why am I seeing this?", systemImage: "info.circle") { withAnimation(.snappy) { explaining = item.key } }
+                        }
+                        if item.kind != "warning" {
+                            Button("Not relevant", systemImage: "hand.thumbsdown") { answer(item, "not_relevant") }
+                        }
                     }
                 }
             }
@@ -293,5 +319,30 @@ struct InboxCard: View {
                 Task { await app.addIdea(idea) }
             }
         }
+    }
+}
+
+/// The one-line reason under a suggestion, with "Not relevant" to teach the Bridge.
+struct WhyLine: View {
+    let text: String
+    var notRelevant: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Label(text, systemImage: "info.circle")
+                .font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let notRelevant {
+                Button(action: notRelevant) {
+                    Label("Not relevant", systemImage: "hand.thumbsdown").font(Theme.Font.caption)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.Palette.accent)
+                .accessibilityHint("Hides it for a week. Three times on the same kind of day and these stop on that kind of day.")
+            }
+        }
+        .padding(Theme.Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Palette.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
     }
 }

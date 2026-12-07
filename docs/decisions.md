@@ -154,6 +154,12 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D40 — 2026-12-08 · "Why am I seeing this?" and "Not relevant"
+- **Every top-three row carries a reason**, built by plain rules from what scored it: the day type and its boost, the kind (hero quest step, next mission, day job, commitment, inbox), a due date, and how he's answered that kind before ("you usually do these", "you've passed on a few like this"). Hidden until he taps the small info button or long-presses.
+- **Not relevant** joins Done / Later / Skip. It holds that row for a week and counts as a skip for scoring. Three on the same kind on the same kind of day (office, work from home, day off…) quietens that kind on that kind of day only.
+- **Settings › Quietened on the Bridge** lists what's been quietened, with "Bring back". Bringing one back starts its count again. Warnings (like "needs more time than you have") have no "Not relevant": they stay.
+- Server: `suggestionfeedback.day_type`, new table `suggestionmute` (migration 0053); `GET /api/v2/suggestions/quietened`, `DELETE /api/v2/suggestions/quietened/{key}`.
+
 ### D39 — 2026-12-08 · Backups off the Mac mini, and on the phone
 
 - **Nightly, as before** (3 am): a snapshot on the Mac, the latest 14 kept. Each snapshot is checked (`PRAGMA integrity_check`) before it's copied anywhere.
