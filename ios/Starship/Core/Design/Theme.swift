@@ -35,6 +35,12 @@ nonisolated enum Theme {
         static let displayEdge = Color.white.opacity(0.16)
         static let track = Color.white.opacity(0.12)
         static let leaf = Color(red: 0.36, green: 0.72, blue: 0.48)
+        // Phase 5 slice I: trophy tiers, and the decorations' own colours
+        static let gold = Color(red: 0.96, green: 0.76, blue: 0.26)
+        static let silver = Color(red: 0.78, green: 0.81, blue: 0.86)
+        static let bronze = Color(red: 0.80, green: 0.52, blue: 0.30)
+        static let water = Color(red: 0.25, green: 0.62, blue: 0.86)
+        static let fish = Color(red: 0.98, green: 0.55, blue: 0.24)
         /// The Observatory's calm violet: calm mode, check-ins and the breathing circle.
         static let calm = Color(red: 0.49, green: 0.36, blue: 0.96)
         static let calmGlow = Color(red: 0.70, green: 0.62, blue: 1.00)
@@ -49,6 +55,14 @@ nonisolated enum Theme {
         static let fat = Color(red: 0.80, green: 0.55, blue: 0.95)
         // The Gym (Phase 4, slice F)
         static let gym = Color(red: 0.96, green: 0.45, blue: 0.24)
+
+        static func tier(_ tier: String) -> Color {
+            switch tier {
+            case "gold": gold
+            case "silver": silver
+            default: bronze
+            }
+        }
         // Tracks: the day job, creative work and the rest of life
         static let trackDayJob = Color(red: 0.45, green: 0.66, blue: 0.98)
         static let trackCreative = Color(red: 0.96, green: 0.72, blue: 0.24)

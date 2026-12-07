@@ -245,6 +245,13 @@ Migration 0051.
 - `practicelog`: `client_id`, `skill_id`, `on` (date), `minutes`, `note`, `archived`, plus timestamps and the shared fields. Navigation blocks tagged `skill-<id>` also count once approved and finished.
 - `learnitem`: `client_id`, `skill_id` (optional), `kind` (course, book, tutorial, video), `title`, `link`, `status` (want, doing, done), `percent`, `notes`, `sort`, `archived`, plus timestamps and the shared fields.
 
+### Rewards (Phase 5, slice I)
+Migration 0052.
+- `trophy`: `key` (the rule and the thing, e.g. "quest:12", "habit:3:30", "workouts:50"; never awarded twice), `kind` (trophy, badge), `tier` (bronze, silver, gold), `title`, `detail`, `earned_on`, `seen`, `unlock_key`, `archived`, plus timestamps and the shared fields; `source` "rule:rewards"; `room` is where it was earned.
+- `unlock`: `key` ("decor:plant", "avatar:headwear:crown"), `kind` (decor, avatar), `part` and `option` (for crew looks, matching the phone's avatar parts), `label`, `trophy_id`, `earned_on`, `archived`, plus timestamps and the shared fields; a decoration's `room` is where it stands ("" when put away).
+- `treat`: `client_id`, `title`, `for_kind` (quest, goal, other), `for_id`, `for_title`, `cost_cents`, `status` (waiting, earned, had), `earned_on`, `had_on`, `archived`, plus timestamps and the shared fields.
+- `rewardsettings`: one row, `treats_on` (off by default).
+
 ## 4. Deriving `room` and `track` for existing rows
 
 Run once as a migration (dry run first, prints counts, writes nothing):

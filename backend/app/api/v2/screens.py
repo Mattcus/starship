@@ -231,7 +231,14 @@ def _bridge(session: Session) -> dict:
         outfit = outfits.bridge_now(session, moment)
     except Exception:  # the morning outfit is a nice-to-have; it must never stop the Bridge
         outfit = None
+    try:
+        from ... import rewards
+        rewards.check(session, today)
+        trophies = rewards.bridge_line(session)
+    except Exception:  # rewards are a nice-to-have on the Bridge
+        trophies = None
     return {
+        "trophies": trophies,
         "date": today.isoformat(),
         "context": context,
         "now": now,
@@ -302,13 +309,19 @@ def carousel(session: Session = Depends(session_dep)) -> dict:
         notes = {} if observatory.is_calm(session) else crew_view.room_notes(session, today)  # calm mode: no speech bubbles
     except Exception:  # crew notes are a nice-to-have
         notes = {}
+    try:
+        from ... import rewards
+        decor = rewards.decor_by_room(session)
+    except Exception:  # decorations are a nice-to-have
+        decor = {}
     result = []
     for room in _ordered_rooms(session):
         try:
             glance = _glance(room, session, today, zone, placer, context)
         except Exception:  # one room's rule failing must not blank the whole carousel
             glance = {"line": "", "detail": "", "badge": 0, "highlights": []}
-        result.append({**_room_json(room, members), "glance": glance, "note": notes.get(room.crew_member_id)})
+        result.append({**_room_json(room, members), "glance": glance, "note": notes.get(room.crew_member_id),
+                       "decor": decor.get(room.key, [])})
     now = {key: context.get(key) for key in ("mode", "headline", "until")} if context else None
     return {"rooms": result, "now": now, "context": _day_context(session), "calm": _calm(session), "generated_at": datetime.now(timezone.utc).isoformat()}
 

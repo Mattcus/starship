@@ -1602,3 +1602,70 @@ class LearnItem(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class Trophy(Placed, table=True):
+    """A trophy or badge (Phase 5, slice I), awarded once by plain rules for a finished goal, quest, streak or
+    milestone. `key` names the rule and the thing ("quest:12", "habit:3:30"), so it's never awarded twice and stays
+    even if the thing is later undone. `kind` is trophy or badge; `tier` bronze, silver or gold."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(default="", index=True, max_length=80)
+    kind: str = "trophy"
+    tier: str = "bronze"
+    title: str = Field(default="", max_length=160)
+    detail: str = Field(default="", max_length=300)
+    earned_on: Optional[date] = None
+    seen: bool = False
+    unlock_key: str = ""  # the decoration or crew look it unlocked, if any
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "rule:rewards"
+
+
+class Unlock(Placed, table=True):
+    """Something a trophy unlocked (Phase 5, slice I): a decoration for a room diorama (`kind` decor) or a crew look
+    part (`kind` avatar, `part` and `option` in the avatar builder). A decoration's `room` is where he placed it
+    ("" = put away); `room` stays "" for crew looks."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(default="", index=True, max_length=60)
+    kind: str = "decor"
+    part: str = ""
+    option: str = ""
+    label: str = Field(default="", max_length=80)
+    trophy_id: Optional[int] = None
+    earned_on: Optional[date] = None
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "rule:rewards"
+
+
+class Treat(Placed, table=True):
+    """A real treat Marcus sets himself (Phase 5, slice I; optional, off by default): "finish the EP → new
+    headphones". `for_kind` is quest, goal or other, with `for_id`. `status` is waiting, earned or had. Never bought
+    for him; the Vault only says whether it fits."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=120)
+    for_kind: str = "other"
+    for_id: Optional[int] = None
+    for_title: str = Field(default="", max_length=160)
+    cost_cents: Optional[int] = None
+    status: str = "waiting"
+    earned_on: Optional[date] = None
+    had_on: Optional[date] = None
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class RewardSettings(SQLModel, table=True):
+    """One row (id 1): whether real treats are on. Off by default."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    treats_on: bool = False
+    updated_at: datetime = Field(default_factory=now_utc)

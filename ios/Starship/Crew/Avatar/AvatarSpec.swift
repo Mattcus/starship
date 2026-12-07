@@ -81,7 +81,7 @@ nonisolated struct AvatarSpec: Codable, Hashable, Sendable {
     static func random<G: RandomNumberGenerator>(using generator: inout G, plain: Bool = false) -> AvatarSpec {
         var spec = AvatarSpec()
         for part in AvatarPart.allCases {
-            let keys = part.keys
+            let keys = part.everydayKeys
             if part.isExtra, Int.random(in: 0..<10, using: &generator) < (plain ? 7 : 5) {
                 spec[part] = keys[0]  // "none"
             } else {
@@ -127,23 +127,34 @@ nonisolated enum AvatarPart: String, CaseIterable, Identifiable, Sendable {
         case .hair: [("none", "None"), ("buzz", "Buzz"), ("short", "Short"), ("side", "Side part"), ("curly", "Curly"),
                      ("bob", "Bob"), ("long", "Long"), ("bun", "Bun"), ("mohawk", "Mohawk"), ("afro", "Afro")]
         case .hairColor: [("black", "Black"), ("brown", "Brown"), ("auburn", "Auburn"), ("blonde", "Blonde"), ("grey", "Grey"),
-                          ("white", "White"), ("blue", "Blue"), ("pink", "Pink"), ("green", "Green")]
+                          ("white", "White"), ("blue", "Blue"), ("pink", "Pink"), ("green", "Green"), ("silver", "Silver")]
         case .eyes: [("round", "Round"), ("almond", "Almond"), ("sleepy", "Sleepy"), ("wide", "Wide")]
         case .brows: [("straight", "Straight"), ("arched", "Arched"), ("thick", "Thick"), ("thin", "Thin")]
-        case .eyewear: [("none", "None"), ("round", "Round"), ("square", "Square"), ("visor", "Visor"), ("monocle", "Monocle")]
+        case .eyewear: [("none", "None"), ("round", "Round"), ("square", "Square"), ("visor", "Visor"), ("monocle", "Monocle"), ("stars", "Star shades")]
         case .facialHair: [("none", "None"), ("stubble", "Stubble"), ("moustache", "Moustache"), ("goatee", "Goatee"),
                            ("beard", "Beard")]
-        case .headwear: [("none", "None"), ("cap", "Cap"), ("beanie", "Beanie"), ("headset", "Headset"), ("beret", "Beret")]
+        case .headwear: [("none", "None"), ("cap", "Cap"), ("beanie", "Beanie"), ("headset", "Headset"), ("beret", "Beret"),
+                          ("captain", "Captain's hat"), ("crown", "Crown"), ("helmet", "Space helmet")]
         case .collar: [("crew", "Crew neck"), ("vneck", "V-neck"), ("uniform", "Uniform"), ("hoodie", "Hoodie"),
-                       ("turtleneck", "Turtleneck")]
+                       ("turtleneck", "Turtleneck"), ("jacket", "Flight jacket")]
         case .collarColor: [("navy", "Navy"), ("teal", "Teal"), ("red", "Red"), ("olive", "Olive"), ("purple", "Purple"),
-                            ("grey", "Grey"), ("white", "White"), ("gold", "Gold")]
+                            ("grey", "Grey"), ("white", "White"), ("gold", "Gold"), ("silver", "Silver")]
         case .background: [("crew", "Their colour"), ("night", "Night"), ("plum", "Plum"), ("sea", "Sea"), ("rust", "Rust"),
-                           ("wine", "Wine"), ("slate", "Slate")]
+                           ("wine", "Wine"), ("slate", "Slate"), ("gold", "Gold")]
         }
     }
 
     var keys: [String] { options.map(\.key) }
+
+    /// Options unlocked by trophies (Phase 5 slice I), as "part:option". They're never picked at random.
+    static let rewards: Set<String> = ["headwear:captain", "headwear:crown", "headwear:helmet", "eyewear:stars", "collar:jacket",
+                                       "collarColor:silver", "hairColor:silver", "background:gold"]
+
+    func rewardKey(_ option: String) -> String { "\(rawValue):\(option)" }
+    func isReward(_ option: String) -> Bool { Self.rewards.contains(rewardKey(option)) }
+
+    /// The everyday options, for random looks.
+    var everydayKeys: [String] { keys.filter { !isReward($0) } }
 }
 
 /// The four faces the builder previews. Rooms pick one from what's going on.

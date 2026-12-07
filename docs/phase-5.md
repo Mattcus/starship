@@ -58,13 +58,13 @@
 23. **Level checklists:** when he adds a skill, Iris writes a short, concrete checklist for each level in one Claude call (inside the caps), shown as an approval card. Ticking the checklist levels the skill up; the app never guesses.
 24. **Practice time:** logged by hand, plus Studio work blocks tagged with the skill. **Learning list:** courses, books and tutorials with progress. Practice suggestions go into free slots as ghost blocks.
 
-### I. Goal rewards across every room
+### I. Goal rewards across every room — built 2026-12-07 (D38)
 25. **Trophy room:** a dedicated place (opened from the Bridge) with special badges and trophies for finished goals, quests, streaks and milestones in every room. Plain rules award them; each says what it was for and when.
 26. **Room furniture and decorations:** finishing goals unlocks pieces for the room dioramas (a plant for the Observatory, a new rack for the Gym). He places or hides them.
 27. **Crew avatar parts:** hats, jackets, accessories for the crew, unlocked the same way and fitted in the crew editor.
 28. **Real treats (optional, off by default):** he can set his own ("finish the EP → new headphones"); the Vault shows whether it fits the budget. Never bought for him.
 
-### J. Needs the paid developer account or the real phone (last; goes on the paid-account list)
+### J. Needs the paid developer account or the real phone — on `docs/needs-paid-account.md`, waiting
 29. Notifications with buttons for bin night, renewals, birthdays and catch-ups.
 30. Reminders sync for chores and life admin, and the share sheet into the Rec Room ("add this show").
 31. Taking document and warranty photos with the real camera.

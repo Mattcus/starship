@@ -431,3 +431,7 @@ def reschedule_backup(timezone_name: str) -> None:
     # The Library's quiet practice rule: at most one ghost block a day, for the skill furthest behind.
     scheduler.add_job(practice_job, CronTrigger(hour=6, minute=20, timezone=backup_timezone),
                       id="library-practice", replace_existing=True)
+    from .rewards import rewards_job
+    # Trophies and badges from plain rules, so new ones are waiting before he opens the trophy room.
+    scheduler.add_job(rewards_job, CronTrigger(hour="7-22/3", minute=5, timezone=backup_timezone),
+                      id="rewards-check", replace_existing=True)
