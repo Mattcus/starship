@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ... import quarters
-from ...models import AdminItem
+from ...models import AdminItem, HomeJob, HomeProject, ShoppingItem, Warranty, WishItem
 from ..common import session_dep
 from .auth import require_device
 
@@ -65,3 +65,157 @@ def remove_admin(key: str, session: Session = Depends(session_dep)) -> dict:
     except HTTPException:
         pass  # already gone: a repeat from the offline queue
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- slice B: the home
+
+class JobIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=160)
+    every_days: int = 7
+    next_due: str | None = None
+    warn_days: int = 0
+    evening_before: bool = False
+    notes: str = Field(default="", max_length=1000)
+
+
+class StepIn(BaseModel):
+    text: str = Field(default="", max_length=160)
+    done: bool = False
+
+
+class ProjectIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=160)
+    steps: list[StepIn] = []
+    budget_cents: int | None = None
+    notes: str = Field(default="", max_length=1000)
+    status: str = "open"
+
+
+class WishIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=160)
+    for_person: str = Field(default="home", max_length=60)
+    price_cents: int | None = None
+    link: str = Field(default="", max_length=500)
+    notes: str = Field(default="", max_length=1000)
+    status: str = "wanted"
+
+
+class WarrantyIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    item: str = Field(default="", max_length=160)
+    bought_at: str = Field(default="", max_length=160)
+    bought_on: str | None = None
+    ends_on: str | None = None
+    link: str = Field(default="", max_length=500)
+    notes: str = Field(default="", max_length=1000)
+
+
+class ShoppingIn(BaseModel):
+    client_id: str = Field(default="", max_length=120)
+    name: str = Field(default="", max_length=200)
+    amount: str = Field(default="", max_length=60)
+
+
+class ShoppingChange(BaseModel):
+    ticked: bool | None = None
+    archived: bool | None = None
+
+
+def _find(session: Session, model, key: str):
+    row = session.get(model, int(key)) if key.isdigit() else None
+    return row or session.exec(select(model).where(model.client_id == key)).first()
+
+
+def _save(saver, session: Session, body: BaseModel):
+    try:
+        return saver(session, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+
+
+@router.put("/api/v2/quarters/jobs")
+def save_job(body: JobIn, session: Session = Depends(session_dep)) -> dict:
+    return quarters.job_json(_save(quarters.save_job, session, body), quarters._today(session))
+
+
+@router.post("/api/v2/quarters/jobs/{key}/done")
+def job_done(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = _find(session, HomeJob, key)
+    if row is None:
+        raise HTTPException(404, "Not found")
+    return quarters.job_json(quarters.job_done(session, row), quarters._today(session))
+
+
+@router.put("/api/v2/quarters/projects")
+def save_project(body: ProjectIn, session: Session = Depends(session_dep)) -> dict:
+    return quarters.project_json(_save(quarters.save_project, session, body))
+
+
+@router.put("/api/v2/quarters/wishes")
+def save_wish(body: WishIn, session: Session = Depends(session_dep)) -> dict:
+    return quarters.wish_json(session, _save(quarters.save_wish, session, body))
+
+
+@router.post("/api/v2/quarters/wishes/{key}/goal")
+def save_for(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = _find(session, WishItem, key)
+    if row is None:
+        raise HTTPException(404, "Not found")
+    try:
+        quarters.save_for(session, row)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return quarters.wish_json(session, row)
+
+
+@router.put("/api/v2/quarters/warranties")
+def save_warranty(body: WarrantyIn, session: Session = Depends(session_dep)) -> dict:
+    return quarters.warranty_json(_save(quarters.save_warranty, session, body), quarters._today(session))
+
+
+@router.delete("/api/v2/quarters/{kind}/{key}")
+def remove_home(kind: str, key: str, session: Session = Depends(session_dep)) -> dict:
+    """Hide a job, project, wish or warranty. Safe to repeat."""
+    model = {"jobs": HomeJob, "projects": HomeProject, "wishes": WishItem, "warranties": Warranty}.get(kind)
+    if model is None:
+        raise HTTPException(404, "Not found")
+    row = _find(session, model, key)
+    if row is not None:
+        if model is WishItem:
+            row.status = "removed"
+        else:
+            row.archived = True
+        row.updated_at = quarters._now()
+        session.add(row)
+        session.commit()
+    return {"ok": True}
+
+
+@router.post("/api/v2/quarters/shopping")
+def add_shopping(body: ShoppingIn, session: Session = Depends(session_dep)) -> dict:
+    try:
+        row = quarters.add_shopping(session, body.name, body.amount, body.client_id)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return {"id": row.id, "client_id": row.client_id, "name": row.name, "amount": row.amount, "ticked": row.ticked}
+
+
+@router.patch("/api/v2/quarters/shopping/{key}")
+def change_shopping(key: str, body: ShoppingChange, session: Session = Depends(session_dep)) -> dict:
+    row = _find(session, ShoppingItem, key)
+    if row is None:
+        raise HTTPException(404, "That line isn't on the list.")
+    quarters.change_shopping(session, row, body.model_dump(exclude_unset=True))
+    return {"ok": True}
+
+
+@router.post("/api/v2/quarters/shopping/clear-ticked")
+def clear_ticked(session: Session = Depends(session_dep)) -> dict:
+    return {"cleared": quarters.clear_ticked_shopping(session)}

@@ -885,6 +885,47 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Quarters (Phase 5, slice B): the home
+
+    /// Add or change a home job, project, wish or warranty: the whole record, matched on the ship by its client id.
+    func saveQuarters<Record: Encodable>(_ kind: String, _ record: Record) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/quarters/\(kind)", body: Self.encode(record)))
+        await flushQueue()
+    }
+
+    func removeQuarters(_ kind: String, _ key: String) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/quarters/\(kind)/\(key)", body: nil))
+        await flushQueue()
+    }
+
+    func homeJobDone(_ key: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/jobs/\(key)/done", body: nil))
+        await flushQueue()
+    }
+
+    func saveForWish(_ key: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/wishes/\(key)/goal", body: nil))
+        await flushQueue()
+    }
+
+    func addShopping(_ line: ShoppingLine) async {
+        struct Body: Encodable { let clientId: String; let name: String; let amount: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/shopping",
+                             body: Self.encode(Body(clientId: line.clientId, name: line.name, amount: line.amount))))
+        await flushQueue()
+    }
+
+    func changeShopping(_ key: String, ticked: Bool? = nil, archived: Bool? = nil) async {
+        struct Body: Encodable { let ticked: Bool?; let archived: Bool? }
+        enqueue(PendingWrite(method: "PATCH", path: "api/v2/quarters/shopping/\(key)", body: Self.encode(Body(ticked: ticked, archived: archived))))
+        await flushQueue()
+    }
+
+    func clearTickedShopping() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/shopping/clear-ticked", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {

@@ -6,6 +6,132 @@ nonisolated struct QuartersScreen: Codable, Sendable {
     var pressing: [PressingItem]
     var admin: [AdminRecord]
     var kinds: [AdminKind]
+    var home: QuartersHome?  // slice B; an older cache has none
+}
+
+/// The home (slice B): repeating jobs, projects, the wishlist, warranties and one shopping list.
+nonisolated struct QuartersHome: Codable, Sendable {
+    var jobs: [HomeJobRecord]
+    var projects: [HomeProjectRecord]
+    var wishes: [WishRecord]
+    var warranties: [WarrantyRecord]
+    var shopping: [ShoppingLine]
+    var groceries: [GroceryLine]
+    var every: [EveryChoice]
+}
+
+nonisolated struct EveryChoice: Codable, Hashable, Sendable {
+    let days: Int
+    let label: String
+}
+
+/// Sent to the ship by whole record; the display-only fields are ignored there.
+nonisolated struct HomeJobRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var title: String
+    var everyDays: Int
+    var every: String
+    var nextDue: String?
+    var lastDone: String?
+    var warnDays: Int
+    var eveningBefore: Bool
+    var notes: String
+    var when: String
+    var pressing: Bool
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank() -> HomeJobRecord {
+        HomeJobRecord(id: nil, clientId: UUID().uuidString, title: "", everyDays: 7, every: "Every week", nextDue: QuartersDay.string(.now),
+                      lastDone: nil, warnDays: 0, eveningBefore: false, notes: "", when: "", pressing: false)
+    }
+}
+
+nonisolated struct ProjectStep: Codable, Hashable, Sendable {
+    var text: String
+    var done: Bool
+}
+
+nonisolated struct HomeProjectRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var title: String
+    var steps: [ProjectStep]
+    var budgetCents: Int?
+    var notes: String
+    var status: String
+    var doneSteps: Int
+    var nextStep: String
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank() -> HomeProjectRecord {
+        HomeProjectRecord(id: nil, clientId: UUID().uuidString, title: "", steps: [], budgetCents: nil, notes: "", status: "open",
+                          doneSteps: 0, nextStep: "")
+    }
+}
+
+nonisolated struct WishRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var title: String
+    var forPerson: String
+    var priceCents: Int?
+    var link: String
+    var notes: String
+    var status: String
+    var goalId: Int?
+    var savedCents: Int?
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank(for person: String = "home") -> WishRecord {
+        WishRecord(id: nil, clientId: UUID().uuidString, title: "", forPerson: person, priceCents: nil, link: "", notes: "",
+                   status: "wanted", goalId: nil, savedCents: nil)
+    }
+}
+
+nonisolated struct WarrantyRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var item: String
+    var boughtAt: String
+    var boughtOn: String?
+    var endsOn: String?
+    var link: String
+    var notes: String
+    var expired: Bool
+    var when: String
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank() -> WarrantyRecord {
+        WarrantyRecord(id: nil, clientId: UUID().uuidString, item: "", boughtAt: "", boughtOn: QuartersDay.string(.now), endsOn: nil,
+                       link: "", notes: "", expired: false, when: "")
+    }
+}
+
+nonisolated struct ShoppingLine: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var name: String
+    var amount: String
+    var ticked: Bool
+    var key: String { id.map(String.init) ?? clientId }
+}
+
+/// Money typed as dollars, kept as cents.
+nonisolated enum Dollars {
+    static func cents(_ text: String) -> Int? {
+        let clean = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
+        return Double(clean).map { Int(($0 * 100).rounded()) }
+    }
+
+    static func text(_ cents: Int?) -> String {
+        guard let cents else { return "" }
+        return cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100)
+    }
+
+    static func label(_ cents: Int) -> String {
+        (Double(cents) / 100).formatted(.currency(code: "AUD").precision(.fractionLength(cents % 100 == 0 ? 0 : 2)))
+    }
 }
 
 /// Something due soon or overdue, from any section of the Quarters.

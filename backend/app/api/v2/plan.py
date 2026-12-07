@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ... import bridge_plan, crew_life, paid_work, quarters, rooms, shuttle, tools, vault
-from ...models import AdminItem, Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
+from ...models import Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
 from ..common import session_dep
 from .auth import require_device
 
@@ -126,11 +126,8 @@ def answer(body: Answer, session: Session = Depends(session_dep)) -> dict:
                 paid_work.draft_from_hours(session, body.quest_id)
             except (LookupError, ValueError):
                 pass  # already billed from the Vault
-        admin_id = body.admin_id or (int(body.key.split("-")[1]) if body.kind == "admin" and body.key.split("-")[1:2] and body.key.split("-")[1].isdigit() else None)
-        if admin_id:
-            row = session.get(AdminItem, admin_id)
-            if row and row.status == "open" and not row.archived:
-                quarters.mark_done(session, row)
+        if body.kind == "admin":
+            quarters.done_from_key(session, body.key)
         if body.inbox_id:
             item = session.get(InboxItem, body.inbox_id)
             if item:

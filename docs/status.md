@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice B (Quarters: home) built
+
+- **Home chip** in the Quarters with five cards. **Jobs:** repeating jobs (bins, mowing, filters…) with how often and when next; Done rolls them on. "Remind me the evening before" puts bin night on the Bridge from 4 pm the day before. **Shopping:** a quick-add house list with the Kitchen's groceries shown underneath (ticking them ticks the Kitchen's list); Clear ticked. **Projects:** a few steps each, a budget, Finished. **Wishlist:** prices, and "Save for it" makes a Vault savings goal. **Warranties and manuals:** where bought, when cover ends (on the pressing list for its last 30 days), and a link.
+- Pressing now includes due jobs and ending warranties; tapping one opens Home.
+- Server: tables `homejob`, `homeproject`, `wishitem`, `warranty`, `shoppingitem` (migration 0045); routes `PUT /api/v2/quarters/{jobs|projects|wishes|warranties}`, `POST /api/v2/quarters/jobs/{id}/done`, `POST /api/v2/quarters/wishes/{id}/goal`, `DELETE /api/v2/quarters/{kind}/{id}`, `POST|PATCH /api/v2/quarters/shopping…`, `POST /api/v2/quarters/shopping/clear-ticked`. The Quarters screen adds `home`. Phone: `QuartersHomeView.swift`, `HomeEditors.swift`. Decision D31.
+- Tests: backend 467 pass (the known date failure); iPhone 124 pass. Checked in the simulator: the Home chip and its empty cards, adding a job (it showed "Today · Every 3 months" with Done), and Done rolling it to 8 Mar 2027.
+
+**Next:** Phase 5 slice C (Quarters: family and friends).
+
 ## 2026-12-07: Phase 5 slice A (Quarters: life admin and the pressing list) built
 
 - **The Quarters is open** (it switches on the first time, like the Gym, and seats Steward Hugo). It opens on **Pressing**, with a chip for **Life admin**; later slices add Home, People, Kids and Trips chips.
