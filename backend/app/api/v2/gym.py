@@ -16,8 +16,48 @@ router = APIRouter(dependencies=[Depends(require_device)])
 
 
 class StarterIn(BaseModel):
-    place: str = "gym"
+    place: str = Field(default="gym", max_length=60)  # a place key (older apps send gym or home)
     days: int = 3
+
+
+class PlanExerciseIn(BaseModel):
+    name: str = Field(max_length=60)
+    sets: int = 3
+    reps: int = 8
+    weight_kg: float = 0
+    step_kg: float = 0
+    rest_s: int = 90
+
+
+class PlanDayIn(BaseModel):
+    key: str = Field(default="", max_length=8)
+    name: str = Field(default="", max_length=40)
+    kind: str = "strength"
+    minutes: int = 45
+    outdoor: bool = False
+    distance_km: float = 0
+    place: str = Field(default="", max_length=60)
+    exercises: list[PlanExerciseIn] = []
+
+
+class PlanIn(BaseModel):
+    name: str = Field(default="", max_length=120)
+    goal: str = Field(default="", max_length=300)
+    days_per_week: int = 3
+    place: str = Field(default="gym", max_length=60)
+    injuries: str = Field(default="", max_length=500)
+    days: list[PlanDayIn] = []
+
+
+class PlaceIn(BaseModel):
+    key: str = Field(max_length=60)
+    name: str | None = Field(default=None, max_length=60)
+    kind: str | None = None
+    equipment: list[str] | None = None
+
+
+class TodayPlaceIn(BaseModel):
+    place: str | None = Field(default=None, max_length=60)
 
 
 class SetIn(BaseModel):
@@ -57,10 +97,52 @@ def get_gym(session: Session = Depends(session_dep)) -> dict:
 
 @router.post("/api/v2/gym/plan/starter")
 def pick_starter(body: StarterIn, session: Session = Depends(session_dep)) -> dict:
+    gym.ensure_places(session)
+    where = gym.place(session, body.place)
     try:
-        gym.set_plan(session, gym.starter(body.place, body.days), written_by="you")
+        if where is None:
+            plan = gym.starter(body.place if body.place in gym.PLACES else "gym", body.days)
+        else:
+            name = "" if where.key in gym.PLACES and where.name.lower() == where.key else where.name
+            plan = gym.starter(where.key, body.days, gym.kit(where), where.kind, name)
+        gym.set_plan(session, plan, written_by="you")
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
+    return gym.screen(session)
+
+
+@router.put("/api/v2/gym/plan")
+def edit_plan(body: PlanIn, session: Session = Depends(session_dep)) -> dict:
+    """Marcus's own edit: the whole plan. Acts straight away; the old version is kept."""
+    try:
+        gym.edit_plan(session, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return gym.screen(session)
+
+
+@router.put("/api/v2/gym/places")
+def save_place(body: PlaceIn, session: Session = Depends(session_dep)) -> dict:
+    try:
+        gym.save_place(session, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return gym.screen(session)
+
+
+@router.delete("/api/v2/gym/places/{key}")
+def remove_place(key: str, session: Session = Depends(session_dep)) -> dict:
+    try:
+        gym.remove_place(session, key)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return gym.screen(session)
+
+
+@router.post("/api/v2/gym/today")
+def today_place(body: TodayPlaceIn, session: Session = Depends(session_dep)) -> dict:
+    """Train somewhere else today only. No place goes back to the plan."""
+    gym.set_today_place(session, body.place)
     return gym.screen(session)
 
 

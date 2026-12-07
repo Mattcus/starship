@@ -78,7 +78,7 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string"}, "goal": {"type": "string"},
             "days_per_week": {"type": "integer", "minimum": 1, "maximum": 7},
-            "place": {"type": "string", "enum": ["gym", "home"]},
+            "place": {"type": "string", "description": "The key of a place he trains, from the Gym context (gym, home, ...)."},
             "equipment": {"type": "array", "items": {"type": "string"}},
             "injuries": {"type": "string"},
             "why": {"type": "string", "description": "One short sentence Marcus will see: what this plan or change is for."},
@@ -87,6 +87,7 @@ TOOLS = [
                 "kind": {"type": "string", "enum": ["strength", "run"]}, "minutes": {"type": "integer"},
                 "outdoor": {"type": "boolean", "description": "Runs only: outside, so the weather is checked."},
                 "distance_km": {"type": "number"},
+                "place": {"type": "string", "description": "Optional: a place key if this day is somewhere else."},
                 "exercises": {"type": "array", "items": {"type": "object", "properties": {
                     "name": {"type": "string"}, "sets": {"type": "integer"}, "reps": {"type": "integer"},
                     "weight_kg": {"type": "number", "description": "0 for bodyweight"},

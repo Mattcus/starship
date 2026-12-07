@@ -841,6 +841,33 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Gym: the plan editor (his own edits act straight away; the old version is kept on the ship)
+
+    func editPlan(_ draft: PlanDraft) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/gym/plan", body: Self.encode(draft)))
+        await flushQueue()
+    }
+
+    func savePlace(_ place: GymPlaceRecord) async {
+        struct Body: Encodable { let key: String; let name: String; let kind: String; let equipment: [String] }
+        let body = Body(key: place.key, name: place.name, kind: place.kind, equipment: place.equipment)
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/gym/places", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func removePlace(_ key: String) async {
+        let path = key.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? key
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/gym/places/\(path)", body: nil))
+        await flushQueue()
+    }
+
+    /// Train somewhere else today only; nil goes back to the plan.
+    func trainToday(at key: String?) async {
+        struct Body: Encodable { let place: String? }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/today", body: Self.encode(Body(place: key))))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {

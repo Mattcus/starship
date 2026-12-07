@@ -145,3 +145,11 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Only the phone talks to the ship.** Finish on the Watch hands the workout to the phone, which logs it the usual way (queued with no signal, one client id, so a resend changes nothing).
 - **Shared code** lives in `ios/Shared/` (the workout, its formatting and the wire format), in both targets.
 - **Not on the wrist yet.** The Watch app isn't embedded in the phone app, and there's no HealthKit workout session (heart rate, kJ burnt) until the paid account (slice I).
+
+### D29 — 2026-12-07 · Editing the training plan in the app
+- **His own edits act straight away**, no card: name, days a week (1–7), where, each day's exercises (add, remove, reorder, sets, reps, starting weight, rest), add or remove days and runs. The coach can still write a whole plan in chat, as an approval card (D26).
+- **Places and equipment.** He keeps a list of places (a gym and home to begin with) and ticks what each has, from nine kinds of kit. A plan has a place, and a day can have its own.
+- **Plain-rule swaps, no AI.** A built-in library of about 40 exercises, each with a movement pattern and the kit it needs. An exercise a place can't do is swapped for the first one in the same pattern that fits, or the nearest pattern (squat ↔ single leg, pull down ↔ row, and so on) if those are used up. His sets carry over; reps and rest follow the new move when it switches between loaded and bodyweight. Exercises not in the library are left alone.
+- **When swaps happen:** when he saves the plan, when he changes a place's kit (the plan follows), and for "Today at Home", which fits only today's workout and leaves the plan as it is.
+- **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
+- **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
