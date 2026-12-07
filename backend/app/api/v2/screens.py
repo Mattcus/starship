@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, comms, crew_seats, crew_life, crew_view, daily_briefings, day_context, habits, kitchen, money_view, notifications, now as now_view, observatory, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault, wardrobe
+from ... import bridge_plan, comms, crew_seats, crew_life, crew_view, daily_briefings, day_context, gym, habits, kitchen, money_view, notifications, now as now_view, observatory, paid_work, quests, rooms, schedule, scout, shuttle, studio, tools, vault, wardrobe
 from ...models import (CalendarEvent, Commitment, CrewMember, DailyBriefing, Goal, InboxItem, Nudge, Opportunity, Project,
                        ProjectTask, Room)
 from ..common import session_dep
@@ -151,6 +151,8 @@ def _glance_for(room: Room, session: Session, today: date, zone: ZoneInfo, place
         return observatory.glance(session)
     if key == "kitchen":
         return kitchen.glance(session)
+    if key == "gym":
+        return gym.glance(session)
     if key == "shuttle":
         rows = _open_opportunities(session, today)
         new = sum(row.pipeline_stage == "new" for row in rows)

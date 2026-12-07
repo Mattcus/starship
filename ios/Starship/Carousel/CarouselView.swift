@@ -85,6 +85,8 @@ struct CarouselView: View {
                             ObservatoryRoomView()
                         } else if key == "kitchen" {
                             KitchenRoomView()
+                        } else if key == "gym" {
+                            GymRoomView()
                         } else {
                             RoomView(key: key)
                         }

@@ -137,7 +137,10 @@ def gauge(session: Session, day: date) -> dict:
     kilos, weight_from = weight(session, day)
     figured = worked_out(row, kilos, day)
     base = row.override_kj or figured or DEFAULT_BUDGET_KJ
-    burnt = health.value(session, day, "workout_kj") or 0
+    from . import gym
+    from_watch = health.value(session, day, "workout_kj") or 0
+    from_gym = gym.kj_on(session, day)
+    burnt = max(from_watch, from_gym)  # the same workout may be in both, so never added together
     logged = sum(entry.kj for entry in _entries(session, day))
     from_health = health.value(session, day, "dietary_kj") or 0
     eaten, source = (logged, "app") if logged >= from_health else (from_health, "health")
@@ -148,7 +151,8 @@ def gauge(session: Session, day: date) -> dict:
     return {
         "base_kj": _round(base), "worked_out_kj": figured, "override_kj": row.override_kj,
         "budget_from": "override" if row.override_kj else "worked_out" if figured else "default",
-        "burnt_kj": _round(burnt), "max_kj": _round(top), "eaten_kj": _round(eaten),
+        "burnt_kj": _round(burnt), "burnt_from": "none" if not burnt else "gym" if from_gym > from_watch else "health",
+        "max_kj": _round(top), "eaten_kj": _round(eaten),
         "logged_kj": _round(logged), "health_kj": _round(from_health), "eaten_from": source,
         "left_kj": _round(left), "words": words(left), "progress": round(min(eaten / top, 1.5), 3) if top else 0,
         "weight_kg": kilos, "weight_from": weight_from,

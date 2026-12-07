@@ -804,6 +804,43 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Gym (Phase 4, slice F): a workout is logged on the phone and sent once, so it works with no signal
+
+    func pickStarterPlan(place: String, days: Int) async {
+        struct Body: Encodable { let place: String; let days: Int }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/plan/starter", body: Self.encode(Body(place: place, days: days))))
+        await flushQueue()
+    }
+
+    func logWorkout(_ workout: ActiveWorkout, finishedAt: Date = .now) async {
+        struct SetBody: Encodable { let exercise: String; let setNo: Int; let targetReps: Int; let reps: Int; let weightKg: Double; let done: Bool }
+        struct Body: Encodable {
+            let clientId: String; let day: String; let dayKey: String; let name: String; let kind: String; let shortened: Bool
+            let startedAt: String; let finishedAt: String; let sets: [SetBody]
+        }
+        let iso = ISO8601DateFormatter()
+        let sets = workout.exercises.flatMap { item in
+            item.sets.map { SetBody(exercise: item.name, setNo: $0.setNo, targetReps: $0.targetReps, reps: $0.reps, weightKg: $0.weightKg, done: $0.done) }
+        }
+        let body = Body(clientId: workout.clientId, day: Observatory.todayISO(workout.startedAt), dayKey: workout.dayKey, name: workout.name,
+                        kind: workout.kind, shortened: workout.shortened, startedAt: iso.string(from: workout.startedAt),
+                        finishedAt: iso.string(from: finishedAt), sets: sets)
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/workouts", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    func skipWorkout(dayKey: String) async {
+        struct Body: Encodable { let clientId: String; let dayKey: String }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/gym/skip", body: Self.encode(Body(clientId: UUID().uuidString, dayKey: dayKey))))
+        await flushQueue()
+    }
+
+    func removeWorkout(_ id: Int) async {
+        guard id > 0 else { return }
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/gym/workouts/\(id)", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Observatory slice B: the captain's log, wins, the week, rest and wind-down (all queued)
 
     func addLogEntry(_ text: String) async {

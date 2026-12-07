@@ -1,4 +1,4 @@
 """Routes for the iPhone app. Every route except pairing needs a device token (decision D6)."""
-from . import bio, comms, contacts, crew, devices, habits, health, kitchen, navigation, observatory, plan, scout, screens, shuttle, studio, vault, wardrobe, weather, work
+from . import bio, comms, contacts, crew, devices, gym, habits, health, kitchen, navigation, observatory, plan, scout, screens, shuttle, studio, vault, wardrobe, weather, work
 
-routers = (devices.router, devices.pairing_router, screens.router, plan.router, crew.router, navigation.router, studio.router, habits.router, shuttle.router, contacts.router, bio.router, scout.router, comms.router, vault.router, wardrobe.router, weather.router, work.router, observatory.router, health.router, kitchen.router)
+routers = (devices.router, devices.pairing_router, screens.router, plan.router, crew.router, navigation.router, studio.router, habits.router, shuttle.router, contacts.router, bio.router, scout.router, comms.router, vault.router, wardrobe.router, weather.router, work.router, observatory.router, health.router, kitchen.router, gym.router)

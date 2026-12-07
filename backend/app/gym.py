@@ -169,7 +169,8 @@ def starter(place: str, days: int) -> dict:
 
 def next_weight(start: float, step: float, sessions: list[tuple[float, bool]]) -> tuple[float, str, str]:
     """Walk through past sessions (weight, every rep hit) in order. Returns (weight, change, why) for next time."""
-    weight, hits, misses, change, why = start, 0, 0, "start", "Starting weight from the plan."
+    first = "Starting weight from the plan." if start else ""  # a bodyweight move needs no words
+    weight, hits, misses, change, why = start, 0, 0, "start", first
     for used, hit in sessions:
         if used != weight:  # he chose another weight; carry on from what he actually lifted
             weight, hits, misses = used, 0, 0

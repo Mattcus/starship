@@ -298,7 +298,7 @@ def test_carousel(client, auth, ship, no_ai):
     assert all(len(row["glance"]["highlights"]) <= 3 for row in body["rooms"])
     assert body["now"]["mode"] in {"work", "event", "routine", "rest", "soon", "free"}
     assert by_key["navigation"]["glance"]["line"] == "1 event today"
-    assert by_key["gym"]["state"] == "dimmed" and by_key["gym"]["glance"]["line"] == "Set up this room"
+    assert by_key["gym"]["state"] == "dimmed" and by_key["gym"]["glance"]["line"] == "Set up your training plan"
     assert by_key["vault"]["glance"]["line"] == "$0 in this month"
     assert by_key["bridge"]["crew"] is None
 

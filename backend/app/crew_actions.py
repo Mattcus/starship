@@ -71,6 +71,31 @@ TOOLS = [
         }, "required": ["key", "value", "why"], "additionalProperties": False},
     }},
     {"type": "function", "function": {
+        "name": "propose_training_plan",
+        "description": ("Coach: propose Marcus's whole training plan, new or changed, as plain data. Ask first (a little at a time): goal, "
+                        "days a week, gym or home, equipment, injuries. Starting weights he can lift comfortably for every rep; the Gym's "
+                        "rules raise them. Days rotate in order. Nothing changes until Marcus approves the card."),
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string"}, "goal": {"type": "string"},
+            "days_per_week": {"type": "integer", "minimum": 1, "maximum": 7},
+            "place": {"type": "string", "enum": ["gym", "home"]},
+            "equipment": {"type": "array", "items": {"type": "string"}},
+            "injuries": {"type": "string"},
+            "why": {"type": "string", "description": "One short sentence Marcus will see: what this plan or change is for."},
+            "days": {"type": "array", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {
+                "key": {"type": "string", "description": "A, B, C..."}, "name": {"type": "string"},
+                "kind": {"type": "string", "enum": ["strength", "run"]}, "minutes": {"type": "integer"},
+                "outdoor": {"type": "boolean", "description": "Runs only: outside, so the weather is checked."},
+                "distance_km": {"type": "number"},
+                "exercises": {"type": "array", "items": {"type": "object", "properties": {
+                    "name": {"type": "string"}, "sets": {"type": "integer"}, "reps": {"type": "integer"},
+                    "weight_kg": {"type": "number", "description": "0 for bodyweight"},
+                    "step_kg": {"type": "number", "description": "How much to add when he's ready; 0 for bodyweight"},
+                    "rest_s": {"type": "integer"}}, "required": ["name", "sets", "reps"], "additionalProperties": False}},
+            }, "required": ["name", "kind"], "additionalProperties": False}},
+        }, "required": ["name", "days_per_week", "place", "days"], "additionalProperties": False},
+    }},
+    {"type": "function", "function": {
         "name": "suggest_content_idea",
         "description": ("Suggest one idea for something Marcus could post (Comms). It goes into his ideas inbox only if he accepts. "
                         "Base it on real work, projects or news you were given; never invent results or events."),
@@ -337,6 +362,24 @@ def _apply_suggest_style_rule(session: Session, args: dict) -> None:
     outfits.set_rule(session, args["key"], args["value"], set_by=args.get("suggested_by") or "Stylist", why=args.get("why", ""))
 
 
+def _build_propose_training_plan(session: Session, args: dict) -> dict:
+    from . import gym
+    try:
+        clean = gym.clean_plan(args)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    days = ", ".join(f"{day['key']} {day['name']}" for day in clean["days"])
+    verb = "Change the training plan to" if gym.active_plan(session) else "New training plan:"
+    payload = {**clean, "why": str(args.get("why", "")).strip()[:300], "written_by": str(args.get("created_by", "")).strip()[:80] or "Coach"}
+    return {"summary": f"Gym: {verb} '{clean['name']}', {clean['days_per_week']} days a week ({days})",
+            "action": {"tool": "propose_training_plan", "arguments": payload}}
+
+
+def _apply_propose_training_plan(session: Session, args: dict) -> None:
+    from . import gym
+    gym.set_plan(session, args, written_by=args.get("written_by") or "Coach", source="crew")
+
+
 def _build_plan_day(session: Session, args: dict) -> dict:
     from . import day_plan
     return day_plan.build(session, args)
@@ -366,7 +409,7 @@ def _apply_bring_in_crew(session: Session, args: dict) -> None:
 
 
 def register(builders: dict, appliers: dict) -> None:
-    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "suggest_content_idea", "suggest_style_rule", "bring_in_crew"):
+    for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "suggest_content_idea", "suggest_style_rule", "propose_training_plan", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]
     # Plans write to iCloud, so day_plan.resolve applies them rather than an applier here.

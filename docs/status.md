@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 4 slice F (Gym: training plan, workout logging, next weight) built
+
+- **Gym room** (on the carousel between the Vault and the Kitchen): with no plan, pick "At a gym" or "At home" and 2–4 days, then "Start this plan", or tap Rafe to write a fuller plan in chat (it comes as an approval card).
+- **Today card:** the next day in the plan, whether to go, shorten or rest (sleep, energy, check-ins, the week so far), a free slot from the calendar, the weather for runs, and each exercise with its weight and why (↑ when it goes up). Start, Skip today, or "Start anyway" on a rest day.
+- **The workout screen:** tick each set, nudge weight and reps, a rest timer (+30 s, Skip, a buzz when it ends). A changed weight carries to the sets still to do. Kept on the phone if the app closes; sent once at Finish, queued with no signal. Runs get a simple timer.
+- **Week dots, the plan, and recent workouts** (long-press to remove). Logged workouts feed the Kitchen's "burnt" when Apple Health has less.
+- Server: `gym.py` (plan, fit, next weight, logging), tables `trainingplan`, `workout`, `workoutset` (migration 0041), routes `GET /api/v2/gym`, `POST plan/starter`, `POST workouts`, `POST skip`, `DELETE workouts/{id}`. Crew tool `propose_training_plan`. Phone: `Rooms/Gym/`.
+- Tests: backend 444 pass (the known date failure); iPhone 102 pass. Checked in the simulator: starting the 3-day gym plan, today's Upper body in a 6:15 pm slot, a workout with bench raised to 42.5 kg carrying to later sets, the rest timer counting down, Finish saving it and Monday ticked, next up Lower body.
+
+**Next:** slice G (build tracker: tape, lifts, body-fat estimate; workouts as wins) on `phase-4/build`.
+
 ## 2026-12-07: Phase 4 slice E (Kitchen: meal photos, dinner plan, grocery list) built
 
 - **Photo:** next to Log food. Pick a photo (the camera button appears on the real phone). It shows straight away as "The Cook is looking at it…" and counts for nothing yet. When the guess is in: name, about how many kJ, and "Check and log": rename it, slide the portion (a quarter to three times), or type your own kJ, then Log it. If the AI share for the day is used up, it says "Waiting for the Cook" and tries again later; "Log it myself" opens the normal log sheet.
