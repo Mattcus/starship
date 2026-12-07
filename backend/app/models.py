@@ -1527,3 +1527,78 @@ class ReleaseWatch(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "rule:releases"
+
+
+class Skill(Placed, table=True):
+    """A skill in the Library (Phase 5, slice H), any he likes: piano, Spanish, mixing. Levels run 1–10; `level` is
+    worked out from the checklist by plain rules (every step of a level and those below it ticked) and kept here for
+    the carousel. `minutes_week` is his practice goal. `card_id` is Iris's checklist approval card, when he asked."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=120)
+    area: str = Field(default="", max_length=60)
+    why: str = Field(default="", max_length=300)
+    level: int = 0
+    minutes_week: int = 60
+    card_id: Optional[int] = None
+    notes: str = Field(default="", max_length=1000)
+    sort: int = 0
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class SkillLevel(Placed, table=True):
+    """One step on a skill's checklist (Phase 5, slice H): what he can do at `level` (1–10). Written by Iris (approved
+    on a card) or by him. Ticking is his; the app never guesses."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    skill_id: int = Field(index=True)
+    level: int = 1
+    title: str = Field(default="", max_length=200)
+    done: bool = False
+    done_on: Optional[date] = None
+    sort: int = 0
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"  # phone, or crew:Iris
+
+
+class PracticeLog(Placed, table=True):
+    """Practice time for a skill (Phase 5, slice H), logged by hand. Confirmed blocks tagged with the skill also count,
+    worked out from the blocks themselves, so they never need a row here."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    skill_id: int = Field(index=True)
+    on: date
+    minutes: int = 30
+    note: str = Field(default="", max_length=300)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class LearnItem(Placed, table=True):
+    """Something on the learning list (Phase 5, slice H): a course, book, tutorial or video, for a skill or none.
+    `status` is want, doing or done; `percent` is how far through."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    skill_id: Optional[int] = Field(default=None, index=True)
+    kind: str = Field(default="course", max_length=20)
+    title: str = Field(default="", max_length=200)
+    link: str = Field(default="", max_length=500)
+    status: str = Field(default="want", index=True, max_length=20)
+    percent: Optional[int] = None
+    notes: str = Field(default="", max_length=1000)
+    sort: int = 0
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

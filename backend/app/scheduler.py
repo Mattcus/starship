@@ -427,3 +427,7 @@ def reschedule_backup(timezone_name: str) -> None:
     # The Rec Room's release tracker, once a day (only with Marcus's own TMDB/RAWG keys).
     scheduler.add_job(releases_job, CronTrigger(hour=6, minute=15, timezone=backup_timezone),
                       id="rec-releases", replace_existing=True)
+    from .library import practice_job
+    # The Library's quiet practice rule: at most one ghost block a day, for the skill furthest behind.
+    scheduler.add_job(practice_job, CronTrigger(hour=6, minute=20, timezone=backup_timezone),
+                      id="library-practice", replace_existing=True)

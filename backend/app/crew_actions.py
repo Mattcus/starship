@@ -413,5 +413,9 @@ def register(builders: dict, appliers: dict) -> None:
     for name in ("set_commitment", "update_commitment", "create_goal", "update_goal", "record_invoice", "add_opportunity", "move_opportunity", "suggest_content_idea", "suggest_style_rule", "propose_training_plan", "bring_in_crew"):
         builders[name] = globals()[f"_build_{name}"]
         appliers[name] = globals()[f"_apply_{name}"]
+    # The Library's level checklists: Iris writes them in one call (library.write_checklist), Marcus approves the card.
+    from . import library
+    builders[library.TOOL] = library.build_levels
+    appliers[library.TOOL] = library.apply_levels
     # Plans write to iCloud, so day_plan.resolve applies them rather than an applier here.
     builders["plan_day"] = _build_plan_day

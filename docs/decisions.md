@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D37 — 2026-12-07 · The Library
+- **Skills he adds himself**, each with an area, an optional "why", and a weekly practice target (60 min by default). Levels 0 ("Starting out") to 10.
+- **Levels come from the checklist, never a guess.** A skill's level is the highest level whose steps are all ticked. Ticking or unticking a step (or adding one) works it out again.
+- **Iris writes the checklist** when he taps "Ask Iris": one model call in the background (inside the Claude caps, falling back to the local model), 2–4 short, concrete steps for each of the 10 levels, posted as an approval card in her chat. Nothing changes until he approves. Approving keeps his own steps and anything already ticked, and replaces Iris's unticked ones. He can add, edit and remove steps himself at any time. One card waits at a time.
+- **Practice** is logged by hand (minutes, a note), plus finished Navigation blocks tagged with the skill. The week runs from Monday. "Find a time" puts a 30-minute ghost block ("Practise X") in a free slot in the next 7 days; once a day (6:20 am) the skill furthest behind its target pro rata gets one offered, never more than one waiting per skill.
+- **Learning list:** courses, books, tutorials and videos, optionally tied to a skill, want / doing / done with percent through.
+- **Iris** can see the skills, levels and practice in chat.
+
 ### D36 — 2026-12-07 · The Rec Room
 - **One list for everything:** shows, films, games, books and podcasts, each up next, now playing, finished or given up. Progress is the season and episode, a chapter, or percent through. Each has a sitting length (his, or a default per kind) and is easy or needs focus.
 - **"Watched it"** moves a show or podcast on one episode, into the next season after the last episode he gave. The phone works out the next episode and sends the whole record, so a retry from the offline queue can't skip one.

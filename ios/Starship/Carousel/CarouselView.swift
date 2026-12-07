@@ -91,6 +91,8 @@ struct CarouselView: View {
                             QuartersRoomView()
                         } else if key == "rec" {
                             RecRoomView()
+                        } else if key == "library" {
+                            LibraryRoomView()
                         } else {
                             RoomView(key: key)
                         }
