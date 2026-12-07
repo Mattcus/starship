@@ -150,3 +150,23 @@ def test_the_api(client, db, closet):
     assert client.patch("/api/v2/wardrobe/outfits/999", json={"archived": True}).status_code == 404
     bridge = client.get("/api/v2/bridge").json()
     assert "outfit" in bridge
+
+
+def test_the_mannequin_shows_what_hes_wearing_until_the_next_day(db, closet):
+    result = outfits.build(db, DAY, MILD, "summer")
+    assert result["wearing"] is None  # nothing logged: the pick is what's shown
+    outfits.wear(db, item_ids=result["pick"]["item_ids"], day=DAY)
+    assert outfits.build(db, DAY, MILD, "summer")["wearing"] is None  # wearing the pick itself
+    # He went with something else: that's what the mannequin wears, with its own reason.
+    other = result["alternatives"][0]["item_ids"]
+    outfits.wear(db, item_ids=other, day=DAY, source="custom")
+    wearing = outfits.build(db, DAY, MILD, "summer")["wearing"]
+    assert set(wearing["item_ids"]) == set(other) and wearing["reason"] and wearing["saved"] is None
+    # A saved outfit keeps its name.
+    look = outfits.save(db, name="Easy", item_ids=[closet["hoodie"].id, closet["jeans"].id])
+    outfits.wear(db, item_ids=[closet["hoodie"].id, closet["jeans"].id], day=DAY, source="saved", outfit_id=look.id)
+    after = outfits.build(db, DAY, MILD, "summer")
+    shown = after["wearing"] or after["pick"]  # saving it may also make it the pick
+    assert shown["saved"] == {"id": look.id, "name": "Easy"} and shown["reason"].startswith("Your saved “Easy”")
+    # The next morning starts on the new pick.
+    assert outfits.build(db, date(2026, 12, 9), MILD, "summer")["wearing"] is None

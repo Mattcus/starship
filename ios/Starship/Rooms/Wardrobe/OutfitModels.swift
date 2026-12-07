@@ -16,6 +16,38 @@ nonisolated struct OutfitPick: Codable, Hashable, Sendable {
     // Slice E. Optional, so a Wardrobe cached by an older build still opens.
     var options: [OutfitOptions]?  // every ready piece per slot, best first, for the customiser
     var worn: WearRecord?  // what he said he's wearing that day
+    var wearing: Outfit?  // that outfit in full, when it isn't the pick; nil again on a new day
+
+    /// What the big mannequin wears: what he said he's wearing, else Sasha's pick.
+    var shown: Outfit? {
+        if let wearing, wearing.isWorn(worn) { return wearing }
+        return pick
+    }
+
+    /// The other ways to go under it. Once he's wearing something else, Sasha's pick moves down here so he can go back to it.
+    var others: [Outfit] {
+        let rest = alternatives.filter { !$0.isWorn(worn) }
+        guard let pick, let shown, shown != pick else { return rest }
+        var original = pick
+        original.reason = "Sasha's pick · " + pick.reason
+        return [original] + rest
+    }
+
+    /// The outfit to show straight away after "Wearing this", before the ship answers (or offline).
+    func wearing(_ ids: [Int], outfitId: Int?, items: [WardrobeItem], saved: [SavedOutfit], layers: [String: String]) -> Outfit? {
+        if let pick, Set(pick.itemIds) == Set(ids) { return nil }
+        if var other = alternatives.first(where: { Set($0.itemIds) == Set(ids) }) {
+            other.reason = other.reason.components(separatedBy: " · ").last ?? other.reason  // not "A bit dressier" any more
+            return other
+        }
+        let look = saved.first { $0.id == outfitId }
+        let pieces = look?.pieces ?? Wardrobe.slotOrder.compactMap { slot in
+            items.first { ids.contains($0.id) && $0.layer == slot }.map { OutfitPiece(slot: slot, slotLabel: layers[slot] ?? slot, item: $0) }
+        }
+        guard !pieces.isEmpty else { return nil }
+        return Outfit(pieces: pieces, itemIds: pieces.map(\.item.id), reason: look.map { "Your saved “\($0.name)”" } ?? "Your own outfit",
+                      warnings: [], score: 0, saved: look.map { SavedRef(id: $0.id, name: $0.name) })
+    }
 }
 
 nonisolated struct DressNeed: Codable, Hashable, Sendable {
@@ -84,7 +116,10 @@ nonisolated struct BridgeOutfit: Codable, Hashable, Sendable {
     var date: String
     var pick: Outfit
     var worn: WearRecord?
+    var wearing: Outfit?  // what he's wearing, when it isn't the pick
     var dress: DressNeed
+
+    var shown: Outfit { wearing.map { $0.isWorn(worn) ? $0 : pick } ?? pick }
 }
 
 /// How Sasha picks (`GET /api/v2/wardrobe/style`): the style rules and the dress level of events and calendars.

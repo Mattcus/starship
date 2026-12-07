@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Wardrobe mannequin follows "Wearing this"
+
+- The big mannequin now shows what Marcus said he's wearing that day (an alternative, a saved outfit or his own from Try it on), with "Wearing it". Sasha's pick moves under "Or" as "Sasha's pick" so he can go back to it. The Bridge's morning outfit does the same.
+- Each new day has nothing logged yet, so the mannequin starts on the new pick every morning. After 7pm the card is already tomorrow's.
+- Server: the pick carries an extra `wearing` outfit (additive). Phone builds it straight away, offline too.
+
 ## 2026-12-07: Phase 5 slice I (goal rewards) built. Phase 5 A–I done; J waits for the paid account.
 
 - **Trophy room** from a trophy button on the Bridge (with a count of new ones): trophies and badges with what each was for and when, counts, and what the next one unlocks. Plain rules: finished quests, achieved goals, skill levels 5 and 10, freedom milestones, habit and routine streaks, workout and Rec Room counts.

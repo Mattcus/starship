@@ -399,6 +399,8 @@ def build(session: Session, day: date, forecast_day: dict | None, season: str, *
                 "reason": reason, "warnings": _warnings(needs, outfit), "score": total,
                 "saved": {"id": row.id, "name": row.name} if row is not None else None}
 
+    main = outfit_json(0, *picked[0]) if picked else None
+    worn_today = worn(session, day)
     missing = [label for slot, label in (("top", "a top"), ("bottom", "a bottom"), ("shoes", "shoes"))
                if not pool[slot] and not (slot != "shoes" and pool["one_piece"])]
     return {
@@ -406,12 +408,32 @@ def build(session: Session, day: date, forecast_day: dict | None, season: str, *
         "dress": {"level": needs.event_level, "label": DRESS_LEVELS.get(needs.event_level, ""), "event": needs.event.title if needs.event else "",
                   "formality": needs.formality},
         "warmth": needs.warmth, "need_outer": needs.need_outer,
-        "pick": outfit_json(0, *picked[0]) if picked else None,
+        "pick": main,
         "alternatives": [outfit_json(i, *entry) for i, entry in enumerate(picked[1:], start=1)],
         "missing": missing,
         "options": [{"slot": slot, "slot_label": SLOT_LABELS[slot], "item_ids": options[slot]} for slot in SLOTS if options.get(slot)],
-        "worn": worn(session, day),
+        "worn": worn_today,
+        "wearing": _wearing(session, needs, worn_today, main),
     }
+
+
+def _wearing(session: Session, needs: DayNeeds, worn_today: dict | None, main: dict | None) -> dict | None:
+    """What he said he's wearing, when it isn't the pick: the big mannequin shows this for the rest of the day.
+    A new day has nothing logged yet, so each morning starts on the new pick."""
+    if worn_today is None or (main is not None and set(main["item_ids"]) == set(worn_today["item_ids"])):
+        return None
+    rows = [session.get(WardrobeItem, item_id) for item_id in worn_today["item_ids"]]
+    outfit = _arrange([row for row in rows if row is not None and row.status != "removed"])
+    if not outfit:
+        return None
+    row = session.get(Outfit, worn_today["outfit_id"]) if worn_today.get("outfit_id") else None
+    reason = _reason(needs, outfit)
+    if row is not None:
+        reason = f"Your saved “{row.name}” · {reason}"
+    return {"pieces": [_piece_json(slot, outfit[slot]) for slot in SLOTS if slot in outfit],
+            "item_ids": [outfit[slot].id for slot in SLOTS if slot in outfit],
+            "reason": reason, "warnings": _warnings(needs, outfit), "score": _total(outfit, needs, rules(session), {}),
+            "saved": {"id": row.id, "name": row.name} if row is not None else None}
 
 
 def _inputs(session: Session, now: datetime | None = None, day: date | None = None) -> tuple[date, dict | None, str]:
@@ -566,7 +588,7 @@ def bridge_now(session: Session, now: datetime | None = None) -> dict | None:
     result = build(session, day, forecast_day, weather.season_for(day))
     if not result["pick"]:
         return None
-    return {"date": result["date"], "pick": result["pick"], "worn": result["worn"], "dress": result["dress"]}
+    return {"date": result["date"], "pick": result["pick"], "worn": result["worn"], "wearing": result["wearing"], "dress": result["dress"]}
 
 
 def bridge_candidates(session: Session, today: date, now: datetime | None = None) -> list[dict]:
