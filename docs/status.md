@@ -2,6 +2,14 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice H (Library) built
+
+- **The Library opens:** add a skill (area, why, weekly target); each card shows its level bar, the steps to reach the next level, "All levels", and practice for the week. **Ask Iris** writes a 10-level checklist as an approval card in her chat; the room links to it while it waits. Ticking every step of a level moves the skill up. **Log practice**, **Find a time** (a 30-min ghost block in Navigation) and a **learning list** with progress.
+- Server: tables `skill`, `skilllevel`, `practicelog`, `learnitem` (migration 0051); `app/library.py`; routes `GET /api/v2/library`, `PUT /api/v2/library/{skills|steps|practice|learning}`, `POST /api/v2/library/steps/{id}/tick`, `POST /api/v2/library/skills/{id}/{ask-iris|find-time}`, `DELETE /api/v2/library/{kind}/{id}`; a daily 6:20 am practice offer; the carousel glance; chat context; the `propose_skill_levels` approval card. Phone: `Rooms/Library/`. Decision D37.
+- Tests: backend 507 pass (the same two known failures); iPhone 153 pass. Checked in the simulator: adding Guitar, Find a time (Mon 8:08 pm, waiting in Navigation), Ask Iris (the local model wrote the checklist on the preview server), approving it in her chat, and ticking the three level 1 steps to reach Level 1.
+
+**Next:** Phase 5 slice I (goal rewards).
+
 ## 2026-12-07: Phase 5 slice G (Rec Room) built
 
 - **The Rec Room opens:** "I've got…" chips (20 min to 2 hr) pick what fits from his own list; **Now playing** with progress, "Watched it" (next episode, rolling into the next season) and "Finished" with a star rating; **Up next** with a play button to start one; **Finished** folds away underneath. An editor for kind, title, where it's at, season and episode (or chapter, or percent), sitting length, "Needs focus" and notes.

@@ -53,7 +53,7 @@
 20. **"I've got 45 minutes":** plain rules pick from the list by length, his energy (latest check-in) and time of day.
 21. **Release tracker:** new films, TV seasons and games he'd be interested in, and recommendations of existing ones he might like. Films and TV from TMDB, games from RAWG, both free with a key **Marcus makes himself** (put in `.env`; until then the tracker says what's missing and everything else works). Only titles and ids are sent, never anything about him. "Interested in" comes from his own list: what he's finished and rated, and the genres and people in them, by plain rules; new matches are checked once a day and land in a "Coming up" and "You might like" shelf. Kit can talk about them in chat. Add to list or "Not for me" (remembered).
 
-### H. Library
+### H. Library — built 2026-12-07 (D37)
 22. **Skills tree:** add any skill; each has levels 1–10.
 23. **Level checklists:** when he adds a skill, Iris writes a short, concrete checklist for each level in one Claude call (inside the caps), shown as an approval card. Ticking the checklist levels the skill up; the app never guesses.
 24. **Practice time:** logged by hand, plus Studio work blocks tagged with the skill. **Learning list:** courses, books and tutorials with progress. Practice suggestions go into free slots as ghost blocks.

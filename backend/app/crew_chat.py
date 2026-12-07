@@ -82,6 +82,10 @@ def _system_prompt(member: CrewMember, memories: list[Memory], projects: list[Pr
     if needs_rec:
         from . import rec
         opportunity_context += "\n\nThe Rec Room (read only; Marcus edits it in the app):\n" + rec.chat_context(session)
+    needs_library = member.seat == "librarian" or bool(re.search(r"\b(skills?|learn\w*|practi[cs]\w*|lessons?|courses?|tutorials?|levels?|library|study\w*)\b", latest_message, re.I))
+    if needs_library:
+        from . import library
+        opportunity_context += "\n\nThe Library (read only; Marcus edits it in the app):\n" + library.chat_context(session)
     if needs_gym:
         from . import gym
         opportunity_context += "\n\nThe Gym (Marcus's training):\n" + gym.chat_context(session)

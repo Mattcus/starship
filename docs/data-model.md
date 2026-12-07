@@ -238,6 +238,13 @@ Migration 0050.
 - `recitem`: `client_id`, `kind` (show, film, game, book, podcast), `title`, `status` (want, playing, done, dropped), `minutes` (a sitting), `episodes` (a season), `season`, `episode`, `percent`, `chapter`, `effort` (easy, focused), `rating` (1–5), `genres` (JSON: names he typed, or `{id, name}` from TMDB/RAWG), `people` (JSON, unused yet), `year`, `external` ("tmdb:movie:603", "tmdb:tv:1396", "rawg:3498"), `started_on`, `finished_on`, `notes`, `sort`, `archived`, plus timestamps and the shared fields.
 - `releasewatch`: what the tracker found. `external` (a season is "tmdb:tv:<id>:s<n>"), `kind`, `title`, `shelf` (coming, like), `release_on`, `reason`, `genres`, `year`, `minutes`, `state` (new, added, not_for_me), `checked_at`, plus timestamps and the shared fields; `source` "rule:releases".
 
+### Library (Phase 5, slice H)
+Migration 0051.
+- `skill`: `client_id`, `title`, `area`, `why`, `level` (0–10, worked out from the steps), `minutes_week` (target, default 60), `card_id` (Iris's waiting approval card), `notes`, `sort`, `archived`, plus timestamps and the shared fields.
+- `skilllevel`: one checklist step. `client_id`, `skill_id`, `level` (1–10), `title`, `done`, `done_on`, `sort`, `archived`, plus timestamps and the shared fields; `source` "phone" or "crew:Iris".
+- `practicelog`: `client_id`, `skill_id`, `on` (date), `minutes`, `note`, `archived`, plus timestamps and the shared fields. Navigation blocks tagged `skill-<id>` also count once approved and finished.
+- `learnitem`: `client_id`, `skill_id` (optional), `kind` (course, book, tutorial, video), `title`, `link`, `status` (want, doing, done), `percent`, `notes`, `sort`, `archived`, plus timestamps and the shared fields.
+
 ## 4. Deriving `room` and `track` for existing rows
 
 Run once as a migration (dry run first, prints counts, writes nothing):

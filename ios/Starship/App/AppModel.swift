@@ -1014,6 +1014,32 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Library (Phase 5, slice H)
+
+    /// Add or change a skill, step, practice entry or learning item: `kind` is skills, steps, practice or learning.
+    func saveLibrary<Record: Encodable>(_ kind: String, _ record: Record) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/library/\(kind)", body: Self.encode(record)))
+        await flushQueue()
+    }
+
+    func removeLibrary(_ kind: String, _ key: String) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/library/\(kind)/\(key)", body: nil))
+        await flushQueue()
+    }
+
+    /// Tick a checklist step. Sends the state, so a retry can't flip it back.
+    func tickStep(_ key: String, done: Bool) async {
+        struct Body: Encodable { let done: Bool }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/library/steps/\(key)/tick", body: Self.encode(Body(done: done))))
+        await flushQueue()
+    }
+
+    /// "ask-iris" (she writes the level checklist; it arrives as a card in her chat) or "find-time" (a practice ghost block).
+    func skillAction(_ key: String, _ action: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/library/skills/\(key)/\(action)", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {
