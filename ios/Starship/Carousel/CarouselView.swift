@@ -11,6 +11,7 @@ struct CarouselView: View {
     @State private var editing = false
     @State private var showingSettings = false
     @Namespace private var zoom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var rooms: [RoomSummary] {
         (loader.value?.rooms ?? []).filter { $0.state != .off }.sorted { $0.position < $1.position }
@@ -34,6 +35,8 @@ struct CarouselView: View {
                         caption(for: rooms[frontIndex])
                     }
                 }
+                // The home scene is drawn to fit one screen: text grows, but only so far (D44).
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .background(Theme.Palette.background.ignoresSafeArea())
             .navigationDestination(for: String.self) { key in
@@ -262,13 +265,15 @@ struct CarouselView: View {
         DragGesture(minimumDistance: 8)
             .onChanged { value in
                 if dragStart == nil { dragStart = rotation }
-                rotation = (dragStart ?? 0) - Double(value.translation.width / stepWidth)
+                // With Reduce Motion the drum stays still under the finger and snaps when you let go.
+                if !reduceMotion { rotation = (dragStart ?? 0) - Double(value.translation.width / stepWidth) }
             }
             .onEnded { value in
                 // Momentum: aim for where the flick would have carried it, then snap to a room.
-                let target = (dragStart ?? 0) - Double(value.predictedEndTranslation.width / stepWidth)
+                let target = Theme.Motion.landing(from: dragStart ?? rotation, translation: value.translation.width,
+                                                  predicted: value.predictedEndTranslation.width, step: stepWidth, reduced: reduceMotion)
                 dragStart = nil
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.78)) { rotation = target.rounded() }
+                withAnimation(Theme.Motion.turn(reduced: reduceMotion)) { rotation = target }
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             }
     }
@@ -277,7 +282,7 @@ struct CarouselView: View {
         if index == frontIndex {
             path.append(rooms[index].key)
         } else {
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.8)) { rotation += offsetFromFront(index) }
+            withAnimation(Theme.Motion.turn(reduced: reduceMotion)) { rotation += offsetFromFront(index) }
         }
     }
 

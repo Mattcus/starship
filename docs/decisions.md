@@ -154,6 +154,11 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D44 — 2026-12-08 · Reduce Motion and larger text
+- **Reduce Motion** (the phone's setting): the carousel doesn't spin. It stays still under your finger and snaps to the next room when you let go, one room per swipe; tapping a side room jumps straight to it. The freedom milestone celebration fades in instead of popping and bouncing. The breathing circle stays one size and brightens and dims with the breath.
+- **Larger text:** reading text (titles, headings, body, captions, badges) follows the phone's text size. At the standard setting nothing changes. It grows up to the second accessibility size (about twice standard); past that the side-by-side rows stop working, so it stops there. The home screen stops a little earlier (the largest non-accessibility size) because the building is drawn to fit one screen. Text drawn into the dioramas, the room names under the building and the date stay fixed.
+- The pairing screen now scrolls and wraps at large sizes (it cut words off before).
+
 ### D43 — 2026-12-08 · Bank statements into the Vault
 - **Import a CSV from Files** (Vault › Spending › Import). CommBank and ANZ (no header) and any statement with a header row (NAB, Westpac, ING, Up and others, with one amount column or separate debit and credit columns) are recognised. Anything else asks which column is the date, the description and the amount. The ship reads the file and shows what's new, what's already in and the categories; **nothing is saved until Save**.
 - **Never doubled up:** each line's fingerprint is its date, amount, description and which repeat it is in that file, so two identical coffees on one day are both kept and re-importing the same or an overlapping statement skips lines already in.

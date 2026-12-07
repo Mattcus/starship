@@ -90,15 +90,19 @@ nonisolated enum Theme {
         static let mannequinShine = Color.white.opacity(0.35)
     }
 
+    /// Reading text follows the phone's text size (catch-up E, D44): the same sizes as before at the
+    /// standard setting, larger when Marcus turns it up. The hero, date and the dioramas' display
+    /// fonts stay fixed: they're drawn into the art, which has room for one size only.
     enum Font {
         static let hero = SwiftUI.Font.system(size: 40, weight: .heavy, design: .rounded)
-        static let title = SwiftUI.Font.system(size: 28, weight: .bold, design: .rounded)
-        static let heading = SwiftUI.Font.system(size: 20, weight: .bold, design: .rounded)
-        static let body = SwiftUI.Font.system(size: 17, weight: .regular, design: .rounded)
-        static let bodyStrong = SwiftUI.Font.system(size: 17, weight: .semibold, design: .rounded)
-        static let caption = SwiftUI.Font.system(size: 13, weight: .medium, design: .rounded)
-        static let badge = SwiftUI.Font.system(size: 13, weight: .heavy, design: .rounded)
+        static let title = SwiftUI.Font.system(.title, design: .rounded, weight: .bold)
+        static let heading = SwiftUI.Font.system(.title3, design: .rounded, weight: .bold)
+        static let body = SwiftUI.Font.system(.body, design: .rounded)
+        static let bodyStrong = SwiftUI.Font.system(.body, design: .rounded, weight: .semibold)
+        static let caption = SwiftUI.Font.system(.footnote, design: .rounded, weight: .medium)
+        static let badge = SwiftUI.Font.system(.footnote, design: .rounded, weight: .heavy)
         static let date = SwiftUI.Font.system(size: 30, weight: .heavy, design: .rounded)
+        static let displayStrong = SwiftUI.Font.system(size: 17, weight: .semibold, design: .rounded)
         static let displayLabel = SwiftUI.Font.system(size: 9, weight: .bold, design: .rounded)
         static let displayValue = SwiftUI.Font.system(size: 13, weight: .semibold, design: .rounded)
         static let displayBig = SwiftUI.Font.system(size: 24, weight: .heavy, design: .rounded)
@@ -112,6 +116,28 @@ nonisolated enum Theme {
         static let m: CGFloat = 16
         static let l: CGFloat = 24
         static let xl: CGFloat = 40
+    }
+
+    /// Movement that follows the phone's Reduce Motion setting (catch-up E, D44).
+    enum Motion {
+        /// The carousel turning to a room: a spring, or an instant snap with Reduce Motion.
+        static func turn(reduced: Bool) -> Animation? {
+            reduced ? nil : .spring(response: 0.55, dampingFraction: 0.8)
+        }
+        /// A celebration appearing: a bouncy pop, or a plain fade with Reduce Motion.
+        static func celebrate(reduced: Bool) -> Animation {
+            reduced ? .easeOut(duration: 0.3) : .spring(duration: 0.5, bounce: 0.4)
+        }
+        /// Where a swipe on the carousel lands. Normally the flick carries it (momentum); with Reduce
+        /// Motion the drum doesn't follow the finger and a swipe moves exactly one room.
+        static func landing(from start: Double, translation: CGFloat, predicted: CGFloat, step: CGFloat, reduced: Bool) -> Double {
+            guard step > 0 else { return start.rounded() }
+            if reduced {
+                guard abs(translation) >= step * 0.15 else { return start.rounded() }
+                return start.rounded() + (translation < 0 ? 1 : -1)
+            }
+            return (start - Double(predicted / step)).rounded()
+        }
     }
 
     enum Radius {

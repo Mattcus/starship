@@ -289,6 +289,7 @@ struct MilestoneCelebration: View {
     let milestone: FreedomMilestone
     let close: () -> Void
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -296,7 +297,7 @@ struct MilestoneCelebration: View {
             VStack(spacing: Theme.Space.m) {
                 Image(systemName: milestone.percent == 100 ? "trophy.fill" : "star.circle.fill")
                     .font(.system(size: 72, weight: .bold)).foregroundStyle(Theme.Palette.accent)
-                    .symbolEffect(.bounce, value: shown)
+                    .symbolEffect(.bounce, value: reduceMotion ? false : shown)
                 Text("\(milestone.percent)% of the way").font(Theme.Font.title)
                 Text(message).font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary).multilineTextAlignment(.center)
                 Button("Onwards", action: close)
@@ -305,11 +306,11 @@ struct MilestoneCelebration: View {
             .padding(Theme.Space.l)
             .background(Theme.Palette.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             .padding(Theme.Space.l)
-            .scaleEffect(shown ? 1 : 0.8).opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.8).opacity(shown ? 1 : 0)
         }
         .onAppear {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            withAnimation(.spring(duration: 0.5, bounce: 0.4)) { shown = true }
+            withAnimation(Theme.Motion.celebrate(reduced: reduceMotion)) { shown = true }
         }
     }
 

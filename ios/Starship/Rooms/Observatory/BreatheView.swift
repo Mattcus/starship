@@ -47,6 +47,7 @@ struct BreatheView: View {
     @State private var start = Date.now
     @State private var step = 0
     @State private var finished = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -61,7 +62,9 @@ struct BreatheView: View {
                         Circle()
                             .fill(RadialGradient(colors: [Theme.Palette.calmGlow, Theme.Palette.calm], center: .center, startRadius: 10, endRadius: 140))
                             .frame(width: 280, height: 280)
-                            .scaleEffect(finished ? 0.5 : 0.35 + 0.65 * state.size)
+                            // With Reduce Motion the circle stays put and brightens and dims with the breath instead.
+                            .scaleEffect(reduceMotion ? 0.8 : (finished ? 0.5 : 0.35 + 0.65 * state.size))
+                            .opacity(reduceMotion && !finished ? 0.3 + 0.7 * state.size : 1)
                             .shadow(color: Theme.Palette.calm.opacity(0.6), radius: 30)
                         Text(finished ? "Done" : state.word).font(Theme.Font.heading).foregroundStyle(Theme.Palette.textPrimary)
                     }

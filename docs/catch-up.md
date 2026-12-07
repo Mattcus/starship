@@ -26,7 +26,7 @@
 1. Import a CSV statement from Files. The common Australian bank layouts are recognised; anything else asks which column is the date, the amount and the description. Nothing is saved until he says so; a re-import never doubles up.
 2. Spending by category for the month, with plain categorising rules he can correct (correcting one teaches the rule). Money is integer cents. No bank logins, ever.
 
-### E. Accessibility (design §10)
+### E. Accessibility (design §10) — built (D44)
 1. Reduce Motion: the carousel snaps without spinning, celebrations become a simple fade.
 2. Larger text: key screens checked at the biggest sizes; nothing clipped that matters.
 
