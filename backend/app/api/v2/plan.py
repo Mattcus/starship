@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, paid_work, rooms, shuttle, tools, vault
-from ...models import Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
+from ... import bridge_plan, crew_life, paid_work, quarters, rooms, shuttle, tools, vault
+from ...models import AdminItem, Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
 from ..common import session_dep
 from .auth import require_device
 
@@ -36,6 +36,7 @@ class Answer(BaseModel):
     inbox_id: int | None = None
     opportunity_id: int | None = None
     invoice_id: int | None = None
+    admin_id: int | None = None  # a Quarters life admin item
     quest_id: int | None = None  # for "bill": the project whose hours become an invoice draft
 
 
@@ -125,6 +126,11 @@ def answer(body: Answer, session: Session = Depends(session_dep)) -> dict:
                 paid_work.draft_from_hours(session, body.quest_id)
             except (LookupError, ValueError):
                 pass  # already billed from the Vault
+        admin_id = body.admin_id or (int(body.key.split("-")[1]) if body.kind == "admin" and body.key.split("-")[1:2] and body.key.split("-")[1].isdigit() else None)
+        if admin_id:
+            row = session.get(AdminItem, admin_id)
+            if row and row.status == "open" and not row.archived:
+                quarters.mark_done(session, row)
         if body.inbox_id:
             item = session.get(InboxItem, body.inbox_id)
             if item:

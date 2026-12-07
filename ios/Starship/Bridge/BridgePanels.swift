@@ -69,8 +69,8 @@ struct TopThreeCard: View {
                                     .multilineTextAlignment(.leading)
                             }
                             .buttonStyle(.plain)
-                        } else if item.invoiceId != nil {
-                            NavigationLink(value: "vault") {
+                        } else if item.invoiceId != nil || item.kind == "admin" {
+                            NavigationLink(value: item.kind == "admin" ? "quarters" : "vault") {
                                 Text(item.title).font(Theme.Font.bodyStrong).fixedSize(horizontal: false, vertical: true)
                                     .multilineTextAlignment(.leading)
                             }
@@ -119,6 +119,7 @@ struct TopThreeCard: View {
         case "scout": "binoculars.fill"
         case "chase": "envelope.badge.fill"
         case "outfit": "tshirt.fill"
+        case "admin": "doc.text.fill"
         default: "sparkles"
         }
     }

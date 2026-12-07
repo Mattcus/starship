@@ -188,6 +188,9 @@ Migration 0042. A tape measurement or weigh-in for the build tracker: `day`, `ki
 ### `gymplace` (Phase 4, plan editor)
 Migration 0043. Somewhere Marcus trains: `key` (made on the phone so it works offline; "gym" and "home" to begin with), `name`, `kind` (gym or home), `equipment` (JSON list of `gym_library.EQUIPMENT` keys), `today` (the date he picked it for today only), `archived` (Remove hides it), `created_at`, `updated_at`, plus the shared fields. `trainingplan.place` now holds a place key, and each day in `trainingplan.days` may carry its own `place`. Editing the plan in the app changes the active row in place (so the rotation carries on) and keeps a copy of the old version as an archived row tagged "version".
 
+### `adminitem` (Phase 5, slice A)
+Migration 0044. Life admin in the Quarters: `kind` (renewal, appointment, enrolment, document), `title`, `person` (who or what it's for), `due` (optional for a document), `due_time` (HH:MM, appointments), `warn_days` (how far ahead it joins the pressing list), `repeat_months` (0 = once), `place` (where an appointment is), `kept_at` (where a document is kept), `cost_cents`, `notes`, `status` (open or done), `done_on`, `archived` (Remove hides it), `client_id`, `created_at`, `updated_at`, plus the shared fields.
+
 `goal.tracks` gained `workouts_week` (slice G): current value = workouts done this Monday-to-Sunday week.
 
 The Kitchen gauge now says where "burnt" came from (`burnt_from`: health or gym).

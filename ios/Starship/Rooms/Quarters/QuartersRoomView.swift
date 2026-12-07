@@ -1,0 +1,257 @@
+import SwiftUI
+
+/// The Quarters: home, family and life admin, one section at a time so none of it is overwhelming.
+/// "Pressing" gathers what's due soon or overdue from every section. Opens from cache; every tap works offline.
+struct QuartersRoomView: View {
+    @Environment(AppModel.self) var app
+    @State var loader = ScreenLoader<QuartersScreen>(key: "quarters", path: "api/v2/quarters")
+    @State private var section: QuartersSection = .pressing
+    @State private var editing: AdminRecord?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                OfflineBanner()
+                sectionPicker
+                if let screen = loader.value {
+                    switch section {
+                    case .pressing: pressingCard(screen)
+                    case .admin: adminSection(screen)
+                    }
+                } else if let message = loader.errorMessage {
+                    Card { Text(message).foregroundStyle(Theme.Palette.textSecondary) }
+                } else {
+                    ProgressView().tint(Theme.Palette.accent).frame(maxWidth: .infinity)
+                }
+                UpdatedStamp(date: loader.updatedAt).frame(maxWidth: .infinity)
+            }
+            .padding(Theme.Space.m)
+        }
+        .refreshable { await loader.refresh(using: app) }
+        .task { await loader.load(using: app) }
+        .navigationTitle("Quarters")
+        .toolbarTitleDisplayMode(.large)
+        .sheet(item: $editing) { row in editor(row) }
+    }
+
+    private func editor(_ row: AdminRecord) -> AdminEditorView {
+        let saved = loader.value?.admin.contains { $0.key == row.key } ?? false
+        let removing: ((AdminRecord) -> Void)? = saved ? { remove($0) } : nil
+        return AdminEditorView(row: row, kinds: loader.value?.kinds ?? [], save: { save($0) }, remove: removing)
+    }
+
+    // MARK: Sections
+
+    private var sectionPicker: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Space.s) {
+                ForEach(QuartersSection.allCases) { item in
+                    Button { section = item } label: {
+                        Label(item.title, systemImage: item.symbol)
+                            .font(Theme.Font.caption)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .foregroundStyle(section == item ? Theme.Palette.background : Theme.Palette.textPrimary)
+                            .background(section == item ? Theme.Palette.accent : Theme.Palette.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(section == item ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private func pressingCard(_ screen: QuartersScreen) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionTitle(text: "Pressing")
+                if screen.pressing.isEmpty {
+                    Text(screen.admin.isEmpty ? "Nothing here yet. Add renewals, appointments and documents in Life admin."
+                                              : "Nothing pressing. Enjoy it.")
+                        .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary)
+                    if screen.admin.isEmpty {
+                        Button("Go to Life admin") { section = .admin }.font(Theme.Font.bodyStrong).tint(Theme.Palette.accent)
+                    }
+                }
+                ForEach(screen.pressing) { item in
+                    HStack(alignment: .top, spacing: Theme.Space.s) {
+                        Image(systemName: AdminRow.symbol(item.kind))
+                            .foregroundStyle(item.overdue ? Theme.Palette.badge : Theme.Palette.accent)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Button {
+                                if let row = screen.admin.first(where: { $0.id == item.id }) { editing = row }
+                            } label: {
+                                Text(item.title).font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .buttonStyle(.plain)
+                            Text([item.when, item.person].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(Theme.Font.caption)
+                                .foregroundStyle(item.overdue ? Theme.Palette.badge : Theme.Palette.textSecondary)
+                        }
+                        Spacer()
+                        Button { done(item.id.description) } label: {
+                            Label("Done", systemImage: "checkmark")
+                                .font(Theme.Font.caption)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .foregroundStyle(Theme.Palette.background)
+                                .background(Theme.Palette.accent, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Done: \(item.title)")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func adminSection(_ screen: QuartersScreen) -> some View {
+        ForEach(screen.kinds) { kind in
+            let rows = screen.admin.filter { $0.kind == kind.key }
+            Card {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    HStack {
+                        SectionTitle(text: kind.label)
+                        Spacer()
+                        Button("Add", systemImage: "plus") { editing = .blank(kind: kind.key, warnDays: kind.warnDays) }
+                            .font(Theme.Font.caption).tint(Theme.Palette.accent)
+                            .accessibilityLabel("Add to \(kind.label)")
+                    }
+                    if rows.isEmpty {
+                        Text(AdminRow.empty(kind.key)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                    }
+                    ForEach(rows, id: \.key) { row in
+                        Button { editing = row } label: { AdminRow(row: row) }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                if row.status == "open" && row.kind != "document" {
+                                    Button("Done", systemImage: "checkmark") { done(row.key) }
+                                }
+                                Button("Remove", systemImage: "trash", role: .destructive) { remove(row) }
+                            }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Actions (each is Marcus's own tap)
+
+    private func save(_ row: AdminRecord) {
+        loader.update { screen in
+            var row = row
+            row.pressing = QuartersDay.pressing(row)
+            if let index = screen.admin.firstIndex(where: { $0.clientId == row.clientId && !row.clientId.isEmpty || ($0.id != nil && $0.id == row.id) }) {
+                screen.admin[index] = row
+            } else {
+                screen.admin.append(row)
+            }
+        }
+        Task { await app.saveAdmin(row); settle() }
+    }
+
+    private func done(_ key: String) {
+        loader.update { screen in
+            guard let index = screen.admin.firstIndex(where: { $0.key == key }) else { return }
+            var row = screen.admin[index]
+            if row.repeatMonths > 0, let due = row.due {
+                row.due = QuartersDay.rolled(due, months: row.repeatMonths)
+            } else {
+                row.status = "done"
+            }
+            row.pressing = QuartersDay.pressing(row)
+            screen.admin[index] = row
+            screen.pressing.removeAll { String($0.id) == key || $0.id == row.id }
+        }
+        Task { await app.adminDone(key); settle() }
+    }
+
+    private func remove(_ row: AdminRecord) {
+        loader.update { screen in
+            screen.admin.removeAll { $0.key == row.key }
+            screen.pressing.removeAll { $0.id == row.id }
+        }
+        Task { await app.removeAdmin(row.key); settle() }
+    }
+
+    private func settle() {
+        Task { if app.pendingWrites == 0 { await loader.refresh(using: app) } }
+    }
+}
+
+enum QuartersSection: String, CaseIterable, Identifiable {
+    case pressing, admin
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .pressing: "Pressing"
+        case .admin: "Life admin"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .pressing: "exclamationmark.circle"
+        case .admin: "doc.text"
+        }
+    }
+}
+
+/// One life admin line: what, for whom, and when.
+struct AdminRow: View {
+    let row: AdminRecord
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            Image(systemName: Self.symbol(row.kind))
+                .foregroundStyle(row.pressing ? Theme.Palette.accent : Theme.Palette.textSecondary)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title).font(Theme.Font.bodyStrong)
+                    .foregroundStyle(row.status == "done" ? Theme.Palette.textSecondary : Theme.Palette.textPrimary)
+                    .strikethrough(row.status == "done")
+                    .multilineTextAlignment(.leading)
+                Text(detail).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.Palette.textSecondary)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var detail: String {
+        var bits: [String] = []
+        if !row.person.isEmpty { bits.append(row.person) }
+        if row.kind == "document" {
+            bits.append(row.keptAt.isEmpty ? "Where is it kept?" : row.keptAt)
+        } else if row.status == "done" {
+            bits.append("Done")
+        } else if !row.when.isEmpty {
+            bits.append(row.when)
+        } else if let due = QuartersDay.date(row.due) {
+            bits.append(due.formatted(.dateTime.day().month(.abbreviated).year()))
+        }
+        if row.repeatMonths > 0 { bits.append(AdminEditorView.repeatLabel(row.repeatMonths)) }
+        if row.kind == "appointment" && !row.place.isEmpty { bits.append(row.place) }
+        return bits.joined(separator: " · ")
+    }
+
+    static func symbol(_ kind: String) -> String {
+        switch kind {
+        case "renewal": "arrow.clockwise.circle.fill"
+        case "appointment": "stethoscope"
+        case "enrolment": "graduationcap.fill"
+        case "document": "doc.text.fill"
+        default: "calendar"
+        }
+    }
+
+    static func empty(_ kind: String) -> String {
+        switch kind {
+        case "renewal": "Car rego, insurance, licence, passports."
+        case "appointment": "Doctor, dentist, the hairdresser."
+        case "enrolment": "Kinder, school, swimming lessons."
+        default: "Birth certificates, wills, the house papers: where each is kept."
+        }
+    }
+}

@@ -868,6 +868,23 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Quarters (Phase 5): life admin
+
+    func saveAdmin(_ row: AdminRecord) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/quarters/admin", body: Self.encode(row.body)))
+        await flushQueue()
+    }
+
+    func adminDone(_ key: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/admin/\(key)/done", body: nil))
+        await flushQueue()
+    }
+
+    func removeAdmin(_ key: String) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/quarters/admin/\(key)", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {

@@ -1188,3 +1188,30 @@ class GymPlace(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class AdminItem(Placed, table=True):
+    """Life admin in the Quarters (Phase 5, slice A): a renewal, an appointment, an enrolment or a document.
+    `due` is the next date it matters; `warn_days` is how far ahead it joins the pressing list. A renewal with
+    `repeat_months` rolls its date on when he marks it done. A document has no date: `kept_at` says where it is,
+    never the document itself. `person` is who it's for (him, Flynn, the car). A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    kind: str = Field(default="renewal", index=True)  # renewal, appointment, enrolment or document
+    title: str = Field(default="", max_length=160)
+    person: str = Field(default="", max_length=60)
+    due: Optional[date] = Field(default=None, index=True)
+    due_time: str = ""  # "HH:MM" for an appointment, local time
+    warn_days: int = 14
+    repeat_months: int = 0  # 0 = once
+    place: str = Field(default="", max_length=160)  # where an appointment is
+    kept_at: str = Field(default="", max_length=160)  # where a document is kept
+    cost_cents: Optional[int] = None
+    notes: str = Field(default="", max_length=1000)
+    status: str = Field(default="open", index=True)  # open or done
+    done_on: Optional[date] = None  # last time it was done
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
