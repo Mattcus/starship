@@ -12,8 +12,8 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import day_context
-from .models import ActivityIdea, AdminItem, CalendarEvent, CrewMember, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Person, ProposedBlock, Room, ShoppingItem, Warranty, WeatherCache, WishItem
+from . import day_context, habits
+from .models import ActivityIdea, AdminItem, CalendarEvent, CrewMember, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Milestone, Person, ProposedBlock, Routine, Room, ShoppingItem, Warranty, WeatherCache, WishItem
 
 ROOM = "quarters"
 KINDS = {"renewal": "Renewals", "appointment": "Appointments", "enrolment": "Enrolments", "document": "Documents"}
@@ -203,6 +203,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "home": home_json(session, today),
         "people": people_json(session, today),
         "partner": partner_json(session, today, now),
+        "kids": kids_json(session, today, now),
         "generated_at": now.isoformat(),
     }
 
@@ -306,7 +307,7 @@ def chat_context(session: Session) -> str:
     dates_line = "; ".join(f"{item['title']} ({_soft(item['when'])})" for item in
                            sorted((key_date_json(session, row, today) for row in key_dates(session)), key=lambda item: item["days_away"])[:8]) or "none"
     return (f"Life admin in the Quarters: {listed}. Home jobs: {home}. Home projects: {projects_line}. "
-            f"Family and friends: {people_line}. Coming dates: {dates_line}. {_partner_line(session, today)}"
+            f"Family and friends: {people_line}. Coming dates: {dates_line}. {_partner_line(session, today)}{_kids_line(session, today)}"
             f"Pressing now: {', '.join(row['title'] for row in pressing(session, today)) or 'nothing'}.")
 
 
@@ -693,6 +694,10 @@ def save_person(session: Session, data: dict, now: datetime | None = None) -> Pe
             setattr(row, field, _int(data[field], 0, 365, 0))
     if "last_in_touch" in data:
         row.last_in_touch = _date(data["last_in_touch"]) or row.last_in_touch
+    if data.get("school") is not None:
+        row.school = _words(data["school"], 120)
+    if data.get("school_info") is not None:
+        row.school_info = str(data["school_info"] or "")[:1000].strip()
     if "notes" in data:
         row.notes = str(data["notes"] or "")[:1000].strip()
     row.updated_at = now
@@ -775,6 +780,9 @@ def remove_person(session: Session, row: Person) -> None:
     for key_date in session.exec(select(KeyDate).where(KeyDate.person_id == row.id)).all():
         key_date.archived, key_date.updated_at = True, now
         session.add(key_date)
+    for routine in session.exec(select(Routine).where(Routine.tags == f"child-{row.id}")).all():
+        routine.active = False  # a child's routines stop showing on the Bridge too
+        session.add(routine)
     session.commit()
 
 
@@ -797,7 +805,7 @@ def person_json(session: Session, row: Person, today: date) -> dict:
             "birthday": {"month": birthday.month, "day": birthday.day, "year": birthday.year} if birthday else None,
             "next_birthday": key_date_json(session, birthday, today)["when"] if birthday else "",
             "gifts": [gift_json(gift) for gift in gifts_for(session, row.id)], "notes": row.notes,
-            "datenight_days": row.datenight_days, "break_days": row.break_days}
+            "datenight_days": row.datenight_days, "break_days": row.break_days, "school": row.school, "school_info": row.school_info}
 
 
 def key_dates(session: Session) -> list[KeyDate]:
@@ -1315,3 +1323,158 @@ def _partner_line(session: Session, today: date) -> str:
     gifts = [gift.text for gift in gifts_for(session, row.id) if gift.status == "idea"]
     return (f"His wife {row.name}: {_soft(info['date_words'])}; {_soft(info['break_words'])}; "
             f"things she's mentioned: {', '.join(gifts[:10]) or 'none noted'}. ")
+
+
+# ---------------------------------------------------------------- slice E: kids
+
+CHILD_TAG = "child-{}"  # a kid's routine is an ordinary routine tagged with them
+KIDS_DAY_HOURS = (9, 17)  # a kids' activity fits two free hours in here
+KIDS_DAY_SPAN = 2
+KIDS_LOOKAHEAD_DAYS = 8
+KIDS_TODAY_UNTIL = 15  # today still counts until 3 pm
+
+
+def children(session: Session) -> list[Person]:
+    return people(session, ("child",))
+
+
+def age_words(birthday: KeyDate | None, today: date) -> str:
+    """'3 years old', or months for the first two years. Empty without a year."""
+    if birthday is None or not birthday.year:
+        return ""
+    born = date(birthday.year, birthday.month, min(birthday.day, calendar.monthrange(birthday.year, birthday.month)[1]))
+    months = (today.year - born.year) * 12 + today.month - born.month - (today.day < born.day)
+    if months < 0:
+        return ""
+    if months < 24:
+        return f"{months} month{'s' if months != 1 else ''} old"
+    return f"{months // 12} years old"
+
+
+def kid_routines(session: Session, row: Person) -> list[Routine]:
+    return list(session.exec(select(Routine).where(Routine.tags == CHILD_TAG.format(row.id), Routine.active.is_(True))
+                             .order_by(Routine.position, Routine.id)).all())
+
+
+def tag_routine(session: Session, routine: Routine, child_key) -> Routine:
+    """A routine saved from a child's card belongs to them (and to the Quarters); it still runs on the Bridge."""
+    row = _person(session, child_key)
+    if row is None or row.circle != "child":
+        raise ValueError("Add the child first")
+    routine.tags, routine.room = CHILD_TAG.format(row.id), ROOM
+    session.add(routine)
+    session.commit()
+    session.refresh(routine)
+    return routine
+
+
+def milestones(session: Session, row: Person) -> list[Milestone]:
+    rows = session.exec(select(Milestone).where(Milestone.person_id == row.id, Milestone.archived.is_(False))).all()
+    return sorted(rows, key=lambda item: (item.on or date.min, item.id), reverse=True)
+
+
+def save_milestone(session: Session, data: dict, now: datetime | None = None) -> Milestone:
+    now = now or _now()
+    row = _by_key(session, Milestone, data)
+    if row is None:
+        person = _person(session, data.get("person"))
+        if person is None:
+            raise ValueError("Say whose milestone it is")
+        row = Milestone(client_id=_words(data.get("client_id"), 120), person_id=person.id, room=ROOM, created_at=now)
+    title = _words(data.get("title"), 160)
+    if not title and not row.title:
+        raise ValueError("Say what happened")
+    row.title = title or row.title
+    if "on" in data:
+        row.on = _date(data["on"])
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:1000].strip()
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def milestone_json(row: Milestone, today: date) -> dict:
+    when = ""
+    if row.on:
+        gap = (today - row.on).days
+        ago = "today" if gap == 0 else "yesterday" if gap == 1 else f"{gap} days ago" if 1 < gap < 14 else \
+            f"{gap // 7} weeks ago" if 0 < gap < 61 else f"{gap // 30} months ago" if 0 < gap < 730 else f"{gap // 365} years ago" if gap > 0 else ""
+        when = f"{row.on:%-d %b %Y}" + (f" · {ago}" if ago else "")
+    return {"id": row.id, "client_id": row.client_id, "person": str(row.person_id), "title": row.title,
+            "on": row.on.isoformat() if row.on else None, "when": when, "notes": row.notes}
+
+
+def kid_admin(session: Session, row: Person) -> list[AdminItem]:
+    """Their appointments, enrolments and documents: life admin items for them by name."""
+    name = row.name.casefold()
+    return sorted((item for item in items(session) if item.person.strip().casefold() == name), key=_sort_key)
+
+
+def _free_stretch(session: Session, day: date, from_hour: int) -> bool:
+    start, end = max(from_hour, KIDS_DAY_HOURS[0]), KIDS_DAY_HOURS[1]
+    return any(not _busy(session, _local(session, day, time(hour)), _local(session, day, time(hour + KIDS_DAY_SPAN)))
+               for hour in range(start, end - KIDS_DAY_SPAN + 1))
+
+
+def kids_day(session: Session, now: datetime | None = None) -> date | None:
+    """The next day off (a weekend, or a day he said he isn't working) with two free hours between 9 and 5.
+    Today counts until 3 pm, from the next hour."""
+    now = now or _now()
+    local = now.astimezone(day_context.zone_for(session))
+    for offset in range(KIDS_LOOKAHEAD_DAYS):
+        day = local.date() + timedelta(days=offset)
+        if offset == 0 and local.hour >= KIDS_TODAY_UNTIL:
+            continue
+        if day.isoweekday() not in (6, 7) and day_context.works(session, day):
+            continue
+        if _free_stretch(session, day, local.hour + 1 if offset == 0 else KIDS_DAY_HOURS[0]):
+            return day
+    return None
+
+
+def _day_words(day: date, today: date) -> str:
+    return "Today" if day == today else "Tomorrow" if day == today + timedelta(days=1) else f"{day:%A}" \
+        if (day - today).days < 7 else f"{day:%A %-d %b}"
+
+
+def idea_used(session: Session, row: ActivityIdea, now: datetime | None = None) -> ActivityIdea:
+    """'We did it': the idea goes to the back of the queue."""
+    now = now or _now()
+    row.last_used, row.updated_at = _today(session, now), now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def kid_json(session: Session, row: Person, today: date) -> dict:
+    return {**person_json(session, row, today), "age": age_words(birthday_of(session, row), today),
+            "routines": [habits.routine_json(session, routine, today) for routine in kid_routines(session, row)],
+            "milestones": [milestone_json(item, today) for item in milestones(session, row)],
+            "admin": [item_json(item, today) for item in kid_admin(session, row)]}
+
+
+def kids_json(session: Session, today: date, now: datetime | None = None) -> dict:
+    day = kids_day(session, now)
+    weather = weather_on(session, day) if day else None
+    return {"children": [kid_json(session, row, today) for row in children(session)],
+            "ideas": [idea_json(idea) for idea in ideas(session, "kids")],
+            "day": {"date": day.isoformat(), "words": _day_words(day, today), "weather": weather_line(weather),
+                    "outdoor": outdoor_ok(weather)} if day else None,
+            "picks": [idea_json(idea) for idea in pick_ideas(session, "kids", day)]}
+
+
+def _kids_line(session: Session, today: date) -> str:
+    rows = children(session)
+    if not rows:
+        return ""
+    bits = []
+    for row in rows:
+        age = age_words(birthday_of(session, row), today)
+        latest = next(iter(milestones(session, row)), None)
+        bits.append(f"{row.name}{' (' + age + ')' if age else ''}{', ' + row.school if row.school else ''}"
+                    f"{', latest milestone: ' + latest.title if latest else ''}")
+    return f"The kids: {'; '.join(bits)}. "

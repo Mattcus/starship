@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ... import quarters
-from ...models import ActivityIdea, AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Person, ShoppingItem, Warranty, WishItem
+from ...models import ActivityIdea, AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Milestone, Person, ShoppingItem, Warranty, WishItem
 from ..common import session_dep
 from .auth import require_device
 
@@ -184,7 +184,8 @@ def save_warranty(body: WarrantyIn, session: Session = Depends(session_dep)) -> 
 def remove_home(kind: str, key: str, session: Session = Depends(session_dep)) -> dict:
     """Hide a job, project, wish, warranty, person, date or get-together. Safe to repeat."""
     model = {"jobs": HomeJob, "projects": HomeProject, "wishes": WishItem, "warranties": Warranty,
-             "people": Person, "dates": KeyDate, "gatherings": Gathering, "ideas": ActivityIdea}.get(kind)
+             "people": Person, "dates": KeyDate, "gatherings": Gathering, "ideas": ActivityIdea,
+             "milestones": Milestone}.get(kind)
     if model is None:
         raise HTTPException(404, "Not found")
     row = _find(session, model, key)
@@ -250,6 +251,8 @@ class PersonIn(BaseModel):
     catchup_days: int = 0
     datenight_days: int | None = None  # his wife only
     break_days: int | None = None  # his wife only
+    school: str | None = Field(default=None, max_length=120)  # a child only
+    school_info: str | None = Field(default=None, max_length=1000)  # a child only
     notes: str = Field(default="", max_length=1000)
     birthday: BirthdayIn | None = None
     gifts: list[GiftIn] = []
@@ -375,3 +378,35 @@ def break_day(body: BreakDayIn, session: Session = Depends(session_dep)) -> dict
     except ValueError as error:
         raise HTTPException(422, str(error))
     return {"id": block.id, "title": block.title, "start_at": block.start_at.isoformat(), "status": block.status}
+
+
+# ---------------------------------------------------------------- slice E: kids
+
+class MilestoneIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    person: str | int | None = None  # the child's id or client_id
+    title: str = Field(default="", max_length=160)
+    on: str | None = None
+    notes: str = Field(default="", max_length=1000)
+
+
+@router.put("/api/v2/quarters/milestones")
+def save_milestone(body: MilestoneIn, session: Session = Depends(session_dep)) -> dict:
+    data = body.model_dump(exclude_none=True)
+    if "person" in data:
+        data["person"] = str(data["person"])
+    try:
+        row = quarters.save_milestone(session, data)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    return quarters.milestone_json(row, quarters._today(session))
+
+
+@router.post("/api/v2/quarters/ideas/{key}/used")
+def idea_used(key: str, session: Session = Depends(session_dep)) -> dict:
+    """'We did it' on an activity idea: it goes to the back of the queue. Safe to repeat."""
+    row = _find(session, ActivityIdea, key)
+    if row is None:
+        raise HTTPException(404, "Not found")
+    return quarters.idea_json(quarters.idea_used(session, row))

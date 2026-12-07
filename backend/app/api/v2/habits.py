@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from ... import crew_life, habits, search
+from ... import crew_life, habits, quarters, search
 from ...models import Habit, Routine
 from ..common import session_dep
 from .auth import require_device
@@ -29,6 +29,7 @@ class NewHabit(BaseModel):
 class NewRoutine(NewHabit):
     time_segment: str = "morning"
     steps: list[Step] = Field(default_factory=list, max_length=40)
+    child: str | int | None = None  # a child in the Quarters (id or client_id): the routine is theirs
 
 
 class Change(BaseModel):
@@ -88,6 +89,8 @@ def set_habit_day(habit_id: int, day: date, body: Day, session: Session = Depend
 def add_routine(body: NewRoutine, session: Session = Depends(session_dep)):
     routine = _run(lambda: habits.add_routine(session, body.title, [step.model_dump() for step in body.steps], body.cadence,
                                               body.time_segment, body.room, body.client_id))
+    if body.child is not None:
+        routine = _run(lambda: quarters.tag_routine(session, routine, body.child))
     return habits.routine_json(session, routine, crew_life.local_today(session))
 
 

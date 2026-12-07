@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D34 — 2026-12-07 · The Quarters: kids
+- **A child is a `person` with circle `child`.** One today; "Add another child" is just another row. Their profile holds kinder or school (name and notes), their birthday (age shows in months under two) and no catch-up rhythm.
+- **Routines are ordinary routines.** A kid's routine is a Phase 1 `routine` tagged `child-<id>` in room `quarters`, so it runs on the Bridge like any other and Done works in both places. Removing the child switches their routines off; nothing is deleted.
+- **Milestones** are their own small table (what, when, notes), newest first, with "2 years ago" style wording.
+- **Appointments and enrolments** are Life admin items whose "for" is the child's name (any case). Adding one from the kid's card fills that in, so there is one list, not two.
+- **Things to do with the kids** use the shared idea list (`for_whom` kids) and the same weather rules as date nights. The day is the next day off (weekend, or a day marked not working) in the next eight days with two free hours between 9 and 5; today counts until 3 pm. "We did it" moves an idea to the back.
+- **No AI.** Plain rules; Hugo can see the kids' names, ages and routines in chat.
+
 ### D33 — 2026-12-07 · The Quarters: his wife
 - **One of her.** She is a `person` with circle `partner`; there is only ever one (adding her again updates the same row). She has her own chip (her name) instead of sitting in Family or Friends, and no catch-up rhythm.
 - **Date nights on a rhythm** (weekly to monthly, fortnightly by default). A date night is a get-together tagged `datenight` with her in it. When it's been longer than the rhythm and none is planned, "Plan a date night" joins Pressing, gently (never overdue). "We had one tonight" logs one and restarts the clock.

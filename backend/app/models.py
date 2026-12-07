@@ -1319,6 +1319,8 @@ class Person(Placed, table=True):
     contact_id: Optional[int] = None  # a Phase 2 contact, if he links one
     datenight_days: int = 0  # his wife (slice D): how often he'd like a date night; 0 = no rhythm
     break_days: int = 0  # his wife (slice D): how often to plan her a break day; 0 = no rhythm
+    school: str = Field(default="", max_length=120)  # a child (slice E): kinder or school, and the room or year
+    school_info: str = Field(default="", max_length=1000)  # a child: teacher, times, what to bring, phone numbers
     notes: str = Field(default="", max_length=1000)
     archived: bool = False
     created_at: datetime = Field(default_factory=now_utc)
@@ -1378,6 +1380,22 @@ class Gathering(Placed, table=True):
     guests: str = "[]"
     notes: str = Field(default="", max_length=1000)
     status: str = Field(default="planned", index=True)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class Milestone(Placed, table=True):
+    """Something a child did for the first time, or a day worth keeping (Phase 5, slice E): first steps, first day of
+    kinder. `on` is the day it happened. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    person_id: int = Field(index=True)
+    title: str = Field(default="", max_length=160)
+    on: Optional[date] = None
+    notes: str = Field(default="", max_length=1000)
     archived: bool = False
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
