@@ -30,6 +30,12 @@ struct QuartersRoomView: View {
                         } else {
                             Card { Text("Pull down to load date nights.").foregroundStyle(Theme.Palette.textSecondary) }
                         }
+                    case .kids:
+                        if let kids = screen.kids {
+                            QuartersKidsView(loader: loader, kids: kids, kinds: screen.kinds) { editing = $0 }
+                        } else {
+                            Card { Text("Pull down to load the kids.").foregroundStyle(Theme.Palette.textSecondary) }
+                        }
                     case .home:
                         if let home = screen.home {
                             QuartersHomeView(loader: loader, home: home)
@@ -277,13 +283,14 @@ struct QuartersRoomView: View {
 }
 
 enum QuartersSection: String, CaseIterable, Identifiable {
-    case pressing, home, people, partner, admin
+    case pressing, home, people, partner, kids, admin
     var id: String { rawValue }
     var title: String {
         switch self {
         case .pressing: "Pressing"
         case .people: "People"
         case .partner: "Date night"
+        case .kids: "Kids"
         case .home: "Home"
         case .admin: "Life admin"
         }
@@ -294,6 +301,7 @@ enum QuartersSection: String, CaseIterable, Identifiable {
         case .home: "house"
         case .people: "person.2"
         case .partner: "heart"
+        case .kids: "figure.and.child.holdinghands"
         case .admin: "doc.text"
         }
     }

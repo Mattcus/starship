@@ -941,6 +941,23 @@ final class AppModel {
         await flushQueue()
     }
 
+    /// A routine from a child's card in the Quarters: an ordinary routine that belongs to them.
+    func addKidRoutine(_ routine: HabitEdit, child: String) async {
+        struct Body: Encodable {
+            let title: String?; let cadence: String?; let timeSegment: String?; let steps: [RoutineStep]?; let clientId: String; let child: String
+        }
+        let body = Body(title: routine.title, cadence: routine.cadence, timeSegment: routine.timeSegment, steps: routine.steps,
+                        clientId: UUID().uuidString, child: child)
+        enqueue(PendingWrite(method: "POST", path: "api/v2/routines", body: Self.encode(body)))
+        await flushQueue()
+    }
+
+    /// "We did it" on an activity idea: it goes to the back of the queue.
+    func ideaUsed(_ key: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/ideas/\(key)/used", body: nil))
+        await flushQueue()
+    }
+
     func quartersTick(_ kind: String, _ key: String) async {
         let action = kind == "people" ? "in-touch" : "done"
         enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/\(kind)/\(key)/\(action)", body: nil))

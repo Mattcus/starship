@@ -2,6 +2,14 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice E (Quarters: kids) built
+
+- **Kids chip** in the Quarters: a card per child with kinder or school, age and birthday, **Routines** (bedtime, mornings; Done right there, and they run on the Bridge too), **Milestones** with dates, and **Appointments and enrolments** (their Life admin items). **Things to do with the kids** shows the next free day off, its forecast and ideas that suit it, with "We did it". "Add another child" adds a second.
+- Server: `person.school` and `school_info`, table `milestone` (migration 0048); routes `PUT /api/v2/quarters/milestones`, `DELETE /api/v2/quarters/milestones/{id}`, `POST /api/v2/quarters/ideas/{id}/used`; `POST /api/v2/routines` takes `child`. The Quarters screen adds `kids`. Phone: `QuartersKidsView.swift` (with `MilestoneEditor`), a child-aware `PersonEditor`. Decision D34.
+- Tests: backend 489 pass (the known date failure); iPhone 140 pass. Checked in the simulator: adding Flynn at Little Gum Kinder, a bedtime routine (saved as a routine tagged `child-1` in the Quarters) and a milestone.
+
+**Next:** Phase 5 slice F (Quarters: trips).
+
 ## 2026-12-07: Phase 5 slice D (Quarters: his wife) built
 
 - **Her chip** in the Quarters (her name once she's added): **Date night** (when the last one was, the next free evening and its forecast, ideas that suit it with **Book**, "We had one tonight", and the full idea list), **Things she mentions** (type one in; tap when bought), **A break day for her** ("Plan one on the next free weekend day") and **Her dates**.

@@ -221,6 +221,12 @@ Migration 0047.
 - `activityidea`: `client_id`, `for_whom` (date, kids), `text`, `setting` (indoor, outdoor, either), `cost` (0 free to 3), `notes`, `last_used`, `archived`, plus the shared fields.
 - A date night is a `gathering` with `tags` "datenight" and her id in `people`. Booked date nights and break days are `proposedblock` rows with `tags` "datenight" or "breakday" and `source` "rule:datenight" or "rule:breakday".
 
+### Quarters: kids (Phase 5, slice E)
+Migration 0048.
+- `person` gains `school` and `school_info` (used for circle `child`).
+- `milestone`: `client_id`, `person_id`, `title`, `on`, `notes`, `archived`, plus timestamps, `tags` and `source`.
+- A kid's routine is a `routine` with `tags` "child-<person id>" and `room` "quarters". Their appointments and enrolments are `adminitem` rows whose `person` matches their name (case-insensitive). Kids' activity ideas are `activityidea` rows with `for_whom` "kids".
+
 ## 4. Deriving `room` and `track` for existing rows
 
 Run once as a migration (dry run first, prints counts, writes nothing):

@@ -41,8 +41,8 @@ struct PersonEditor: View {
             Form {
                 Section {
                     TextField("Name", text: $row.name).textContentType(.name)
-                    TextField("Brother, Mum, uni friend", text: $row.relationship)
-                    if !isPartner {
+                    TextField(isChild ? "Son, daughter" : "Brother, Mum, uni friend", text: $row.relationship)
+                    if !isPartner && !isChild {
                         Picker("Circle", selection: $row.circle) {
                             Text("Family").tag("family")
                             Text("Friend").tag("friend")
@@ -61,7 +61,17 @@ struct PersonEditor: View {
                         Text("A gentle nudge when it's been longer than this. A break day is a day you've got covered so she can rest.")
                     }
                 }
-                if !isPartner {
+                if isChild {
+                    Section {
+                        TextField("Kinder or school, and the room", text: Binding(get: { row.school ?? "" }, set: { row.school = $0 }))
+                        TextField("Teacher, drop-off times, what to bring, phone numbers",
+                                  text: Binding(get: { row.schoolInfo ?? "" }, set: { row.schoolInfo = $0 }), axis: .vertical)
+                            .lineLimit(2...8)
+                    } header: {
+                        Text("Kinder or school")
+                    }
+                }
+                if !isPartner && !isChild {
                 Section {
                     Picker("Catch up", selection: $row.catchupDays) {
                         ForEach(choices, id: \.days) { Text($0.label).tag($0.days) }
@@ -102,13 +112,13 @@ struct PersonEditor: View {
                     Text("Tap one when it's bought. Swipe to remove.")
                 }
                 Section("Notes") {
-                    TextField("Kids' names, what they're into", text: $row.notes, axis: .vertical).lineLimit(2...6)
+                    TextField(isChild ? "What they're into, sizes, allergies" : "Kids' names, what they're into", text: $row.notes, axis: .vertical).lineLimit(2...6)
                 }
                 if !isNew {
                     Section { Button("Remove", role: .destructive) { remove(row); dismiss() } }
                 }
             }
-            .editorChrome(isNew ? (isPartner ? "Your wife" : "New person") : row.name, canSave: filled(row.name)) {
+            .editorChrome(isNew ? (isPartner ? "Your wife" : isChild ? "New child" : "New person") : row.name, canSave: filled(row.name)) {
                 addGift()
                 var out = row
                 out.name = out.name.trimmingCharacters(in: .whitespaces)
@@ -126,6 +136,7 @@ struct PersonEditor: View {
     }
 
     private var isPartner: Bool { row.circle == "partner" }
+    private var isChild: Bool { row.circle == "child" }
 
     static func with(_ choices: [EveryChoice], _ days: Int) -> [EveryChoice] {
         choices.contains { $0.days == days } ? choices : choices + [EveryChoice(days: days, label: "Every \(days) days")]

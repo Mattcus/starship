@@ -38,7 +38,7 @@
 11. **Her wishlist memory:** things she mentions, kept for birthdays, anniversaries and holidays, with a reminder ahead of each.
 12. **A break day for her:** a reminder to plan one, which becomes a ghost block he confirms.
 
-### E. Quarters: kids
+### E. Quarters: kids — built 2026-12-07 (D34)
 13. **A profile per child** (one today; adding another is one tap): routines (morning, bedtime, using Phase 1 routines), milestones with dates, appointments, kinder and school info, enrolments.
 14. **Activity ideas** from a list he keeps (indoor, outdoor, cost), picked by plain rules for the weather and the free time.
 

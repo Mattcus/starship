@@ -9,6 +9,7 @@ nonisolated struct QuartersScreen: Codable, Sendable {
     var home: QuartersHome?  // slice B; an older cache has none
     var people: QuartersPeople?  // slice C
     var partner: QuartersPartner?  // slice D
+    var kids: QuartersKids?  // slice E
 }
 
 /// The home (slice B): repeating jobs, projects, the wishlist, warranties and one shopping list.
@@ -302,12 +303,15 @@ nonisolated struct PersonRecord: Codable, Hashable, Sendable, Identifiable {
     var notes: String
     var datenightDays: Int?  // his wife only (slice D)
     var breakDays: Int?
+    var school: String?  // a child only (slice E)
+    var schoolInfo: String?
     var key: String { id.map(String.init) ?? clientId }
 
     static func blank(circle: String) -> PersonRecord {
         PersonRecord(id: nil, clientId: UUID().uuidString, name: "", circle: circle, relationship: circle == "partner" ? "Wife" : "",
                      catchupDays: 0, catchup: "No rhythm", lastInTouch: nil, inTouch: "Not logged yet", catchupDue: false, birthday: nil,
-                     nextBirthday: "", gifts: [], notes: "", datenightDays: circle == "partner" ? 14 : nil, breakDays: circle == "partner" ? 61 : nil)
+                     nextBirthday: "", gifts: [], notes: "", datenightDays: circle == "partner" ? 14 : nil, breakDays: circle == "partner" ? 61 : nil,
+                     school: circle == "child" ? "" : nil, schoolInfo: circle == "child" ? "" : nil)
     }
 }
 
@@ -408,5 +412,69 @@ nonisolated struct IdeaRecord: Codable, Hashable, Sendable, Identifiable {
 
     static func blank(for whom: String) -> IdeaRecord {
         IdeaRecord(id: nil, clientId: UUID().uuidString, forWhom: whom, text: "", setting: "either", cost: 1, notes: "", lastUsed: nil)
+    }
+}
+
+
+// MARK: Slice E: kids
+
+/// The kids: a profile each, and activity ideas for the next day off that suit its weather.
+nonisolated struct QuartersKids: Codable, Sendable {
+    var children: [KidRecord]
+    var ideas: [IdeaRecord]
+    var day: FreeEvening?  // the next day off with two free hours (same shape as a free evening)
+    var picks: [IdeaRecord]
+}
+
+/// A child: their person record (birthday, gift ideas, school) plus what the ship keeps for them.
+nonisolated struct KidRecord: Codable, Hashable, Sendable, Identifiable {
+    var person: PersonRecord
+    var age: String
+    var routines: [RoutineRow]
+    var milestones: [MilestoneRecord]
+    var admin: [AdminRecord]
+    var id: String { person.key }
+
+    private enum Keys: String, CodingKey { case age, routines, milestones, admin }
+
+    init(person: PersonRecord, age: String = "", routines: [RoutineRow] = [], milestones: [MilestoneRecord] = [], admin: [AdminRecord] = []) {
+        self.person = person
+        self.age = age
+        self.routines = routines
+        self.milestones = milestones
+        self.admin = admin
+    }
+
+    init(from decoder: Decoder) throws {
+        person = try PersonRecord(from: decoder)
+        let container = try decoder.container(keyedBy: Keys.self)
+        age = try container.decodeIfPresent(String.self, forKey: .age) ?? ""
+        routines = try container.decodeIfPresent([RoutineRow].self, forKey: .routines) ?? []
+        milestones = try container.decodeIfPresent([MilestoneRecord].self, forKey: .milestones) ?? []
+        admin = try container.decodeIfPresent([AdminRecord].self, forKey: .admin) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try person.encode(to: encoder)
+        var container = encoder.container(keyedBy: Keys.self)
+        try container.encode(age, forKey: .age)
+        try container.encode(routines, forKey: .routines)
+        try container.encode(milestones, forKey: .milestones)
+        try container.encode(admin, forKey: .admin)
+    }
+}
+
+nonisolated struct MilestoneRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var person: String  // the child's id (or client id)
+    var title: String
+    var on: String?
+    var when: String
+    var notes: String
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank(for person: String) -> MilestoneRecord {
+        MilestoneRecord(id: nil, clientId: UUID().uuidString, person: person, title: "", on: QuartersDay.string(.now), when: "", notes: "")
     }
 }
