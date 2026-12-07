@@ -16,7 +16,7 @@
 1. **Evening wrap** on the Bridge after 7 pm: what got done today (missions, habits, workouts, wins), tomorrow at a glance (day type, first event, the top mission), and a wind-down line. A card, never a notification.
 2. **Sunday planning** (about ten minutes, led by Navigator): look back (wins, what slipped, energy), pick the week's focus (one or two goals), go through the week's ghost blocks (accept, move, skip), what's coming up (events, deadlines, birthdays, bills, invoices, the Scout's picks), and lock it in. The focus goals score higher on the Bridge all week. Offered on Sundays from the Bridge; can be opened any day.
 
-### C. App-wide Settings (design §2, §8)
+### C. App-wide Settings (design §2, §8) — built (D42)
 1. **AI spending:** calls today and this month, US$ spent against the cap, a warning from 80%, when it resets. Read only — the caps are never changed from the phone.
 2. **Ship status:** online or not, and when it last answered.
 3. **Notifications:** daily budget and quiet hours, editable.

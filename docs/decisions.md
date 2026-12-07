@@ -154,6 +154,13 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D42 — 2026-12-08 · App-wide Settings: AI spending, ship status, notifications, export
+- **AI spending** (read only): Claude calls today and this month, US$ spent against the monthly cap, and when it resets (the 1st). A warning shows from 80% of any cap. The caps stay in the Mac's `.env`; there's no route to change them.
+- **Ship status:** online or offline, and when the ship last answered (kept on the phone, so it shows offline too).
+- **Notifications:** on/off, the daily budget (1–20) and quiet hours, editable; saved through the offline queue. Same settings the server already used for every nudge.
+- **Export everything:** every table as one JSON file, shared from the phone. Left out: push subscriptions, device token hashes, the push and widget keys, published calendar addresses, any column that looks like a token, password, secret or key, and query strings in web addresses. Needs the ship in reach.
+- Server: `GET /api/v2/settings`, `PUT /api/v2/settings/notifications`, `GET /api/v2/export`. No schema change.
+
 ### D41 — 2026-12-08 · Evening wrap and Sunday planning
 - **Evening wrap** on the Bridge from 7 pm: what got done today (from the captain's log, plus habits kept, six shown and the rest counted), tomorrow (day type, first event that isn't the day job, a reminder or a routine, and the top mission), and the wind-down line from his day segments. A card, never a notification. "Not tonight" hides it until tomorrow.
 - **Sunday planning** with Nova (the Navigator), five steps: look back (last 7 days' wins, what slipped, energy 1–5), focus (one or two active goals), blocks (the week's suggested blocks: accept, move, skip, or suggest some), coming up (events, deadlines, birthdays, bills, unpaid invoices, the Scout's picks; mid-week it starts from today), and lock in. Offered as a big card on Sundays (for the week ahead); any other day it's a small row on the Bridge that opens this week's plan. All plain rules, no AI.

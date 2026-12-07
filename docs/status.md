@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Catch-up slice C: app-wide Settings (D42)
+
+- Settings now shows whether the ship is online and when it last answered, Claude spending this month against the cap (read only, with a warning from 80%), and the notification budget and quiet hours (editable).
+- "Export everything" makes one JSON file of every table, with tokens, keys and push details left out, ready to share.
+- Tests: server all pass; iPhone all pass. Checked in the simulator on the preview copy: the status row, spending, changing the daily budget (kept after a relaunch), and exporting.
+
 ## 2026-12-08: Catch-up slice B: evening wrap and Sunday planning (D41)
 
 - From 7 pm the Bridge shows an evening card: what got done today, tomorrow at a glance, and the wind-down time. "Not tonight" hides it.
