@@ -22,7 +22,7 @@
 3. **Notifications:** daily budget and quiet hours, editable.
 4. **Export everything:** a JSON export of every table (no secrets, no tokens), shared from the phone.
 
-### D. Bank statements into the Vault (design §8)
+### D. Bank statements into the Vault (design §8) — built (D43)
 1. Import a CSV statement from Files. The common Australian bank layouts are recognised; anything else asks which column is the date, the amount and the description. Nothing is saved until he says so; a re-import never doubles up.
 2. Spending by category for the month, with plain categorising rules he can correct (correcting one teaches the rule). Money is integer cents. No bank logins, ever.
 

@@ -9,6 +9,8 @@
 	</dict>
 	<key>StarshipDefaultServer</key>
 	<string>$(STARSHIP_DEFAULT_SERVER)</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

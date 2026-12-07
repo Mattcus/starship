@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Catch-up slice D: bank statements into the Vault (D43)
+
+- Vault › Spending: import a bank CSV from Files, check what's new before saving, and see the month's spending by category. Re-importing never doubles up. Tap a line to correct its category; that teaches the rule for that merchant.
+- Also fixed: the app's folder now shows in Files › On My iPhone › Starship (it didn't, so the phone backups weren't reachable there).
+- Tests: server all pass; iPhone all pass. Checked in the simulator on the preview copy: the empty state, the Spending screen after importing a sample statement, opening a category, and correcting a line (the totals regroup and the ship saves the rule). **Not checked:** picking the file in the simulator's Files picker (it wouldn't list the file), so the import sheet itself needs a look on the phone.
+
 ## 2026-12-08: Catch-up slice C: app-wide Settings (D42)
 
 - Settings now shows whether the ship is online and when it last answered, Claude spending this month against the cap (read only, with a warning from 80%), and the notification budget and quiet hours (editable).
