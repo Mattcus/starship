@@ -2,6 +2,17 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Gym plan editor (places, equipment, edits in the app) built
+
+- **Edit plan** (in the plan card): rename it, set days a week, pick where, and change each day: add, remove and reorder exercises; sets, reps, starting weight and rest; "Swap for" lists moves in the same pattern that the place can do. Add workout days or runs. Saves straight away (no card); the old version is kept.
+- **Places and equipment:** a Gym and Home to begin with; add more (say, a hotel or another gym) and tick what each has. Changing the kit swaps any exercise the plan can no longer do there.
+- **Today somewhere else:** "At Gym" on the Today card is a menu; pick Home and today's workout is fitted to Home's kit (it lists the swaps), without changing the plan. Back to the plan any time.
+- **Starter plans** now run 1 to 6 days, from the chosen place's kit.
+- Server: `gym_library.py` (exercise library, swaps), table `gymplace` (migration 0043), routes `PUT /api/v2/gym/plan`, `PUT /api/v2/gym/places`, `DELETE /api/v2/gym/places/{key}`, `POST /api/v2/gym/today`. The Gym screen adds `locations`, `equipment`, `patterns`, `library`, and `next.place` / `next.swaps`. The coach sees the places and kit. Phone: `PlanEditorView.swift`. Decision D29.
+- Tests: backend 454 pass (the known date failure); iPhone 115 pass. Checked in the simulator: adding a bench and pull-up bar to Home, a 2-day gym plan, "Today at Home" swapping bench → dumbbell bench, pulldown → pull-ups, seated row → dumbbell row, then editing Upper body (4 sets of bench, a custom "Face pulls") and saving: the ship changed the plan in place and kept the old version.
+
+**Next:** Phase 4 slices A–H and the plan editor are done. Slice I waits for the paid account.
+
 ## 2026-12-07: Phase 4 slice H (Apple Watch workout app, simulator) built
 
 - **Watch app** (`StarshipWatch`, watchOS 26): "Next up" shows the plan's next workout once the phone has opened the Gym. Start it, and each set shows weight and reps with ± and Done; then the rest timer with Skip rest and a tap on the wrist when it ends; then Finish, which hands it to the phone to log. Runs get a simple timer.

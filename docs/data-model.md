@@ -185,6 +185,9 @@ Migration 0041. A set in a workout: `workout_id`, `exercise`, `set_no`, `target_
 ### `bodymeasure` (Phase 4, slice G)
 Migration 0042. A tape measurement or weigh-in for the build tracker: `day`, `kind` (weight kg; waist, neck, hips, chest, arm, thigh cm), `value`, `note`, `archived` (Remove hides it), `client_id`, `created_at`, plus the shared fields. The scale and the body-fat guess are worked out from these each time, never stored.
 
+### `gymplace` (Phase 4, plan editor)
+Migration 0043. Somewhere Marcus trains: `key` (made on the phone so it works offline; "gym" and "home" to begin with), `name`, `kind` (gym or home), `equipment` (JSON list of `gym_library.EQUIPMENT` keys), `today` (the date he picked it for today only), `archived` (Remove hides it), `created_at`, `updated_at`, plus the shared fields. `trainingplan.place` now holds a place key, and each day in `trainingplan.days` may carry its own `place`. Editing the plan in the app changes the active row in place (so the rotation carries on) and keeps a copy of the old version as an archived row tagged "version".
+
 `goal.tracks` gained `workouts_week` (slice G): current value = workouts done this Monday-to-Sunday week.
 
 The Kitchen gauge now says where "burnt" came from (`burnt_from`: health or gym).

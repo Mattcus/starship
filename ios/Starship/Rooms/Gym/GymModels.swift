@@ -11,6 +11,37 @@ nonisolated struct GymScreen: Codable, Sendable {
     var kjToday: Int
     var weightKg: Double
     var build: BuildTracker?  // slice G; an older cache has none
+    // The plan editor; an older cache has none of these
+    var locations: [GymPlaceRecord]?
+    var equipment: [GymChoice]?
+    var patterns: [GymChoice]?
+    var library: [LibraryExercise]?
+}
+
+/// Somewhere he trains, and what it has.
+nonisolated struct GymPlaceRecord: Codable, Hashable, Sendable, Identifiable {
+    var key: String
+    var name: String
+    var kind: String
+    var equipment: [String]
+    var equipmentLabels: [String]
+    var today: Bool
+    var inPlan: Bool
+    var id: String { key }
+}
+
+/// One exercise in the library, with the movement pattern and the kit it needs.
+nonisolated struct LibraryExercise: Codable, Hashable, Sendable, Identifiable {
+    let name: String
+    let pattern: String
+    let patternLabel: String
+    let needs: [String]
+    let weightKg: Double
+    let stepKg: Double
+    let sets: Int
+    let reps: Int
+    let restS: Int
+    var id: String { name }
 }
 
 nonisolated struct GymChoice: Codable, Hashable, Sendable {
@@ -37,6 +68,7 @@ nonisolated struct PlanDayRecord: Codable, Hashable, Sendable, Identifiable {
     let minutes: Int
     let outdoor: Bool
     let distanceKm: Double
+    var place: String?  // its own place, if not the plan's
     let exercises: [PlanExercise]
     var id: String { key }
 }
@@ -58,7 +90,16 @@ nonisolated struct NextWorkout: Codable, Hashable, Sendable {
     let outdoor: Bool
     let distanceKm: Double
     let fit: WorkoutFit
+    var place: NextPlace?
+    var swaps: [String]?
     let exercises: [SessionExercise]
+}
+
+/// Where today's workout happens: his pick for today, or the plan's.
+nonisolated struct NextPlace: Codable, Hashable, Sendable {
+    let key: String
+    let name: String
+    let picked: Bool
 }
 
 /// Today's call by plain rules: go, shorten, rest, done or skipped, and when.
@@ -180,4 +221,151 @@ enum Gym {
             screen.week.done += 1
         }
     }
+}
+
+// MARK: The plan editor: a draft he changes on the phone, sent whole when he saves
+
+nonisolated struct PlanDraft: Codable, Equatable, Sendable {
+    var name: String
+    var goal: String
+    var daysPerWeek: Int
+    var place: String
+    var injuries: String
+    var days: [DayDraft]
+
+    init(_ plan: TrainingPlanRecord) {
+        name = plan.name
+        goal = plan.goal
+        daysPerWeek = plan.daysPerWeek
+        place = plan.place
+        injuries = plan.injuries
+        days = plan.days.map(DayDraft.init)
+    }
+
+    /// The next free day letter.
+    var freeKey: String {
+        let used = Set(days.map(\.key))
+        return "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init).first { !used.contains($0) } ?? "Z"
+    }
+
+    mutating func addDay(run: Bool) {
+        let key = freeKey
+        days.append(run
+            ? DayDraft(key: key, name: "Easy run", kind: "run", minutes: 30, outdoor: true, distanceKm: 4, place: "", exercises: [])
+            : DayDraft(key: key, name: "Day \(key)", kind: "strength", minutes: 45, outdoor: false, distanceKm: 0, place: "", exercises: []))
+    }
+
+    /// What's wrong before saving, in plain words, or nil.
+    var problem: String? {
+        if days.isEmpty { return "Add at least one day." }
+        if let empty = days.first(where: { $0.kind == "strength" && $0.exercises.isEmpty }) { return "\(empty.name) needs an exercise." }
+        return nil
+    }
+
+    /// The cached plan, so the Gym shows the change straight away (the ship's copy replaces it).
+    func record(id: Int, placeLabel: String, writtenBy: String) -> TrainingPlanRecord {
+        TrainingPlanRecord(id: id, name: name, goal: goal, daysPerWeek: daysPerWeek, place: place, placeLabel: placeLabel,
+                           injuries: injuries, writtenBy: writtenBy,
+                           days: days.map { day in
+                               PlanDayRecord(key: day.key, name: day.name, kind: day.kind, minutes: day.minutes, outdoor: day.outdoor,
+                                             distanceKm: day.distanceKm, place: day.place,
+                                             exercises: day.exercises.map {
+                                                 PlanExercise(name: $0.name, sets: $0.sets, reps: $0.reps, weightKg: $0.weightKg, stepKg: $0.stepKg, restS: $0.restS)
+                                             })
+                           })
+    }
+}
+
+nonisolated struct DayDraft: Codable, Equatable, Sendable, Identifiable {
+    var key: String
+    var name: String
+    var kind: String
+    var minutes: Int
+    var outdoor: Bool
+    var distanceKm: Double
+    var place: String  // empty: the plan's place
+    var exercises: [ExerciseDraft]
+    var id: String { key }
+
+    init(key: String, name: String, kind: String, minutes: Int, outdoor: Bool, distanceKm: Double, place: String, exercises: [ExerciseDraft]) {
+        self.key = key; self.name = name; self.kind = kind; self.minutes = minutes; self.outdoor = outdoor
+        self.distanceKm = distanceKm; self.place = place; self.exercises = exercises
+    }
+
+    init(_ day: PlanDayRecord) {
+        self.init(key: day.key, name: day.name, kind: day.kind, minutes: day.minutes, outdoor: day.outdoor, distanceKm: day.distanceKm,
+                  place: day.place ?? "", exercises: day.exercises.map(ExerciseDraft.init))
+    }
+
+    var summary: String {
+        kind == "run" ? "\(minutes) min run" : exercises.isEmpty ? "No exercises yet" : exercises.map(\.name).joined(separator: ", ")
+    }
+}
+
+nonisolated struct ExerciseDraft: Codable, Equatable, Sendable, Identifiable {
+    var id = UUID()
+    var name: String
+    var sets: Int
+    var reps: Int
+    var weightKg: Double
+    var stepKg: Double
+    var restS: Int
+
+    enum CodingKeys: String, CodingKey { case name, sets, reps, weightKg, stepKg, restS }
+
+    init(name: String, sets: Int, reps: Int, weightKg: Double, stepKg: Double, restS: Int) {
+        self.name = name; self.sets = sets; self.reps = reps; self.weightKg = weightKg; self.stepKg = stepKg; self.restS = restS
+    }
+
+    init(_ item: PlanExercise) {
+        self.init(name: item.name, sets: item.sets, reps: item.reps, weightKg: item.weightKg, stepKg: item.stepKg, restS: item.restS)
+    }
+
+    init(_ item: LibraryExercise) {
+        self.init(name: item.name, sets: item.sets, reps: item.reps, weightKg: item.weightKg, stepKg: item.stepKg, restS: item.restS)
+    }
+
+    /// Swap for another exercise: his sets, reps and rest stay; the weight follows the new kit.
+    mutating func swap(to item: LibraryExercise) {
+        if (weightKg > 0) != (item.weightKg > 0) {  // bodyweight reps differ from loaded ones
+            reps = item.reps
+            restS = item.restS
+        }
+        name = item.name
+        weightKg = item.weightKg
+        stepKg = item.stepKg
+    }
+}
+
+/// Plain rules the editor shares with the ship: what fits a place, and what to swap to.
+enum GymKit {
+    static func fits(_ item: LibraryExercise, _ equipment: [String]) -> Bool { Set(item.needs).isSubset(of: Set(equipment)) }
+
+    static func equipment(for key: String, in places: [GymPlaceRecord]) -> [String]? {
+        places.first { $0.key == key }?.equipment
+    }
+
+    /// Others in the same pattern that fit, for "Swap for".
+    static func alternatives(to name: String, in library: [LibraryExercise], equipment: [String]?) -> [LibraryExercise] {
+        guard let known = library.first(where: { $0.name.lowercased() == name.lowercased() }) else { return [] }
+        return library.filter { item in
+            item.pattern == known.pattern && item.name != known.name && (equipment.map { fits(item, $0) } ?? true)
+        }
+    }
+
+    /// What's missing for this exercise at this place, in plain words ("Needs a barbell and plates"), or nil.
+    static func missing(_ name: String, in library: [LibraryExercise], equipment: [String]?, labels: [GymChoice]) -> String? {
+        guard let equipment, let known = library.first(where: { $0.name.lowercased() == name.lowercased() }) else { return nil }
+        let lacking = known.needs.filter { !equipment.contains($0) }
+        guard !lacking.isEmpty else { return nil }
+        let words = lacking.map { key in labels.first { $0.key == key }?.label.lowercased() ?? key }
+        return "Needs " + words.joined(separator: " and ")
+    }
+
+    /// The load for a library exercise in a list: its starting weight, a band, or bodyweight.
+    static func load(_ item: LibraryExercise) -> String {
+        item.weightKg > 0 ? Gym.weight(item.weightKg) : item.needs.contains("bands") ? "Band" : "Bodyweight"
+    }
+
+    static func newPlaceKey() -> String { "p-" + UUID().uuidString.prefix(8).lowercased() }
 }

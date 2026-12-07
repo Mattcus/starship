@@ -15,11 +15,12 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from . import build, day_context, health
-from .models import CheckIn, Room, TrainingPlan, Workout, WorkoutSet
+from . import build, day_context, gym_library as lib, health
+from .models import CheckIn, GymPlace, Room, TrainingPlan, Workout, WorkoutSet
 
 ROOM = "gym"
-PLACES = {"gym": "At a gym", "home": "At home"}
+PLACES = {"gym": "At a gym", "home": "At home"}  # the kinds of place, and the two places made to begin with
+MAX_DAYS = 6  # a starter plan: one to six days a week
 KINDS = {"strength", "run"}
 MET = {"strength": 5.0, "run": 9.0}  # rough energy cost per hour, times body weight
 DEFAULT_WEIGHT_KG = 80
@@ -74,7 +75,7 @@ def clean_plan(data: dict) -> dict:
     days_in = data.get("days") or []
     if not isinstance(days_in, list) or not 1 <= len(days_in) <= 7:
         raise ValueError("A plan needs one to seven workout days.")
-    place = data.get("place") if data.get("place") in PLACES else "gym"
+    place = _words(data.get("place"), 60) or "gym"
     days, keys = [], set()
     for index, raw in enumerate(days_in):
         if not isinstance(raw, dict):
@@ -100,7 +101,7 @@ def clean_plan(data: dict) -> dict:
                      "minutes": int(_number(raw.get("minutes"), 10, 180, 45 if kind == "strength" else 30)),
                      "outdoor": bool(raw.get("outdoor")) if kind == "run" else False,
                      "distance_km": round(_number(raw.get("distance_km"), 0, 50, 0), 1) if kind == "run" else 0,
-                     "exercises": exercises[:12]})
+                     "place": _words(raw.get("place"), 60), "exercises": exercises[:12]})
     equipment = [_words(item, 40) for item in (data.get("equipment") or []) if _words(item, 40)][:20]
     return {"name": _words(data.get("name"), 120) or "Training plan", "goal": _words(data.get("goal"), 300),
             "days_per_week": int(_number(data.get("days_per_week"), 1, 7, len(days))), "place": place,
@@ -123,7 +124,7 @@ def plan_days(plan: TrainingPlan | None) -> list[dict]:
 
 def set_plan(session: Session, data: dict, written_by: str = "you", source: str = "phone") -> TrainingPlan:
     """Make this the active plan. The old one is archived, never deleted, so its history still reads."""
-    clean = clean_plan(data)
+    clean = fit_plan(session, clean_plan(data))
     for old in session.exec(select(TrainingPlan).where(TrainingPlan.status == "active")).all():
         old.status, old.updated_at = "archived", _now()
         session.add(old)
@@ -141,29 +142,190 @@ def _lift(name: str, sets: int, reps: int, weight: float, step: float = 2.5, res
     return {"name": name, "sets": sets, "reps": reps, "weight_kg": weight, "step_kg": step, "rest_s": rest}
 
 
-def starter(place: str, days: int) -> dict:
-    """A simple, sensible plan to begin with (no AI). Light starting weights; the overload rules take it from there."""
-    days = int(_number(days, 2, 4, 3))
-    if place == "home":
-        a = {"key": "A", "name": "Full body", "minutes": 35, "exercises": [
-            _lift("Push-ups", 3, 10, 0, 0, 60), _lift("Goblet squat", 3, 12, 12, 2, 75), _lift("Dumbbell row", 3, 10, 12, 2, 75),
-            _lift("Glute bridge", 3, 12, 0, 0, 60), _lift("Plank (seconds)", 3, 30, 0, 0, 45)]}
-        b = {"key": "B", "name": "Full body (two)", "minutes": 35, "exercises": [
-            _lift("Split squat", 3, 10, 0, 0, 60), _lift("Dumbbell shoulder press", 3, 10, 8, 2, 75),
-            _lift("Romanian deadlift (dumbbells)", 3, 10, 14, 2, 75), _lift("Chair dips", 3, 10, 0, 0, 60)]}
-        run = {"key": "R", "name": "Easy run", "kind": "run", "minutes": 30, "outdoor": True, "distance_km": 4, "exercises": []}
-    else:
-        a = {"key": "A", "name": "Upper body", "minutes": 50, "exercises": [
-            _lift("Bench press", 3, 8, 40, 2.5, 120), _lift("Lat pulldown", 3, 10, 35, 2.5, 90),
-            _lift("Dumbbell shoulder press", 3, 10, 10, 2, 90), _lift("Seated row", 3, 10, 35, 2.5, 90)]}
-        b = {"key": "B", "name": "Lower body", "minutes": 50, "exercises": [
-            _lift("Squat", 3, 8, 40, 2.5, 150), _lift("Romanian deadlift", 3, 8, 40, 2.5, 120),
-            _lift("Leg press", 3, 10, 60, 5, 90), _lift("Plank (seconds)", 3, 30, 0, 0, 45)]}
-        run = {"key": "R", "name": "Easy run", "kind": "run", "minutes": 30, "outdoor": True, "distance_km": 4, "exercises": []}
-    order = {2: [a, b], 3: [a, b, run], 4: [a, b, run, {**a, "key": "C", "name": a["name"] + " (two)"}]}[days]
-    return {"name": f"Starter: {days} days {'at home' if place == 'home' else 'at the gym'}",
+def starter(place: str, days: int, equipment: list[str] | None = None, kind: str | None = None, name: str = "") -> dict:
+    """A simple, sensible plan to begin with (no AI), built from what the place has. Light starting weights; the
+    overload rules take it from there. At a gym two or more days split upper and lower; elsewhere it's full body."""
+    days = int(_number(days, 1, MAX_DAYS, 3))
+    kind = kind or ("home" if place == "home" else "gym")
+    kit = lib.clean_equipment(equipment) if equipment is not None else (lib.GYM_DEFAULT if kind == "gym" else lib.HOME_DEFAULT)
+    split = kind == "gym" and days >= 2
+    names = ("Upper body", "Lower body") if split else ("Full body", "Full body (two)")
+    first = lib.build_day("upper" if split else "full_a", kit)
+    second = lib.build_day("lower" if split else "full_b", kit)
+    minutes = 50 if split else 35
+
+    def lift(key, label, exercises):
+        return {"key": key, "name": label, "minutes": minutes, "exercises": exercises}
+
+    def run(key, label="Easy run"):
+        return {"key": key, "name": label, "kind": "run", "minutes": 30, "outdoor": True, "distance_km": 4, "exercises": []}
+
+    a, b = lift("A", names[0], first), lift("B", names[1], second)
+    a2, b2 = lift("C", names[0] + " (two)" if split else "Full body (three)", first), lift("D", names[1] + " (two)" if split else "Full body (four)", second)
+    order = {1: [lift("A", "Full body", first)], 2: [a, b], 3: [a, b, run("R")], 4: [a, b, run("R"), a2],
+             5: [a, b, run("R"), a2, b2], 6: [a, b, run("R"), a2, b2, run("S", "Easy run (two)")]}[days]
+    where = name or ("the gym" if kind == "gym" else "home")
+    return {"name": f"Starter: {days} day{'s' if days != 1 else ''} at {where}",
             "goal": "Build a steady habit and get a bit stronger each week.", "days_per_week": days,
-            "place": place if place in PLACES else "gym", "equipment": [], "injuries": "", "days": order}
+            "place": place or kind, "equipment": kit, "injuries": "", "days": order}
+
+
+# ---------------------------------------------------------------- places and equipment (plan editor)
+
+def ensure_places(session: Session) -> None:
+    """A gym and home to begin with. He renames, adds and edits them in the app."""
+    if session.exec(select(GymPlace)).first() is not None:
+        return
+    session.add(GymPlace(key="gym", name="Gym", kind="gym", equipment=json.dumps(lib.GYM_DEFAULT), room=ROOM))
+    session.add(GymPlace(key="home", name="Home", kind="home", equipment=json.dumps(lib.HOME_DEFAULT), room=ROOM))
+    session.commit()
+
+
+def places(session: Session) -> list[GymPlace]:
+    ensure_places(session)
+    return list(session.exec(select(GymPlace).where(GymPlace.archived.is_(False)).order_by(GymPlace.id)).all())
+
+
+def place(session: Session, key: str) -> GymPlace | None:
+    if not key:
+        return None
+    return session.exec(select(GymPlace).where(GymPlace.key == key, GymPlace.archived.is_(False))).first()
+
+
+def kit(row: GymPlace | None) -> list[str] | None:
+    """What a place has. None for an unknown place: nothing is swapped."""
+    if row is None:
+        return None
+    try:
+        return lib.clean_equipment(json.loads(row.equipment or "[]"))
+    except json.JSONDecodeError:
+        return []
+
+
+def fit_plan(session: Session, clean: dict) -> dict:
+    """Swap exercises each day's place can't do (a day's own place, else the plan's)."""
+    ensure_places(session)
+    days = []
+    for day in clean["days"]:
+        equipment = kit(place(session, day.get("place") or clean["place"]))
+        days.append(lib.fit_day(day, equipment)[0] if equipment is not None else day)
+    return {**clean, "days": days}
+
+
+def save_place(session: Session, data: dict, now: datetime | None = None) -> GymPlace:
+    """Add or change a place (Marcus's own tap). Safe to resend: the phone makes the key. A change of equipment
+    swaps what the active plan can no longer do there."""
+    key = _words(data.get("key"), 60)
+    if not key:
+        raise ValueError("A place needs a key.")
+    ensure_places(session)
+    row = session.exec(select(GymPlace).where(GymPlace.key == key)).first()
+    if row is None:
+        row = GymPlace(key=key, room=ROOM)
+    if data.get("name") is not None:
+        row.name = _words(data.get("name"), 60) or row.name
+    if not row.name:
+        raise ValueError("Give the place a name.")
+    if data.get("kind") in PLACES:
+        row.kind = data["kind"]
+    if data.get("equipment") is not None:
+        row.equipment = json.dumps(lib.clean_equipment(data.get("equipment")))
+    row.archived, row.updated_at = False, now or _now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    plan = active_plan(session)
+    if plan is not None:
+        _rewrite(session, plan, fit_plan(session, _plan_data(plan)))
+    return row
+
+
+def remove_place(session: Session, key: str) -> None:
+    """Hide a place (never deleted). The last one stays. A plan there moves to the first one left."""
+    row = place(session, key)
+    left = [item for item in places(session) if item.key != key]
+    if row is None:
+        return
+    if not left:
+        raise ValueError("Keep at least one place.")
+    row.archived, row.today, row.updated_at = True, None, _now()
+    session.add(row)
+    session.commit()
+    plan = active_plan(session)
+    if plan is not None:
+        data = _plan_data(plan)
+        if data["place"] == key:
+            data["place"] = left[0].key
+        for day in data["days"]:
+            if day.get("place") == key:
+                day["place"] = ""
+        _rewrite(session, plan, fit_plan(session, data))
+
+
+def set_today_place(session: Session, key: str | None, now: datetime | None = None) -> None:
+    """'I'm at home today': fits today's workout to that place without changing the plan. None goes back to the plan."""
+    today = _today(session, now)
+    for row in session.exec(select(GymPlace).where(GymPlace.today.is_not(None))).all():
+        row.today = None
+        session.add(row)
+    row = place(session, key or "")
+    if row is not None:
+        row.today = today
+        session.add(row)
+    session.commit()
+
+
+def today_place(session: Session, plan: TrainingPlan, plan_day: dict, today: date) -> tuple[GymPlace | None, bool]:
+    """Where today's workout happens: his pick for today, else the day's place, else the plan's. (row, picked today)"""
+    picked = session.exec(select(GymPlace).where(GymPlace.today == today, GymPlace.archived.is_(False))).first()
+    if picked is not None:
+        return picked, True
+    return place(session, plan_day.get("place") or plan.place), False
+
+
+# ---------------------------------------------------------------- editing the plan (plan editor)
+
+def _plan_data(plan: TrainingPlan) -> dict:
+    try:
+        equipment = json.loads(plan.equipment or "[]")
+    except json.JSONDecodeError:
+        equipment = []
+    return {"name": plan.name, "goal": plan.goal, "days_per_week": plan.days_per_week, "place": plan.place,
+            "equipment": equipment, "injuries": plan.injuries, "days": plan_days(plan)}
+
+
+def _rewrite(session: Session, plan: TrainingPlan, clean: dict) -> TrainingPlan:
+    """Change the active plan in place (so the rotation carries on), keeping the old version archived. No change, no copy."""
+    if clean == _plan_data(plan):
+        return plan
+    session.add(TrainingPlan(name=plan.name, goal=plan.goal, days_per_week=plan.days_per_week, place=plan.place,
+                             equipment=plan.equipment, injuries=plan.injuries, days=plan.days, status="archived",
+                             written_by=plan.written_by, created_at=plan.created_at, source=plan.source, room=ROOM, track="life",
+                             tags="version"))
+    plan.name, plan.goal, plan.days_per_week, plan.place = clean["name"], clean["goal"], clean["days_per_week"], clean["place"]
+    plan.equipment, plan.injuries, plan.days = json.dumps(clean["equipment"]), clean["injuries"], json.dumps(clean["days"])
+    plan.updated_at = _now()
+    session.add(plan)
+    session.commit()
+    session.refresh(plan)
+    build.follow_plan(session, plan.days_per_week)
+    return plan
+
+
+def edit_plan(session: Session, data: dict) -> TrainingPlan:
+    """Marcus's own edit from the app: the whole plan. It acts straight away (no card); the old version is kept."""
+    plan = active_plan(session)
+    if plan is None:
+        return set_plan(session, data, written_by="you")
+    data = {**data, "equipment": data.get("equipment") or _plan_data(plan)["equipment"]}
+    return _rewrite(session, plan, fit_plan(session, clean_plan(data)))
+
+
+def place_json(row: GymPlace, today: date, plan: TrainingPlan | None) -> dict:
+    equipment = kit(row) or []
+    return {"key": row.key, "name": row.name, "kind": row.kind, "equipment": equipment,
+            "equipment_labels": [lib.EQUIPMENT[key] for key in equipment], "today": row.today == today,
+            "in_plan": bool(plan and (plan.place == row.key or any(day.get("place") == row.key for day in plan_days(plan))))}
 
 
 # ---------------------------------------------------------------- progressive overload
@@ -415,11 +577,12 @@ def kj_on(session: Session, day: date) -> float:
 
 # ---------------------------------------------------------------- the screen
 
-def plan_json(plan: TrainingPlan | None) -> dict | None:
+def plan_json(plan: TrainingPlan | None, session: Session | None = None) -> dict | None:
     if plan is None:
         return None
+    row = place(session, plan.place) if session is not None else None
     return {"id": plan.id, "name": plan.name, "goal": plan.goal, "days_per_week": plan.days_per_week, "place": plan.place,
-            "place_label": PLACES.get(plan.place, plan.place), "injuries": plan.injuries, "written_by": plan.written_by,
+            "place_label": row.name if row else PLACES.get(plan.place, plan.place), "injuries": plan.injuries, "written_by": plan.written_by,
             "days": plan_days(plan)}
 
 
@@ -437,6 +600,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
     now = now or _now()
     today = _today(session, now)
     plan = active_plan(session)
+    all_places = places(session)
     monday = today - timedelta(days=today.weekday())
     week_rows = _workouts(session, monday, monday + timedelta(days=6))
     nxt = None
@@ -444,18 +608,27 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         plan_day = next_day(session, plan)
         if plan_day:
             today_fit = fit(session, plan, now)
+            where, picked = today_place(session, plan, plan_day, today)
+            swaps: list[str] = []
+            if picked and kit(where) is not None:
+                plan_day, swaps = lib.fit_day(plan_day, kit(where))
             nxt = {**{k: v for k, v in plan_day.items() if k != "exercises"}, "fit": today_fit,
+                   "place": {"key": where.key, "name": where.name, "picked": picked} if where else None, "swaps": swaps,
                    "exercises": session_plan(session, plan_day, today_fit["status"] == "shorten")}
     recent = session.exec(select(Workout).where(Workout.archived.is_(False)).order_by(Workout.day.desc(), Workout.id.desc()).limit(8)).all()
     return {
         "date": today.isoformat(),
-        "plan": plan_json(plan),
+        "plan": plan_json(plan, session),
         "next": nxt,
         "week": {"done": len(week_rows), "target": plan.days_per_week if plan else 0,
                  "days": [{"day": (monday + timedelta(days=i)).isoformat(), "label": (monday + timedelta(days=i)).strftime("%a")[0],
                            "done": any(row.day == monday + timedelta(days=i) for row in week_rows)} for i in range(7)]},
         "recent": [workout_json(session, row) for row in recent],
-        "places": [{"key": key, "label": label} for key, label in PLACES.items()],
+        "places": [{"key": key, "label": label} for key, label in PLACES.items()],  # the kinds (older apps)
+        "locations": [place_json(row, today, plan) for row in all_places],
+        "equipment": [{"key": key, "label": label} for key, label in lib.EQUIPMENT.items()],
+        "patterns": [{"key": key, "label": label} for key, label in lib.PATTERNS.items()],
+        "library": lib.library_json(),
         "kj_today": round(kj_on(session, today)),
         "weight_kg": body_weight(session, today),
         "build": build.screen_json(session, now),
@@ -480,7 +653,8 @@ def chat_context(session: Session) -> str:
     """For the Coach's chat: the plan, what's next and the suggested weights, and recent workouts."""
     plan = active_plan(session)
     if plan is None:
-        return ("No training plan yet. To set one up, ask Marcus (a few short questions, not all at once): his goal, how many days a "
+        where = "; ".join(f"{row.key} = {row.name} ({', '.join(kit(row) or []) or 'bodyweight only'})" for row in places(session))
+        return (f"Places he trains (use the key for place): {where}. No training plan yet. To set one up, ask Marcus (a few short questions, not all at once): his goal, how many days a "
                 "week, gym or home, what equipment, and any injuries. Then call propose_training_plan with plain starting weights "
                 "he can lift comfortably. He can also pick a starter plan in the Gym without you.")
     days = "; ".join(f"{day['key']} {day['name']} ({', '.join(f'''{item['name']} {item['sets']}x{item['reps']}@{item['weight_kg']:g}kg''' for item in day['exercises']) or day['kind']})"
@@ -490,7 +664,10 @@ def chat_context(session: Session) -> str:
     nxt = ", ".join(f"{item['name']} {item['weight_kg']:g} kg ({item['change']})" for item in suggestions(session, plan_day)) if plan_day else ""
     recent = ", ".join(f"{row.day.isoformat()} {row.name} ({row.status})" for row in
                        session.exec(select(Workout).where(Workout.archived.is_(False)).order_by(Workout.day.desc()).limit(5)).all()) or "none yet"
-    return (f"Plan '{plan.name}' ({plan.days_per_week} days a week, {PLACES.get(plan.place, plan.place).lower()}; goal: {plan.goal or 'not set'}; "
+    where = "; ".join(f"{row.key} = {row.name} ({', '.join(kit(row) or []) or 'bodyweight only'})" for row in places(session))
+    return (f"Places he trains (use the key for place): {where}. "
+            f"Plan '{plan.name}' ({plan.days_per_week} days a week, at {plan.place}; goal: {plan.goal or 'not set'}; "
             f"injuries: {plan.injuries or 'none'}). Days: {days}. Next: {plan_day['name'] if plan_day else '-'}; today: {today_fit['status']} "
             f"({today_fit['words']}). Suggested weights: {nxt or '-'}. Recent workouts: {recent}. "
-            "To change the plan, call propose_training_plan with the whole new plan; Marcus approves it. Weights go up by the plain rules, not by you.")
+            "He can edit the plan himself in the Gym. To change it for him, call propose_training_plan with the whole new plan; "
+            "Marcus approves it. Exercises his place lacks the equipment for are swapped automatically. Weights go up by the plain rules, not by you.")

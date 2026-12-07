@@ -1171,3 +1171,20 @@ class BodyMeasure(Placed, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class GymPlace(Placed, table=True):
+    """Somewhere Marcus trains (Phase 4, plan editor): a gym, home, a hotel. `key` is made on the phone so a new place
+    works offline ("gym" and "home" to begin with). `equipment` is a JSON list of gym_library.EQUIPMENT keys.
+    `today` marks the place he picked for today only. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(index=True, max_length=60)
+    name: str = Field(default="", max_length=60)
+    kind: str = "gym"  # gym or home: a starter plan splits upper/lower at a gym, full body elsewhere
+    equipment: str = "[]"
+    today: Optional[date] = None
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
