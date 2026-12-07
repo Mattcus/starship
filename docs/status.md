@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Quick scan fixes
+
+- The two long-standing test failures were the tests, not the app: one used a fixed November date, the other read the outfit before checking it was tomorrow's (after 7 pm). Both now work any day, any time. Server tests: all pass.
+- The phone's offline cache can no longer crash the app at launch: if it can't be opened, the old file is moved aside and a fresh one starts.
+- The carousel header's "Morning" / "Office day" label no longer breaks mid-word or gets cut off; the date line now runs under the buttons.
+
 ## 2026-12-07: Wardrobe mannequin follows "Wearing this"
 
 - The big mannequin now shows what Marcus said he's wearing that day (an alternative, a saved outfit or his own from Try it on), with "Wearing it". Sasha's pick moves under "Or" as "Sasha's pick" so he can go back to it. The Bridge's morning outfit does the same.

@@ -123,38 +123,39 @@ struct CarouselView: View {
         let part = DayPart(date)
         let now = loader.value?.now.flatMap { $0.isCurrent(at: date) ? $0 : nil }
         return VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
                     Text(date.formatted(.dateTime.weekday(.wide))).font(Theme.Font.date).foregroundStyle(Theme.Palette.textPrimary)
-                    HStack(spacing: Theme.Space.s) {
-                        Text(date.formatted(.dateTime.day().month(.wide))).lineLimit(1).fixedSize()
-                        if let day = loader.value?.context, day.isToday(at: date) {
-                            Label(day.dayType.label, systemImage: DayCard.symbol(for: day.dayType.key))
-                                .foregroundStyle(Theme.Palette.accent)
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                        } else {
-                            Label(part.label, systemImage: part.symbol).foregroundStyle(Theme.Palette.accent)
+                    Spacer()
+                    HStack(spacing: Theme.Space.m) {
+                        Button { Task { await loader.refresh(using: app) } } label: {
+                            Image(systemName: loader.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
                         }
+                        .accessibilityLabel("Refresh")
+                        Button { path.append(ChatRoute.list) } label: { Image(systemName: "person.3") }
+                            .accessibilityLabel("Crew")
+                        Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
+                            .accessibilityLabel("Arrange rooms")
+                        Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                            .accessibilityLabel("Settings")
                     }
-                    .font(Theme.Font.bodyStrong)
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.Palette.textSecondary)
+                    .padding(.top, Theme.Space.s)
                 }
-                Spacer()
-                HStack(spacing: Theme.Space.m) {
-                    Button { Task { await loader.refresh(using: app) } } label: {
-                        Image(systemName: loader.isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
+                HStack(spacing: Theme.Space.s) {
+                    Text(date.formatted(.dateTime.day().month(.wide))).lineLimit(1).fixedSize()
+                    if let day = loader.value?.context, day.isToday(at: date) {
+                        Label(day.dayType.label, systemImage: DayCard.symbol(for: day.dayType.key))
+                            .foregroundStyle(Theme.Palette.accent)
+                            .lineLimit(1)
+                    } else {
+                        Label(part.label, systemImage: part.symbol).foregroundStyle(Theme.Palette.accent)
+                            .lineLimit(1)
                     }
-                    .accessibilityLabel("Refresh")
-                    Button { path.append(ChatRoute.list) } label: { Image(systemName: "person.3") }
-                        .accessibilityLabel("Crew")
-                    Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
-                        .accessibilityLabel("Arrange rooms")
-                    Button { showingSettings = true } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Settings")
                 }
-                .font(.system(size: 20, weight: .semibold))
+                .font(Theme.Font.bodyStrong)
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .padding(.top, Theme.Space.s)
             }
             HStack(spacing: Theme.Space.s) {
                 if let now, !now.headline.isEmpty {

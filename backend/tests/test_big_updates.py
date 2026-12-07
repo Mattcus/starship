@@ -70,10 +70,13 @@ def test_the_example_update_end_to_end(client, db, monkeypatch):
     georgy = add(db, Project(title="Georgy Girl", status="active"))
     bravado = add(db, Project(title="Bravado Score", status="idea"))
     jetlance = add(db, Project(title="JetLance", status="active"))
-    monday = datetime(2026, 11, 30, 10, 0, tzinfo=ZONE)  # Monday 10am
+    # The meeting and the dentist are always ahead of today (the code only borrows times from upcoming events).
+    today = datetime.now(ZONE).date()
+    next_monday = today + timedelta(days=(0 - today.weekday()) % 7 or 7)
+    monday = datetime.combine(next_monday, datetime.min.time(), ZONE).replace(hour=10)  # Monday 10am
     add(db, CalendarEvent(external_key="m1", uid="m1", calendar_name="Work", title="JetLance meeting",
                           start_at=monday.astimezone(timezone.utc), end_at=(monday + timedelta(hours=1)).astimezone(timezone.utc)))
-    tuesday = datetime(2026, 12, 8, 10, 30, tzinfo=ZONE)
+    tuesday = monday + timedelta(days=1, minutes=30)
     add(db, CalendarEvent(external_key="d1", uid="d1", calendar_name="Home", title="Dentist",
                           start_at=tuesday.astimezone(timezone.utc), end_at=(tuesday + timedelta(hours=1)).astimezone(timezone.utc)))
     answers(monkeypatch, {"about_these_changes": True, "reply": "Big week. Here's what I've got.", "changes": [
@@ -94,7 +97,7 @@ def test_the_example_update_end_to_end(client, db, monkeypatch):
         "Mark in progress: Bravado Score", "JetLance meeting every Tuesday, 10:00 am"]
     weekly = found[4]
     assert weekly["action"]["arguments"]["start_time"] == "10:00"  # borrowed from the Monday meeting
-    assert "move or delete that one yourself" in weekly["warning"] and "Dentist on Tue 08 Dec" in weekly["warning"]
+    assert "move or delete that one yourself" in weekly["warning"] and f"Dentist on {tuesday:%a %d %b}" in weekly["warning"]
 
     # Approve one on its own, then the rest together.
     client.post(f"/api/team-chat/approvals/{card.id}", json={"approved": True, "selected": ["1"]})
