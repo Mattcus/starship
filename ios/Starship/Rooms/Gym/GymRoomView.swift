@@ -5,7 +5,8 @@ import SwiftUI
 struct GymRoomView: View {
     @Environment(AppModel.self) var app
     @State var loader = ScreenLoader<GymScreen>(key: "gym", path: "api/v2/gym")
-    @State private var active: ActiveWorkout? = GymSessionStore.load()
+    private var store = WorkoutStore.shared
+    private var active: ActiveWorkout? { store.active }
     @State private var showingWorkout = false
     @State private var place = "gym"
     @State private var days = 3
@@ -46,9 +47,9 @@ struct GymRoomView: View {
         .fullScreenCover(isPresented: $showingWorkout) {
             if let current = active {
                 ActiveWorkoutView(workout: current,
-                                  change: { active = $0; GymSessionStore.save($0) },
+                                  change: { store.set($0) },
                                   finish: finish,
-                                  cancel: { active = nil; GymSessionStore.save(nil); showingWorkout = false })
+                                  cancel: { store.set(nil); showingWorkout = false })
             }
         }
         .sheet(isPresented: $measuring) {
@@ -65,6 +66,14 @@ struct GymRoomView: View {
             }
         }
         .task { await loader.load(using: app) }
+        .onChange(of: loader.value?.next, initial: true) { _, next in
+            // The Watch can start the next workout from the wrist.
+            let ready = next.flatMap { $0.fit.status == "done" ? nil : ActiveWorkout(from: $0) }
+            store.offer(ready)
+        }
+        .onChange(of: store.active?.clientId) { _, now in
+            if now == nil { showingWorkout = false; settle() }  // finished or stopped on the Watch
+        }
     }
 
     // MARK: Build tracker (slice G)
@@ -247,16 +256,13 @@ struct GymRoomView: View {
     // MARK: Actions
 
     private func start(_ next: NextWorkout) {
-        let workout = ActiveWorkout(from: next)
-        active = workout
-        GymSessionStore.save(workout)
+        store.set(ActiveWorkout(from: next))
         showingWorkout = true
     }
 
     private func finish(_ workout: ActiveWorkout) {
         let today = Observatory.todayISO(.now)
-        active = nil
-        GymSessionStore.save(nil)
+        store.set(nil)
         showingWorkout = false
         loader.update { Gym.logged(workout, today: today, in: &$0) }
         Task { await app.logWorkout(workout); settle() }

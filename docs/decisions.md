@@ -138,3 +138,10 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **A trend, not a judgement:** the score at the end of each of the last 12 weeks. The words compare now with 4 weeks ago: up or down by 2 or more is "building" or "dipped a little"; otherwise "holding steady". No daily verdicts, no red.
 - **Workouts are wins** in the captain's log ("Trained: Upper body"). **The Health goal** is his own tap in the Gym: "Train N times a week" (area wellbeing, tracking `workouts_week`), filled in by this week's workouts and following the plan's days per week.
 
+
+### D28 — 2026-12-07 · How the Watch and the phone share a workout
+- **One workout, two screens.** The Watch app shows the plan's next workout ("Next up") once the phone has opened the Gym, and runs it: the current set with weight and reps (± to change), Done to tick, the rest timer with a tap on the wrist when it's time to go again, and Finish. Runs get a simple timer. The phone can carry on the same workout at any point.
+- **Plain WatchConnectivity, no server.** The phone sends its copy as application context (the newest only); the Watch sends each change as a message if the phone is awake, else queued. Every change carries a time; the newer copy wins. A workout the phone has finished or cancelled is never brought back by a late message from the Watch.
+- **Only the phone talks to the ship.** Finish on the Watch hands the workout to the phone, which logs it the usual way (queued with no signal, one client id, so a resend changes nothing).
+- **Shared code** lives in `ios/Shared/` (the workout, its formatting and the wire format), in both targets.
+- **Not on the wrist yet.** The Watch app isn't embedded in the phone app, and there's no HealthKit workout session (heart rate, kJ burnt) until the paid account (slice I).

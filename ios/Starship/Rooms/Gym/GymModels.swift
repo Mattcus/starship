@@ -128,36 +128,9 @@ nonisolated struct TopLift: Codable, Hashable, Sendable {
     let weightKg: Double
 }
 
-// MARK: The workout on the phone
+// MARK: Starting a workout from the plan (the model itself is in Shared/WorkoutCore.swift, used by the Watch too)
 
-/// A workout in progress lives on the phone (kept across launches) and goes to the ship once, when it's finished.
-nonisolated struct ActiveWorkout: Codable, Hashable, Sendable {
-    var clientId = UUID().uuidString
-    var dayKey: String
-    var name: String
-    var kind: String
-    var shortened: Bool
-    var startedAt: Date
-    var exercises: [ActiveExercise]
-    var restEnds: Date?
-
-    nonisolated struct ActiveExercise: Codable, Hashable, Sendable, Identifiable {
-        var name: String
-        var restS: Int
-        var stepKg: Double
-        var sets: [ActiveSet]
-        var id: String { name }
-    }
-
-    nonisolated struct ActiveSet: Codable, Hashable, Sendable, Identifiable {
-        var setNo: Int
-        var targetReps: Int
-        var reps: Int
-        var weightKg: Double
-        var done: Bool
-        var id: Int { setNo }
-    }
-
+extension ActiveWorkout {
     init(from next: NextWorkout, now: Date = .now) {
         dayKey = next.key
         name = next.name
@@ -169,37 +142,12 @@ nonisolated struct ActiveWorkout: Codable, Hashable, Sendable {
                            sets: item.setList.map { ActiveSet(setNo: $0.setNo, targetReps: $0.reps, reps: $0.reps, weightKg: $0.weightKg, done: false) })
         }
     }
-
-    var setsDone: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.done).count } }
-    var setsTotal: Int { exercises.reduce(0) { $0 + $1.sets.count } }
-
-    /// Tick a set (or untick it). Ticking starts the rest timer for that exercise.
-    mutating func toggle(exercise: Int, set: Int, now: Date = .now) {
-        guard exercises.indices.contains(exercise), exercises[exercise].sets.indices.contains(set) else { return }
-        exercises[exercise].sets[set].done.toggle()
-        if exercises[exercise].sets[set].done {
-            restEnds = now.addingTimeInterval(TimeInterval(exercises[exercise].restS))
-            // A change of weight carries to the sets still to come.
-            let weight = exercises[exercise].sets[set].weightKg
-            for later in exercises[exercise].sets.indices where later > set && !exercises[exercise].sets[later].done {
-                exercises[exercise].sets[later].weightKg = weight
-            }
-        } else {
-            restEnds = nil
-        }
-    }
 }
 
 enum Gym {
-    static func weight(_ kilos: Double) -> String {
-        if kilos == 0 { return "Bodyweight" }
-        return kilos.rounded() == kilos ? "\(Int(kilos)) kg" : "\(kilos.formatted(.number.precision(.fractionLength(0...2)))) kg"
-    }
+    static func weight(_ kilos: Double) -> String { WorkoutFormat.weight(kilos) }
 
-    /// "8 reps", or "30 s" for a timed move like the plank.
-    static func reps(_ count: Int, exercise: String) -> String {
-        exercise.localizedCaseInsensitiveContains("(seconds)") ? "\(count) s" : "\(count) reps"
-    }
+    static func reps(_ count: Int, exercise: String) -> String { WorkoutFormat.reps(count, exercise: exercise) }
 
     static func changeSymbol(_ change: String) -> String? {
         switch change { case "up": "arrow.up.circle.fill"; case "down": "arrow.down.circle.fill"; default: nil }
@@ -215,10 +163,7 @@ enum Gym {
         }
     }
 
-    static func clock(_ seconds: Int) -> String {
-        let s = max(0, seconds)
-        return String(format: "%d:%02d", s / 60, s % 60)
-    }
+    static func clock(_ seconds: Int) -> String { WorkoutFormat.clock(seconds) }
 
     static func time(_ iso: String, calendar: Calendar = .melbourne) -> String {
         guard let date = ISO8601DateFormatter.flexible(iso) else { return "" }
@@ -233,25 +178,6 @@ enum Gym {
         if let index = screen.week.days.firstIndex(where: { $0.day == today }), !screen.week.days[index].done {
             screen.week.days[index].done = true
             screen.week.done += 1
-        }
-    }
-}
-
-/// Where the workout in progress is kept on the phone.
-@MainActor
-enum GymSessionStore {
-    private static let key = "gym.activeWorkout"
-
-    static func load() -> ActiveWorkout? {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(ActiveWorkout.self, from: data)
-    }
-
-    static func save(_ workout: ActiveWorkout?) {
-        if let workout, let data = try? JSONEncoder().encode(workout) {
-            UserDefaults.standard.set(data, forKey: key)
-        } else {
-            UserDefaults.standard.removeObject(forKey: key)
         }
     }
 }

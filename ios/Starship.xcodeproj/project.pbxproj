@@ -20,6 +20,7 @@
 		A10000000000000000000005 /* Starship.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Starship.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000006 /* StarshipTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StarshipTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000007 /* Config */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Config; sourceTree = "<group>"; };
+		A10000000000000000000009 /* StarshipWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StarshipWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -31,6 +32,16 @@
 		A10000000000000000000004 /* StarshipTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = StarshipTests;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000A /* StarshipWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StarshipWatch;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000000B /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -50,6 +61,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1000000000000000000001A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -58,6 +76,8 @@
 			children = (
 				A10000000000000000000003 /* Starship */,
 				A10000000000000000000004 /* StarshipTests */,
+				A1000000000000000000000A /* StarshipWatch */,
+				A1000000000000000000000B /* Shared */,
 				A10000000000000000000007 /* Config */,
 				A10000000000000000000008 /* Products */,
 			);
@@ -68,6 +88,7 @@
 			children = (
 				A10000000000000000000005 /* Starship.app */,
 				A10000000000000000000006 /* StarshipTests.xctest */,
+				A10000000000000000000009 /* StarshipWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -89,6 +110,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000003 /* Starship */,
+				A1000000000000000000000B /* Shared */,
 			);
 			name = Starship;
 			productName = Starship;
@@ -116,6 +138,27 @@
 			productReference = A10000000000000000000006 /* StarshipTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		A10000000000000000000018 /* StarshipWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000034 /* Build configuration list for PBXNativeTarget "StarshipWatch" */;
+			buildPhases = (
+				A10000000000000000000019 /* Sources */,
+				A1000000000000000000001A /* Frameworks */,
+				A1000000000000000000001B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1000000000000000000000A /* StarshipWatch */,
+				A1000000000000000000000B /* Shared */,
+			);
+			name = StarshipWatch;
+			productName = StarshipWatch;
+			productReference = A10000000000000000000009 /* StarshipWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -132,6 +175,9 @@
 					A10000000000000000000014 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = A10000000000000000000010;
+					};
+					A10000000000000000000018 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -151,6 +197,7 @@
 			targets = (
 				A10000000000000000000010 /* Starship */,
 				A10000000000000000000014 /* StarshipTests */,
+				A10000000000000000000018 /* StarshipWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -170,6 +217,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1000000000000000000001B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -181,6 +235,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000019 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -352,6 +413,66 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000046 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = P82J7C59P8;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Starship;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.flammington.starship;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.flammington.starship.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000047 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = P82J7C59P8;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Starship;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.flammington.starship;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.flammington.starship.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -378,6 +499,15 @@
 			buildConfigurations = (
 				A10000000000000000000044 /* Debug */,
 				A10000000000000000000045 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000034 /* Build configuration list for PBXNativeTarget "StarshipWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000046 /* Debug */,
+				A10000000000000000000047 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
