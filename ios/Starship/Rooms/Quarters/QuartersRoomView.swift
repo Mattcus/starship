@@ -17,6 +17,12 @@ struct QuartersRoomView: View {
                     switch section {
                     case .pressing: pressingCard(screen)
                     case .admin: adminSection(screen)
+                    case .people:
+                        if let people = screen.people {
+                            QuartersPeopleView(loader: loader, people: people)
+                        } else {
+                            Card { Text("Pull down to load family and friends.").foregroundStyle(Theme.Palette.textSecondary) }
+                        }
                     case .home:
                         if let home = screen.home {
                             QuartersHomeView(loader: loader, home: home)
@@ -71,26 +77,29 @@ struct QuartersRoomView: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionTitle(text: "Pressing")
                 if screen.pressing.isEmpty {
-                    Text(screen.admin.isEmpty && (screen.home?.jobs.isEmpty ?? true) ? "Nothing here yet. Add home jobs in Home, and renewals, appointments and documents in Life admin."
+                    Text(screen.admin.isEmpty && (screen.home?.jobs.isEmpty ?? true) && (screen.people?.people.isEmpty ?? true) ? "Nothing here yet. Add home jobs in Home, your people in People, and renewals, appointments and documents in Life admin."
                                               : "Nothing pressing. Enjoy it.")
                         .font(Theme.Font.body).foregroundStyle(Theme.Palette.textSecondary)
-                    if screen.admin.isEmpty && (screen.home?.jobs.isEmpty ?? true) {
+                    if screen.admin.isEmpty && (screen.home?.jobs.isEmpty ?? true) && (screen.people?.people.isEmpty ?? true) {
                         HStack(spacing: Theme.Space.m) {
-                            Button("Go to Home") { section = .home }
-                            Button("Go to Life admin") { section = .admin }
+                            Button("Home") { section = .home }
+                            Button("People") { section = .people }
+                            Button("Life admin") { section = .admin }
                         }
                         .font(Theme.Font.bodyStrong).tint(Theme.Palette.accent)
                     }
                 }
                 ForEach(screen.pressing) { item in
                     HStack(alignment: .top, spacing: Theme.Space.s) {
-                        Image(systemName: item.kind == "job" ? "wrench.and.screwdriver.fill" : item.kind == "warranty" ? "shield.lefthalf.filled" : AdminRow.symbol(item.kind))
+                        Image(systemName: Self.symbol(item))
                             .foregroundStyle(item.overdue ? Theme.Palette.badge : Theme.Palette.accent)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             Button {
                                 if item.section == "home" {
                                     section = .home
+                                } else if item.section == "people" {
+                                    section = .people
                                 } else if let row = screen.admin.first(where: { $0.id == item.id }) {
                                     editing = row
                                 }
@@ -183,7 +192,19 @@ struct QuartersRoomView: View {
         Task { await app.adminDone(key); settle() }
     }
 
+    static func symbol(_ item: PressingItem) -> String {
+        switch item.kind {
+        case "job": "wrench.and.screwdriver.fill"
+        case "warranty": "shield.lefthalf.filled"
+        case "catchup": "person.fill"
+        case "gathering": "fork.knife"
+        case "birthday", "anniversary", "other": QuartersPeopleView.symbol(item.kind)
+        default: AdminRow.symbol(item.kind)
+        }
+    }
+
     private func pressingDone(_ item: PressingItem) {
+        if item.section == "people" { return peopleDone(item) }
         guard item.section == "home" else { return done(String(item.id)) }
         loader.update { screen in
             screen.pressing.removeAll { $0.key == item.key }
@@ -193,6 +214,23 @@ struct QuartersRoomView: View {
             }
         }
         Task { await app.homeJobDone(String(item.id)); settle() }
+    }
+
+    /// Done from Pressing for people: in touch today, sorted for this year, or it happened.
+    private func peopleDone(_ item: PressingItem) {
+        let kind = item.kind == "catchup" ? "people" : item.kind == "gathering" ? "gatherings" : "dates"
+        loader.update { screen in
+            screen.pressing.removeAll { $0.key == item.key }
+            guard var people = screen.people else { return }
+            if let index = people.people.firstIndex(where: { $0.id == item.id }), kind == "people" {
+                people.people[index].catchupDue = false
+                people.people[index].inTouch = "In touch today"
+            }
+            if let index = people.dates.firstIndex(where: { $0.id == item.id }), kind == "dates" { people.dates[index].done = true }
+            if let index = people.gatherings.firstIndex(where: { $0.id == item.id }), kind == "gatherings" { people.gatherings[index].status = "done" }
+            screen.people = people
+        }
+        Task { await app.quartersTick(kind, String(item.id)); settle() }
     }
 
     private func remove(_ row: AdminRecord) {
@@ -209,11 +247,12 @@ struct QuartersRoomView: View {
 }
 
 enum QuartersSection: String, CaseIterable, Identifiable {
-    case pressing, home, admin
+    case pressing, home, people, admin
     var id: String { rawValue }
     var title: String {
         switch self {
         case .pressing: "Pressing"
+        case .people: "People"
         case .home: "Home"
         case .admin: "Life admin"
         }
@@ -222,6 +261,7 @@ enum QuartersSection: String, CaseIterable, Identifiable {
         switch self {
         case .pressing: "exclamationmark.circle"
         case .home: "house"
+        case .people: "person.2"
         case .admin: "doc.text"
         }
     }

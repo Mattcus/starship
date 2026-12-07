@@ -7,6 +7,7 @@ nonisolated struct QuartersScreen: Codable, Sendable {
     var admin: [AdminRecord]
     var kinds: [AdminKind]
     var home: QuartersHome?  // slice B; an older cache has none
+    var people: QuartersPeople?  // slice C
 }
 
 /// The home (slice B): repeating jobs, projects, the wishlist, warranties and one shopping list.
@@ -249,5 +250,114 @@ nonisolated enum QuartersDay {
             day = calendar.date(byAdding: .month, value: step, to: start) ?? day
         }
         return string(day, calendar: calendar)
+    }
+}
+
+
+// MARK: Slice C: family and friends
+
+/// Family and friends (slice C): people with a catch-up rhythm, dates that come round each year, and get-togethers.
+nonisolated struct QuartersPeople: Codable, Sendable {
+    var people: [PersonRecord]
+    var dates: [KeyDateRecord]
+    var gatherings: [GatheringRecord]
+    var catchup: [EveryChoice]
+}
+
+nonisolated struct Birthday: Codable, Hashable, Sendable {
+    var month: Int
+    var day: Int
+    var year: Int?
+}
+
+nonisolated struct GiftRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var text: String
+    var priceCents: Int?
+    var link: String
+    var status: String  // idea, bought or given
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank(_ text: String) -> GiftRecord {
+        GiftRecord(id: nil, clientId: UUID().uuidString, text: text, priceCents: nil, link: "", status: "idea")
+    }
+}
+
+nonisolated struct PersonRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var name: String
+    var circle: String  // family or friend
+    var relationship: String
+    var catchupDays: Int
+    var catchup: String
+    var lastInTouch: String?
+    var inTouch: String
+    var catchupDue: Bool
+    var birthday: Birthday?
+    var nextBirthday: String
+    var gifts: [GiftRecord]
+    var notes: String
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank(circle: String) -> PersonRecord {
+        PersonRecord(id: nil, clientId: UUID().uuidString, name: "", circle: circle, relationship: "", catchupDays: 0, catchup: "No rhythm",
+                     lastInTouch: nil, inTouch: "Not logged yet", catchupDue: false, birthday: nil, nextBirthday: "", gifts: [], notes: "")
+    }
+}
+
+nonisolated struct KeyDateRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var kind: String  // birthday, anniversary or other
+    var title: String  // as shown ("Tom's birthday"); sent as the date's own title
+    var ownTitle: String
+    var person: String?  // the person's id (or client id, before it syncs)
+    var personName: String
+    var month: Int
+    var day: Int
+    var year: Int?
+    var warnDays: Int
+    var next: String
+    var daysAway: Int
+    var when: String
+    var done: Bool
+    var giftIdeas: Int
+    var notes: String
+    var key: String { id.map(String.init) ?? clientId }
+    var pressing: Bool { daysAway <= warnDays && !done }
+
+    static func blank() -> KeyDateRecord {
+        let today = QuartersDay.calendar.dateComponents([.month, .day], from: .now)
+        return KeyDateRecord(id: nil, clientId: UUID().uuidString, kind: "anniversary", title: "", ownTitle: "", person: nil, personName: "",
+                             month: today.month ?? 1, day: today.day ?? 1, year: nil, warnDays: 14, next: "", daysAway: 0, when: "",
+                             done: false, giftIdeas: 0, notes: "")
+    }
+}
+
+nonisolated struct Guest: Codable, Hashable, Sendable {
+    var name: String
+    var bringing: String
+}
+
+nonisolated struct GatheringRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var title: String
+    var on: String?
+    var atTime: String
+    var place: String
+    var people: [String]  // person ids (or client ids)
+    var names: [String]
+    var guests: [Guest]
+    var notes: String
+    var status: String  // planned, done or cancelled
+    var when: String
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank() -> GatheringRecord {
+        GatheringRecord(id: nil, clientId: UUID().uuidString, title: "", on: QuartersDay.string(.now), atTime: "", place: "", people: [],
+                        names: [], guests: [], notes: "", status: "planned", when: "")
     }
 }

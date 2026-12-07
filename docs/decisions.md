@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D32 — 2026-12-07 · The Quarters: family and friends
+- **Typed in, not imported.** Marcus adds his people himself (a new `person` table, not the work-contacts `contact` table). Family and friends now; his wife (`partner`) and the kids (`child`) use the same table in slices D and E.
+- **Catch-up rhythm:** none, weekly, fortnightly, every 3 weeks, monthly, every 2, 3 or 6 months. When it's been longer, "Catch up with Tom" joins Pressing, gently: never counted as overdue or shown in red. A new person waits a full round before the first nudge. "In touch today" (on the row, on Pressing, on the Bridge or in their editor) starts the clock again.
+- **Key dates come round each year.** Birthdays are set on the person; anniversaries and other days in "Coming up". The year is optional ("turning 40" only when known). Each joins Pressing two weeks ahead by default, with the number of gift ideas; "Sorted" drops it until next year. 29 Feb falls on the 28th in other years.
+- **Gift ideas** are kept per person and saved with the person (one queued write). Tap marks one bought; removing hides it.
+- **Get-togethers:** a title, day, optional time and place, who from his people, and a guest list with who's bringing what. Planned ones join Pressing two days ahead. "It happened" counts everyone ticked as in touch that day (never a future day).
+- **Hugo** mentions a catch-up, a date or a get-together once, on the morning it starts pressing, inside the daily budget; he can read the people list in chat.
+
 ### D31 — 2026-12-07 · The Quarters: home
 - **A Home chip** sits between Pressing and Life admin, with five cards: Jobs, Shopping, Projects, Wishlist, and Warranties and manuals.
 - **Jobs repeat by days** (every week, fortnight, month, 3 months, 6 months, year, or any number). Done rolls the next date on from when it was due, past today, and records the day it was done. A job joins the pressing list a set number of days ahead (default: on the day).

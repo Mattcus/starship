@@ -926,6 +926,15 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Quarters (Phase 5, slice C): family and friends
+
+    /// "In touch today", "sorted for this year" or "it happened": `kind` is people, dates or gatherings.
+    func quartersTick(_ kind: String, _ key: String) async {
+        let action = kind == "people" ? "in-touch" : "done"
+        enqueue(PendingWrite(method: "POST", path: "api/v2/quarters/\(kind)/\(key)/\(action)", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {

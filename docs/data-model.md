@@ -208,8 +208,12 @@ Rest blocks are ordinary `proposedblock` rows with `tags` "rest" and `source` "r
 ### `rule` (Phase 2+, shape now)
 AI-written, code-run automation. `id`, `room`, `title`, `trigger` (json), `condition` (json), `action` (json), `enabled`, `written_by` (crew member), `approved_at`, `last_fired_at`, `why` (shown in "Why am I seeing this?").
 
-### `person` (Quarters, Phase 3)
-Family and friends, including child profiles: `id`, `name`, `relationship` (`child`, `partner`, `brother`, `parent`, `friend`…), `birthday`, `contact_id?`, `notes`, plus shared fields. Multiple children supported from day one.
+### Quarters people tables (Phase 5, slice C)
+Migration 0046. All carry `client_id`, `created_at`, `updated_at` and the shared fields.
+- `person`: `name`, `circle` (family, friend; partner and child in slices D and E), `relationship` ("Brother"), `catchup_days` (0 = no rhythm), `last_in_touch`, `contact_id` (optional Phase 2 contact), `notes`, `archived`. More than one child is just more rows.
+- `keydate`: `person_id` (optional), `kind` (birthday, anniversary, other), `title` (own name; a birthday uses the person's), `month`, `day`, `year` (optional), `warn_days` (default 14), `done_year` (the year it was marked sorted), `notes`, `archived`.
+- `giftidea`: `person_id`, `text`, `price_cents`, `link`, `status` (idea, bought, given, removed).
+- `gathering`: `title`, `on`, `at_time`, `place`, `people` (JSON person ids), `guests` (JSON `[{name, bringing}]`), `notes`, `status` (planned, done, cancelled), `archived`.
 
 ## 4. Deriving `room` and `track` for existing rows
 

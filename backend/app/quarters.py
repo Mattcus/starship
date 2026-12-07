@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlmodel import Session, select
 
 from . import day_context
-from .models import AdminItem, Goal, HomeJob, HomeProject, Room, ShoppingItem, Warranty, WishItem
+from .models import AdminItem, Gathering, GiftIdea, Goal, HomeJob, HomeProject, KeyDate, Person, Room, ShoppingItem, Warranty, WishItem
 
 ROOM = "quarters"
 KINDS = {"renewal": "Renewals", "appointment": "Appointments", "enrolment": "Enrolments", "document": "Documents"}
@@ -170,6 +170,7 @@ def pressing(session: Session, today: date) -> list[dict]:
                           "person": row.person, "due": row.due.isoformat(), "when": when_words(row.due, today, row.due_time),
                           "overdue": row.due < today, "starts": starts.isoformat()})
     found += home_pressing(session, today)
+    found += people_pressing(session, today)
     found.sort(key=lambda item: (item["due"], item["title"]))
     return found
 
@@ -199,6 +200,7 @@ def screen(session: Session, now: datetime | None = None) -> dict:
         "admin": [item_json(row, today) for row in rows],
         "kinds": [{"key": key, "label": label, "warn_days": WARN_DAYS[key]} for key, label in KINDS.items()],
         "home": home_json(session, today),
+        "people": people_json(session, today),
         "generated_at": now.isoformat(),
     }
 
@@ -207,8 +209,8 @@ def glance(session: Session) -> dict:
     today = _today(session)
     rows = pressing(session, today)
     if not rows:
-        count = sum(row.status == "open" for row in items(session)) + len(jobs(session))
-        return {"line": "Nothing pressing", "detail": f"{count} thing{'s' if count != 1 else ''} on the list" if count else "Add home jobs and life admin",
+        count = sum(row.status == "open" for row in items(session)) + len(jobs(session)) + len(people(session))
+        return {"line": "Nothing pressing", "detail": f"{count} thing{'s' if count != 1 else ''} on the list" if count else "Add home jobs, people and life admin",
                 "badge": 0, "highlights": []}
     overdue = sum(row["overdue"] for row in rows)
     highlights = [{"label": row["when"], "value": row["title"], "symbol": "exclamationmark.circle.fill" if row["overdue"] else "calendar",
@@ -229,6 +231,7 @@ def bridge_candidates(session: Session, today: date, now: datetime | None = None
         gap = (date.fromisoformat(top["due"]) - today).days
         base = 58.0 + min(15.0, -gap * 2.0) if gap < 0 else 50.0 if gap <= 1 else 40.0 if gap <= 7 else 30.0
         label = {**{key: label[:-1] for key, label in KINDS.items()}, "job": "Home", "warranty": "Home"}.get(top["kind"], "")
+        label = "People" if top["section"] == "people" else label
         found.append({"key": f"{top['key']}-{top['due']}", "kind": "admin", "track": "life", "base": base, "title": top["title"],
                       "detail": " · ".join(bit for bit in (top["when"], top["person"], label) if bit),
                       "room": ROOM, "admin_id": top["id"] if top["section"] == "admin" else None, "bonus": 0.0})
@@ -249,6 +252,21 @@ def done_from_key(session: Session, key: str) -> bool:
         row = session.get(HomeJob, int(bits[1]))
         if row and not row.archived:
             job_done(session, row)
+            return True
+    if bits[0] == "keydate":
+        row = session.get(KeyDate, int(bits[1]))
+        if row and not row.archived:
+            key_date_done(session, row)
+            return True
+    if bits[0] == "person":
+        row = session.get(Person, int(bits[1]))
+        if row and not row.archived:
+            in_touch(session, row)
+            return True
+    if bits[0] == "gathering":
+        row = session.get(Gathering, int(bits[1]))
+        if row and not row.archived:
+            gathering_done(session, row)
             return True
     return False
 
@@ -274,7 +292,13 @@ def chat_context(session: Session) -> str:
                      for row in jobs(session) if row.next_due) or "none"
     projects_line = ", ".join(f"{row.title} (next: {project_json(row)['next_step'] or 'done'})" for row in projects(session)
                               if row.status == "open") or "none"
+    today_people = people(session, ("family", "friend"))
+    people_line = "; ".join(f"{row.name} ({row.relationship or row.circle}, {_soft(ago_words(row.last_in_touch, today))}"
+                            f"{', ' + _soft(catchup_words(row.catchup_days)) if row.catchup_days else ''})" for row in today_people[:30]) or "none yet"
+    dates_line = "; ".join(f"{item['title']} ({_soft(item['when'])})" for item in
+                           sorted((key_date_json(session, row, today) for row in key_dates(session)), key=lambda item: item["days_away"])[:8]) or "none"
     return (f"Life admin in the Quarters: {listed}. Home jobs: {home}. Home projects: {projects_line}. "
+            f"Family and friends: {people_line}. Coming dates: {dates_line}. "
             f"Pressing now: {', '.join(row['title'] for row in pressing(session, today)) or 'nothing'}.")
 
 
@@ -572,3 +596,384 @@ def bin_night(session: Session, now: datetime | None = None) -> list[HomeJob]:
         return []
     tomorrow = local.date() + timedelta(days=1)
     return [row for row in jobs(session) if row.evening_before and row.next_due == tomorrow]
+
+
+# ---------------------------------------------------------------- slice C: family and friends
+
+CIRCLES = {"family": "Family", "friend": "Friends"}
+CATCHUP = {0: "No rhythm", 7: "Every week", 14: "Every fortnight", 21: "Every 3 weeks", 30: "Every month",
+           61: "Every 2 months", 91: "Every 3 months", 182: "Every 6 months"}
+DATE_KINDS = {"birthday": "Birthday", "anniversary": "Anniversary", "other": "Other"}
+DATE_WARN_DAYS = 14
+GATHERING_WARN_DAYS = 2
+
+
+def people(session: Session, circles: tuple[str, ...] | None = None) -> list[Person]:
+    query = select(Person).where(Person.archived.is_(False))
+    if circles:
+        query = query.where(Person.circle.in_(circles))
+    return list(session.exec(query.order_by(Person.name)).all())
+
+
+def _person(session: Session, key) -> Person | None:
+    """A person by id or by the phone's client_id (so a person made offline can be named before it syncs)."""
+    text = str(key or "")
+    row = session.get(Person, int(text)) if text.isdigit() else None
+    return row or (session.exec(select(Person).where(Person.client_id == text)).first() if text else None)
+
+
+def next_on(month: int, day: int, today: date) -> date:
+    """The next time a yearly date comes round, today included. 29 Feb is the 28th in other years."""
+    for year in (today.year, today.year + 1):
+        found = date(year, month, min(day, calendar.monthrange(year, month)[1]))
+        if found >= today:
+            return found
+    return found
+
+
+def catchup_words(days: int) -> str:
+    return CATCHUP.get(days) or (f"Every {days // 7} weeks" if days % 7 == 0 else f"Every {days} days")
+
+
+def ago_words(day: date | None, today: date) -> str:
+    if day is None:
+        return "Not logged yet"
+    gap = (today - day).days
+    if gap <= 0:
+        return "In touch today"
+    if gap == 1:
+        return "In touch yesterday"
+    if gap < 14:
+        return f"In touch {gap} days ago"
+    if gap < 61:
+        return f"In touch {gap // 7} weeks ago"
+    return f"In touch {gap // 30} months ago"
+
+
+def catchup_due(session: Session, row: Person, today: date) -> date | None:
+    """When a catch-up is next due: the rhythm on from the last time in touch (or from when he added them)."""
+    if row.catchup_days <= 0:
+        return None
+    start = row.last_in_touch or _today(session, row.created_at.replace(tzinfo=row.created_at.tzinfo or timezone.utc))
+    return start + timedelta(days=row.catchup_days)
+
+
+def birthday_of(session: Session, row: Person) -> KeyDate | None:
+    return session.exec(select(KeyDate).where(KeyDate.person_id == row.id, KeyDate.kind == "birthday",
+                                              KeyDate.archived.is_(False))).first()
+
+
+def save_person(session: Session, data: dict, now: datetime | None = None) -> Person:
+    """Marcus's own edit: name, circle, rhythm, notes, and (if given) the birthday and the gift ideas, in one save."""
+    now = now or _now()
+    row = _by_key(session, Person, data) or Person(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
+    name = _words(data.get("name"), 80)
+    if not name and not row.name:
+        raise ValueError("Give them a name")
+    row.name = name or row.name
+    if data.get("circle") in ("family", "friend", "partner", "child"):
+        row.circle = data["circle"]
+    if "relationship" in data:
+        row.relationship = _words(data["relationship"], 60)
+    if "catchup_days" in data:
+        row.catchup_days = _int(data["catchup_days"], 0, 730, 0)
+    if "last_in_touch" in data:
+        row.last_in_touch = _date(data["last_in_touch"]) or row.last_in_touch
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:1000].strip()
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    if "birthday" in data:
+        _set_birthday(session, row, data["birthday"], now)
+    if "gifts" in data and isinstance(data["gifts"], list):
+        _set_gifts(session, row, data["gifts"], now)
+    return row
+
+
+def _set_birthday(session: Session, row: Person, value, now: datetime) -> None:
+    """`value` is {month, day, year?} or None (no birthday). Keeps the one birthday row, so 'done this year' survives."""
+    found = birthday_of(session, row)
+    month = _int((value or {}).get("month"), 1, 12, None) if isinstance(value, dict) else None
+    day = _int((value or {}).get("day"), 1, 31, None) if isinstance(value, dict) else None
+    if month is None or day is None:
+        if found is not None:
+            found.archived, found.updated_at = True, now
+            session.add(found)
+            session.commit()
+        return
+    day = min(day, calendar.monthrange(2024, month)[1])
+    found = found or KeyDate(person_id=row.id, kind="birthday", room=ROOM, created_at=now)
+    found.month, found.day, found.updated_at = month, day, now
+    found.year = _int(value.get("year"), 1900, 2100, None)
+    session.add(found)
+    session.commit()
+
+
+def _set_gifts(session: Session, row: Person, gifts: list, now: datetime) -> None:
+    """The person's gift ideas as the phone has them: new ones added, changed ones saved, missing ones hidden."""
+    current = {gift.id: gift for gift in session.exec(select(GiftIdea).where(GiftIdea.person_id == row.id, GiftIdea.status != "removed")).all()}
+    kept = set()
+    for item in gifts[:60]:
+        if not isinstance(item, dict):
+            continue
+        gift = current.get(item.get("id")) if item.get("id") else None
+        if gift is None and item.get("client_id"):
+            gift = session.exec(select(GiftIdea).where(GiftIdea.client_id == str(item["client_id"])[:120])).first()
+        text = _words(item.get("text"), 200)
+        if gift is None:
+            if not text:
+                continue
+            gift = GiftIdea(person_id=row.id, client_id=_words(item.get("client_id"), 120), room=ROOM, created_at=now)
+        gift.text = text or gift.text
+        gift.price_cents = _cents(item.get("price_cents"))
+        gift.link = str(item.get("link") or "").strip()[:500]
+        if item.get("status") in ("idea", "bought", "given"):
+            gift.status = item["status"]
+        gift.updated_at = now
+        session.add(gift)
+        session.flush()
+        kept.add(gift.id)
+    for gift_id, gift in current.items():
+        if gift_id not in kept:
+            gift.status, gift.updated_at = "removed", now
+            session.add(gift)
+    session.commit()
+
+
+def in_touch(session: Session, row: Person, day: date | None = None, now: datetime | None = None) -> Person:
+    """'In touch today': the catch-up clock starts again. Never moves the date backwards."""
+    day = day or _today(session, now)
+    if row.last_in_touch is None or day > row.last_in_touch:
+        row.last_in_touch = day
+    row.updated_at = now or _now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def remove_person(session: Session, row: Person) -> None:
+    now = _now()
+    row.archived, row.updated_at = True, now
+    session.add(row)
+    for key_date in session.exec(select(KeyDate).where(KeyDate.person_id == row.id)).all():
+        key_date.archived, key_date.updated_at = True, now
+        session.add(key_date)
+    session.commit()
+
+
+def gifts_for(session: Session, person_id: int) -> list[GiftIdea]:
+    return list(session.exec(select(GiftIdea).where(GiftIdea.person_id == person_id, GiftIdea.status != "removed")
+                             .order_by(GiftIdea.status.desc(), GiftIdea.id)).all())
+
+
+def gift_json(row: GiftIdea) -> dict:
+    return {"id": row.id, "client_id": row.client_id, "text": row.text, "price_cents": row.price_cents, "link": row.link, "status": row.status}
+
+
+def person_json(session: Session, row: Person, today: date) -> dict:
+    due = catchup_due(session, row, today)
+    birthday = birthday_of(session, row)
+    return {"id": row.id, "client_id": row.client_id, "name": row.name, "circle": row.circle, "relationship": row.relationship,
+            "catchup_days": row.catchup_days, "catchup": catchup_words(row.catchup_days),
+            "last_in_touch": row.last_in_touch.isoformat() if row.last_in_touch else None,
+            "in_touch": ago_words(row.last_in_touch, today), "catchup_due": bool(due and due <= today),
+            "birthday": {"month": birthday.month, "day": birthday.day, "year": birthday.year} if birthday else None,
+            "next_birthday": key_date_json(session, birthday, today)["when"] if birthday else "",
+            "gifts": [gift_json(gift) for gift in gifts_for(session, row.id)], "notes": row.notes}
+
+
+def key_dates(session: Session) -> list[KeyDate]:
+    rows = session.exec(select(KeyDate).where(KeyDate.archived.is_(False))).all()
+    alive = {row.id for row in people(session)}
+    return [row for row in rows if row.person_id is None or row.person_id in alive]
+
+
+def save_key_date(session: Session, data: dict, now: datetime | None = None) -> KeyDate:
+    now = now or _now()
+    row = _by_key(session, KeyDate, data) or KeyDate(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
+    if data.get("kind") in DATE_KINDS:
+        row.kind = data["kind"]
+    if "person" in data:
+        person = _person(session, data["person"])
+        row.person_id = person.id if person else None
+    title = _words(data.get("title"), 160)
+    if not title and not row.title and not row.person_id:
+        raise ValueError("Say what the date is")
+    row.title = title or row.title
+    month, day = _int(data.get("month"), 1, 12, None), _int(data.get("day"), 1, 31, None)
+    if month and day:
+        row.month, row.day = month, min(day, calendar.monthrange(2024, month)[1])
+    elif not row.id:
+        raise ValueError("Pick the day")
+    if "year" in data:
+        row.year = _int(data["year"], 1900, 2100, None)
+    if "warn_days" in data:
+        row.warn_days = _int(data["warn_days"], 0, 90, DATE_WARN_DAYS)
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:1000].strip()
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def key_date_title(session: Session, row: KeyDate) -> str:
+    person = session.get(Person, row.person_id) if row.person_id else None
+    if row.kind == "birthday" and person:
+        return f"{person.name}'s birthday"
+    if row.title:
+        return row.title
+    return f"{person.name}'s {DATE_KINDS.get(row.kind, 'day').lower()}" if person else DATE_KINDS.get(row.kind, "A date")
+
+
+def key_date_json(session: Session, row: KeyDate, today: date) -> dict:
+    upcoming = next_on(row.month, row.day, today)
+    person = session.get(Person, row.person_id) if row.person_id else None
+    turning = upcoming.year - row.year if row.year else None
+    gap = (upcoming - today).days
+    when = "Today" if gap == 0 else "Tomorrow" if gap == 1 else f"{upcoming:%A}" if gap < 7 else f"In {gap} days ({upcoming:%-d %b})"
+    if turning and row.kind == "birthday":
+        when += f" · turning {turning}"
+    elif turning and row.kind == "anniversary":
+        when += f" · {turning} years"
+    return {"id": row.id, "client_id": row.client_id, "kind": row.kind, "title": key_date_title(session, row), "own_title": row.title,
+            "person": str(row.person_id) if row.person_id else None, "person_name": person.name if person else "", "month": row.month, "day": row.day, "year": row.year,
+            "warn_days": row.warn_days, "next": upcoming.isoformat(), "days_away": gap, "when": when,
+            "done": row.done_year == upcoming.year, "gift_ideas": len([g for g in gifts_for(session, person.id) if g.status == "idea"]) if person else 0,
+            "notes": row.notes}
+
+
+def key_date_done(session: Session, row: KeyDate, now: datetime | None = None) -> KeyDate:
+    """Handled for this year (card sent, gift sorted): it drops off the pressing list until next year."""
+    row.done_year = next_on(row.month, row.day, _today(session, now)).year
+    row.updated_at = now or _now()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def gatherings(session: Session) -> list[Gathering]:
+    return list(session.exec(select(Gathering).where(Gathering.archived.is_(False), Gathering.status != "cancelled")
+                             .order_by(Gathering.on.desc(), Gathering.id.desc())).all())
+
+
+def _guests(value) -> str:
+    guests = []
+    for item in value if isinstance(value, list) else []:
+        name = _words((item or {}).get("name"), 80)
+        if name:
+            guests.append({"name": name, "bringing": _words(item.get("bringing"), 120)})
+    return json.dumps(guests[:60])
+
+
+def save_gathering(session: Session, data: dict, now: datetime | None = None) -> Gathering:
+    now = now or _now()
+    row = _by_key(session, Gathering, data) or Gathering(client_id=_words(data.get("client_id"), 120), room=ROOM, created_at=now)
+    title = _words(data.get("title"), 160)
+    if not title and not row.title:
+        raise ValueError("Give it a name")
+    row.title = title or row.title
+    if "on" in data:
+        row.on = _date(data["on"]) or row.on or _today(session, now)
+    elif row.on is None:
+        row.on = _today(session, now)
+    if "at_time" in data:
+        row.at_time = _time(data["at_time"])
+    if "place" in data:
+        row.place = _words(data["place"], 160)
+    if "people" in data and isinstance(data["people"], list):
+        ids = []
+        for key in data["people"][:60]:
+            person = _person(session, key)
+            if person and person.id not in ids:
+                ids.append(person.id)
+        row.people = json.dumps(ids)
+    if "guests" in data:
+        row.guests = _guests(data["guests"])
+    if "notes" in data:
+        row.notes = str(data["notes"] or "")[:1000].strip()
+    was = row.status
+    if data.get("status") in ("planned", "done", "cancelled"):
+        row.status = data["status"]
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    if row.status == "done" and was != "done":
+        _touch_people(session, row, now)
+    return row
+
+
+def _touch_people(session: Session, row: Gathering, now: datetime) -> None:
+    day = min(row.on or _today(session, now), _today(session, now))
+    for person_id in json.loads(row.people or "[]"):
+        person = session.get(Person, person_id)
+        if person and not person.archived:
+            in_touch(session, person, day, now)
+
+
+def gathering_done(session: Session, row: Gathering, now: datetime | None = None) -> Gathering:
+    """It happened: everyone in it counts as in touch that day."""
+    now = now or _now()
+    if row.status != "done":
+        row.status, row.updated_at = "done", now
+        session.add(row)
+        session.commit()
+        _touch_people(session, row, now)
+    session.refresh(row)
+    return row
+
+
+def gathering_json(session: Session, row: Gathering, today: date) -> dict:
+    ids = json.loads(row.people or "[]")
+    names = [person.name for person in (session.get(Person, pid) for pid in ids) if person and not person.archived]
+    return {"id": row.id, "client_id": row.client_id, "title": row.title, "on": row.on.isoformat() if row.on else None,
+            "at_time": row.at_time, "place": row.place, "people": [str(pid) for pid in ids], "names": names, "guests": json.loads(row.guests or "[]"),
+            "notes": row.notes, "status": row.status,
+            "when": when_words(row.on, today, row.at_time) if row.on and row.status == "planned" and row.on >= today
+            else (f"{row.on:%-d %b}" if row.on else "")}
+
+
+def people_json(session: Session, today: date) -> dict:
+    dates = sorted((key_date_json(session, row, today) for row in key_dates(session)), key=lambda item: (item["days_away"], item["title"]))
+    rows = gatherings(session)
+    planned = sorted((row for row in rows if row.status == "planned"), key=lambda row: (row.on or date.max, row.at_time))
+    recent = [row for row in rows if row.status == "done"][:10]
+    return {
+        "people": [person_json(session, row, today) for row in people(session, ("family", "friend"))],
+        "dates": dates,
+        "gatherings": [gathering_json(session, row, today) for row in planned + recent],
+        "catchup": [{"days": days, "label": label} for days, label in CATCHUP.items()],
+        "date_kinds": [{"key": key, "label": label} for key, label in DATE_KINDS.items()],
+    }
+
+
+def people_pressing(session: Session, today: date) -> list[dict]:
+    found = []
+    for row in key_dates(session):
+        upcoming = next_on(row.month, row.day, today)
+        starts = upcoming - timedelta(days=row.warn_days)
+        if starts <= today and row.done_year != upcoming.year:
+            item = key_date_json(session, row, today)
+            gifts = f"{item['gift_ideas']} gift idea{'s' if item['gift_ideas'] != 1 else ''}" if item["gift_ideas"] else ""
+            found.append({"key": f"keydate-{row.id}", "section": "people", "kind": row.kind, "id": row.id, "title": item["title"],
+                          "person": gifts, "due": upcoming.isoformat(), "when": item["when"], "overdue": False, "starts": starts.isoformat()})
+    for row in people(session, ("family", "friend")):
+        due = catchup_due(session, row, today)
+        if due and due <= today:
+            # A gentle nudge, never "overdue": friendship isn't a bill.
+            found.append({"key": f"person-{row.id}", "section": "people", "kind": "catchup", "id": row.id,
+                          "title": f"Catch up with {row.name}", "person": row.relationship, "due": due.isoformat(),
+                          "when": ago_words(row.last_in_touch, today) if row.last_in_touch else catchup_words(row.catchup_days),
+                          "overdue": False, "starts": due.isoformat()})
+    for row in gatherings(session):
+        if row.status == "planned" and row.on and today <= row.on <= today + timedelta(days=GATHERING_WARN_DAYS):
+            found.append({"key": f"gathering-{row.id}", "section": "people", "kind": "gathering", "id": row.id, "title": row.title,
+                          "person": row.place, "due": row.on.isoformat(), "when": when_words(row.on, today, row.at_time),
+                          "overdue": False, "starts": (row.on - timedelta(days=GATHERING_WARN_DAYS)).isoformat()})
+    return found

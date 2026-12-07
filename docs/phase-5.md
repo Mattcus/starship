@@ -28,7 +28,7 @@
 5. **Warranties and manuals:** item, where bought, warranty end, and a photo or link.
 6. **Shopping:** one shared list for the house that includes the Kitchen's grocery list (the Kitchen's lines show under "Groceries").
 
-### C. Quarters: family and friends
+### C. Quarters: family and friends — built 2026-12-07 (D32)
 7. **People** from the contact book (Phase 2), marked as family or friend, with a **catch-up rhythm** (say, every 3 weeks for his brother). When it's been too long, a gentle nudge, inside the budget.
 8. **Key dates:** birthdays and anniversaries (from Contacts if they're there, or typed), with gift ideas kept per person and a reminder ahead of time.
 9. **Get-togethers:** a simple log of family dinners and catch-ups ("In touch today" counts), and event planning: guest list and who's bringing what.

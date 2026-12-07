@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice C (Quarters: family and friends) built
+
+- **People chip** in the Quarters: **Coming up** (birthdays, anniversaries and other days in the next two months, with gift-idea counts and "Sorted"), **Family** and **Friends** (relationship, when you were last in touch, the catch-up rhythm and birthday; "In touch" when it's been too long), and **Get-togethers** (plan one with who's coming and what they're bringing, or log one; "It happened" counts everyone as in touch).
+- A person's editor holds their birthday (year optional) and gift ideas. Pressing now includes due catch-ups (gently, never "overdue"), dates inside their reminder window, and get-togethers in the next two days. Hugo mentions them once in the morning, inside the budget.
+- Server: tables `person`, `keydate`, `giftidea`, `gathering` (migration 0046); routes `PUT /api/v2/quarters/{people|dates|gatherings}`, `POST /api/v2/quarters/people/{id}/in-touch`, `POST /api/v2/quarters/{dates|gatherings}/{id}/done`, `DELETE /api/v2/quarters/{people|dates|gatherings}/{id}`. The Quarters screen adds `people`. Phone: `QuartersPeopleView.swift`, `PeopleEditors.swift`. Decision D32.
+- Tests: backend 475 pass (the known date failure); iPhone 131 pass. Checked in the simulator: the People chip and its cards, adding Tom (family) with a gift idea, which saved to the ship with the idea attached.
+
+**Next:** Phase 5 slice D (Quarters: his wife).
+
 ## 2026-12-07: Phase 5 slice B (Quarters: home) built
 
 - **Home chip** in the Quarters with five cards. **Jobs:** repeating jobs (bins, mowing, filters…) with how often and when next; Done rolls them on. "Remind me the evening before" puts bin night on the Bridge from 4 pm the day before. **Shopping:** a quick-add house list with the Kitchen's groceries shown underneath (ticking them ticks the Kitchen's list); Clear ticked. **Projects:** a few steps each, a budget, Finished. **Wishlist:** prices, and "Save for it" makes a Vault savings goal. **Warranties and manuals:** where bought, when cover ends (on the pressing list for its last 30 days), and a link.

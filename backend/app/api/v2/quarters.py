@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ... import quarters
-from ...models import AdminItem, HomeJob, HomeProject, ShoppingItem, Warranty, WishItem
+from ...models import AdminItem, Gathering, HomeJob, HomeProject, KeyDate, Person, ShoppingItem, Warranty, WishItem
 from ..common import session_dep
 from .auth import require_device
 
@@ -182,12 +182,15 @@ def save_warranty(body: WarrantyIn, session: Session = Depends(session_dep)) -> 
 
 @router.delete("/api/v2/quarters/{kind}/{key}")
 def remove_home(kind: str, key: str, session: Session = Depends(session_dep)) -> dict:
-    """Hide a job, project, wish or warranty. Safe to repeat."""
-    model = {"jobs": HomeJob, "projects": HomeProject, "wishes": WishItem, "warranties": Warranty}.get(kind)
+    """Hide a job, project, wish, warranty, person, date or get-together. Safe to repeat."""
+    model = {"jobs": HomeJob, "projects": HomeProject, "wishes": WishItem, "warranties": Warranty,
+             "people": Person, "dates": KeyDate, "gatherings": Gathering}.get(kind)
     if model is None:
         raise HTTPException(404, "Not found")
     row = _find(session, model, key)
-    if row is not None:
+    if row is not None and model is Person:
+        quarters.remove_person(session, row)
+    elif row is not None:
         if model is WishItem:
             row.status = "removed"
         else:
@@ -219,3 +222,106 @@ def change_shopping(key: str, body: ShoppingChange, session: Session = Depends(s
 @router.post("/api/v2/quarters/shopping/clear-ticked")
 def clear_ticked(session: Session = Depends(session_dep)) -> dict:
     return {"cleared": quarters.clear_ticked_shopping(session)}
+
+
+# ---------------------------------------------------------------- slice C: family and friends
+
+class BirthdayIn(BaseModel):
+    month: int
+    day: int
+    year: int | None = None
+
+
+class GiftIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    text: str = Field(default="", max_length=200)
+    price_cents: int | None = None
+    link: str = Field(default="", max_length=500)
+    status: str = "idea"
+
+
+class PersonIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    name: str = Field(default="", max_length=80)
+    circle: str = "family"
+    relationship: str = Field(default="", max_length=60)
+    catchup_days: int = 0
+    notes: str = Field(default="", max_length=1000)
+    birthday: BirthdayIn | None = None
+    gifts: list[GiftIn] = []
+
+
+class KeyDateIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    kind: str = "anniversary"
+    title: str = Field(default="", max_length=160)
+    person: str | int | None = None  # a person's id or client_id
+    month: int
+    day: int
+    year: int | None = None
+    warn_days: int = 14
+    notes: str = Field(default="", max_length=1000)
+
+
+class GuestIn(BaseModel):
+    name: str = Field(default="", max_length=80)
+    bringing: str = Field(default="", max_length=120)
+
+
+class GatheringIn(BaseModel):
+    id: int | None = None
+    client_id: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=160)
+    on: str | None = None
+    at_time: str = Field(default="", max_length=5)
+    place: str = Field(default="", max_length=160)
+    people: list[str | int] = []  # ids or client_ids
+    guests: list[GuestIn] = []
+    notes: str = Field(default="", max_length=1000)
+    status: str = "planned"
+
+
+def _found(session: Session, model, key: str):
+    row = _find(session, model, key)
+    if row is None or getattr(row, "archived", False):
+        raise HTTPException(404, "Not found")
+    return row
+
+
+@router.put("/api/v2/quarters/people")
+def save_person(body: PersonIn, session: Session = Depends(session_dep)) -> dict:
+    row = _save(quarters.save_person, session, body)
+    return quarters.person_json(session, row, quarters._today(session))
+
+
+@router.post("/api/v2/quarters/people/{key}/in-touch")
+def person_in_touch(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = quarters.in_touch(session, _found(session, Person, key))
+    return quarters.person_json(session, row, quarters._today(session))
+
+
+@router.put("/api/v2/quarters/dates")
+def save_date(body: KeyDateIn, session: Session = Depends(session_dep)) -> dict:
+    row = _save(quarters.save_key_date, session, body)
+    return quarters.key_date_json(session, row, quarters._today(session))
+
+
+@router.post("/api/v2/quarters/dates/{key}/done")
+def date_done(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = quarters.key_date_done(session, _found(session, KeyDate, key))
+    return quarters.key_date_json(session, row, quarters._today(session))
+
+
+@router.put("/api/v2/quarters/gatherings")
+def save_gathering(body: GatheringIn, session: Session = Depends(session_dep)) -> dict:
+    row = _save(quarters.save_gathering, session, body)
+    return quarters.gathering_json(session, row, quarters._today(session))
+
+
+@router.post("/api/v2/quarters/gatherings/{key}/done")
+def gathering_done(key: str, session: Session = Depends(session_dep)) -> dict:
+    row = quarters.gathering_done(session, _found(session, Gathering, key))
+    return quarters.gathering_json(session, row, quarters._today(session))
