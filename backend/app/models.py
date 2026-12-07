@@ -675,8 +675,19 @@ class SuggestionFeedback(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     key: str = Field(index=True)
     kind: str = Field(index=True)  # mission, day_job, commitment, inbox, warning, ...
-    response: str  # done, later or skip
+    response: str  # done, later, skip or not_relevant
+    day_type: str = ""  # the kind of day it was answered on (catch-up A), so "not relevant" can be about that kind of day
     created_at: datetime = Field(default_factory=now_utc)
+
+
+class SuggestionMute(SQLModel, table=True):
+    """A kind of Bridge suggestion quietened on a kind of day: three "not relevant" in a row there (catch-up A).
+    Bringing it back sets active to False; only "not relevant" answers after that count towards quietening it again."""
+    key: str = Field(primary_key=True)  # "<kind>:<day_type>"
+    kind: str = Field(index=True)
+    day_type: str = ""
+    active: bool = True
+    updated_at: datetime = Field(default_factory=now_utc)
 
 
 class Habit(Placed, table=True):

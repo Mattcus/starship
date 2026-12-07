@@ -196,3 +196,62 @@ def test_migration_0019_adds_the_tables_and_is_safe_to_repeat(tmp_path):
     assert {"inboxitem", "suggestionfeedback", "project"} <= set(inspect(engine).get_table_names())
     with engine.connect() as connection:
         assert connection.exec_driver_sql("SELECT title FROM project").scalar() == "Keep me"
+
+
+# ---------------------------------------------------------------- catch-up A: why am I seeing this, and "not relevant"
+
+OFFICE = {"tracks": AT_WORK, "quiet": False, "day_type": {"key": "office", "label": "Office day"}}
+DAY_OFF_CONTEXT = {"tracks": DAY_OFF, "quiet": False, "day_type": {"key": "day_off", "label": "Day off"}}
+
+
+def test_each_suggestion_says_why_its_there(db, ship):
+    top = bridge_plan.top_three(db, DAY_OFF_CONTEXT, SUNDAY, moment())
+    hero = top[0]
+    assert hero["why"].startswith("Day off: creative work boosted") and "hero quest" in hero["why"]
+    commitment = next(row for row in top if row["kind"] == "commitment")
+    assert commitment["why"] == "Day off · you said you'd do it today"
+    at_work = bridge_plan.top_three(db, OFFICE, SUNDAY, moment())
+    assert next(row for row in at_work if row["kind"] == "commitment")["why"].startswith("Office day: life things turned down")
+    for index in range(3):
+        bridge_plan.record(db, f"mission-x{index}", "mission", "done", SUNDAY)
+    assert "you usually do these" in bridge_plan.top_three(db, DAY_OFF_CONTEXT, SUNDAY, moment())[0]["why"]
+
+
+def test_three_not_relevant_quietens_that_kind_on_that_kind_of_day(db, ship):
+    for index in range(2):
+        assert bridge_plan.record(db, f"commitment-9{index}", "commitment", "not_relevant", SUNDAY, "office") is None
+    quiet = bridge_plan.record(db, "commitment-99", "commitment", "not_relevant", SUNDAY, "office")
+    assert quiet["label"] == "Things you said you'd do on office days"
+    assert all(row["kind"] != "commitment" for row in bridge_plan.top_three(db, OFFICE, SUNDAY, moment()))
+    # Only on office days: a day off still has it.
+    assert any(row["kind"] == "commitment" for row in bridge_plan.top_three(db, DAY_OFF_CONTEXT, SUNDAY, moment()))
+    # Bring it back: it shows again, and it takes three fresh "not relevant" to quieten it again.
+    bridge_plan.unmute(db, "commitment:office")
+    assert bridge_plan.mutes(db) == [] and bridge_plan.muted(db, "office") == set()
+    assert bridge_plan.record(db, "commitment-98", "commitment", "not_relevant", SUNDAY, "office") is None
+
+
+def test_warnings_are_never_quietened(db, ship):
+    for index in range(4):
+        assert bridge_plan.record(db, f"suggestion-w{index}", "warning", "not_relevant", SUNDAY, "office") is None
+    assert bridge_plan.mutes(db) == []
+
+
+def test_not_relevant_hides_it_for_a_week_and_sinks_its_kind(db, ship):
+    bridge_plan.record(db, "commitment-1", "commitment", "not_relevant", SUNDAY, "office")
+    assert bridge_plan._held(db, "commitment-1", SUNDAY + timedelta(days=6))
+    assert not bridge_plan._held(db, "commitment-1", SUNDAY + timedelta(days=7))
+    assert bridge_plan._feedback(db, moment())["commitment"] < 0
+
+
+def test_quietened_api(client, db, ship):
+    commitment = db.exec(select(Commitment)).one()
+    for _ in range(3):
+        answer = client.post("/api/v2/suggestions/answer", json={"key": f"commitment-{commitment.id}", "kind": "commitment",
+                                                                 "response": "not_relevant"}).json()
+    assert answer["quietened"]["kind"] == "commitment"
+    [row] = client.get("/api/v2/suggestions/quietened").json()
+    assert client.delete(f"/api/v2/suggestions/quietened/{row['key']}").json() == []
+    assert client.delete(f"/api/v2/suggestions/quietened/{row['key']}").status_code == 404
+    bridge = client.get("/api/v2/bridge").json()
+    assert all("why" in row for row in bridge["top_three"])

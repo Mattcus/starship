@@ -178,6 +178,16 @@ nonisolated struct TopItem: Codable, Hashable, Identifiable, Sendable {
     let inboxId: Int?
     var opportunityId: Int? = nil
     var invoiceId: Int? = nil
+    var why: String? = nil  // "Day off: creative work boosted · your hero quest's next step" (catch-up A); hidden until asked
+    var id: String { key }
+}
+
+/// A kind of Bridge suggestion that "not relevant" quietened on a kind of day (catch-up A).
+nonisolated struct QuietenedKind: Codable, Hashable, Identifiable, Sendable {
+    let key: String
+    let kind: String
+    let dayType: String
+    let label: String
     var id: String { key }
 }
 

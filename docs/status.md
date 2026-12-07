@@ -2,6 +2,13 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Catch-up slice A: "Why am I seeing this?" and "Not relevant" (D40)
+
+- Each top-three row on the Bridge has a small info button (or long-press) that shows why it's there, e.g. "Office day · next up in JetLance: Launch to Steam", with a "Not relevant" button.
+- Three "Not relevant" on the same kind on the same kind of day quietens it; Settings › Quietened on the Bridge lists them with "Bring back".
+- Tests: server all pass; iPhone all pass. Checked in the simulator on the preview copy: the reason line, three "Not relevant" quietening studio missions on office days, the Settings list, and "Bring back".
+- Spec for the whole catch-up round: `docs/catch-up.md`. Each slice is its own PR; Marcus decides when they merge.
+
 ## 2026-12-08: Backups off the Mac mini and on the phone (D39)
 
 - Each nightly backup is now also copied (compressed) to iCloud Drive › Starship Backups, and to any drive set in `STARSHIP_BACKUP_COPIES`. Off the Mac it keeps 14 nights plus a year of month-ends.

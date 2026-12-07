@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from ... import bridge_plan, crew_life, paid_work, quarters, rooms, shuttle, tools, vault
+from ... import bridge_plan, crew_life, day_context, paid_work, quarters, rooms, shuttle, tools, vault
 from ...models import Commitment, InboxItem, Invoice, Opportunity, Project, ProjectTask
 from ..common import session_dep
 from .auth import require_device
@@ -98,7 +98,11 @@ def answer(body: Answer, session: Session = Depends(session_dep)) -> dict:
     """Done, later or skip on a Bridge suggestion. Done also does the thing: ticks the mission, commitment or inbox item."""
     today = crew_life.local_today(session)
     try:
-        bridge_plan.record(session, body.key, body.kind, body.response, today)
+        day_type = day_context.context(session)["day_type"]["key"]
+    except Exception:  # the answer must still be kept if the day can't be worked out
+        day_type = ""
+    try:
+        quietened = bridge_plan.record(session, body.key, body.kind, body.response, today, day_type)
     except ValueError as error:
         raise HTTPException(422, str(error))
     if body.response == "done":
@@ -134,4 +138,19 @@ def answer(body: Answer, session: Session = Depends(session_dep)) -> dict:
                 item.status = "done"
                 session.add(item)
         session.commit()
-    return {"ok": True}
+    return {"ok": True, "quietened": quietened}
+
+
+@router.get("/api/v2/suggestions/quietened")
+def quietened_list(session: Session = Depends(session_dep)) -> list[dict]:
+    """Kinds of suggestion "not relevant" has quietened, by kind of day, so Settings can bring them back."""
+    return bridge_plan.mutes(session)
+
+
+@router.delete("/api/v2/suggestions/quietened/{key}")
+def bring_back(key: str, session: Session = Depends(session_dep)) -> list[dict]:
+    try:
+        bridge_plan.unmute(session, key)
+    except LookupError:
+        raise HTTPException(404, "That isn't quietened")
+    return bridge_plan.mutes(session)
