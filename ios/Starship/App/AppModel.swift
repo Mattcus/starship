@@ -634,6 +634,29 @@ final class AppModel {
         return try APIClient.decoder.decode([QuietenedKind].self, from: try await api.data("api/v2/suggestions/quietened/\(kind.key)", method: "DELETE"))
     }
 
+    // MARK: Bank statements (catch-up slice D)
+
+    /// What the ship makes of a statement. Saves nothing. Needs the ship (the file is read there).
+    func previewStatement(_ upload: StatementUpload) async throws -> StatementPreview {
+        guard let api else { throw APIError.unauthorized }
+        let data = try await api.data("api/v2/vault/bank/preview", method: "POST", body: upload, timeout: 60)
+        return try APIClient.decoder.decode(StatementPreview.self, from: data)
+    }
+
+    /// Save the new lines. Lines already in are skipped by the ship, so saving twice never doubles up.
+    func importStatement(_ upload: StatementUpload) async throws -> StatementSaved {
+        guard let api else { throw APIError.unauthorized }
+        let data = try await api.data("api/v2/vault/bank/import", method: "POST", body: upload, timeout: 90)
+        return try APIClient.decoder.decode(StatementSaved.self, from: data)
+    }
+
+    /// Correct a line's category; teaching makes it the rule for that merchant. Queued, so it works offline.
+    func recategorise(_ line: BankLine, to category: String, teach: Bool) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/vault/bank/transactions/\(line.id)/category",
+                             body: Self.encode(CategoryChange(category: category, teach: teach))))
+        await flushQueue()
+    }
+
     // MARK: App-wide Settings (catch-up slice C)
 
     /// Daily notification budget and quiet hours. Queued, so it works offline.

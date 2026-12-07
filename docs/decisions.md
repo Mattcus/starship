@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D43 — 2026-12-08 · Bank statements into the Vault
+- **Import a CSV from Files** (Vault › Spending › Import). CommBank and ANZ (no header) and any statement with a header row (NAB, Westpac, ING, Up and others, with one amount column or separate debit and credit columns) are recognised. Anything else asks which column is the date, the description and the amount. The ship reads the file and shows what's new, what's already in and the categories; **nothing is saved until Save**.
+- **Never doubled up:** each line's fingerprint is its date, amount, description and which repeat it is in that file, so two identical coffees on one day are both kept and re-importing the same or an overlapping statement skips lines already in.
+- **Spending by category for the month**, money out only, transfers left out, with earlier and later months. Categories come from a short starter list (Groceries, Eating out, Transport, Fuel, Bills…); money in is Income. **Correcting a line teaches the rule** for that merchant ("Always put … in"); "Just this once" doesn't. A hand-set line is never moved by a rule. Corrections work offline (queued).
+- Money is integer cents. No bank logins, ever. Up to 2 MB or 5,000 lines per file. Plain rules, no AI.
+- Server: new tables `banktransaction`, `spendrule`, `bankimport` (migration 0055); `POST /api/v2/vault/bank/preview`, `POST /api/v2/vault/bank/import`, `GET /api/v2/vault/spending?month=`, `PUT /api/v2/vault/bank/transactions/{id}/category`.
+- **Also fixed:** the app's folder wasn't shown in Files at all (`UIFileSharingEnabled` was missing), so the phone backups from D39 weren't reachable in Files › On My iPhone › Starship. They are now.
+
 ### D42 — 2026-12-08 · App-wide Settings: AI spending, ship status, notifications, export
 - **AI spending** (read only): Claude calls today and this month, US$ spent against the monthly cap, and when it resets (the 1st). A warning shows from 80% of any cap. The caps stay in the Mac's `.env`; there's no route to change them.
 - **Ship status:** online or offline, and when the ship last answered (kept on the phone, so it shows offline too).

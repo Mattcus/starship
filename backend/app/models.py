@@ -1693,3 +1693,49 @@ class WeekPlan(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class BankTransaction(Placed, table=True):
+    """One line of a bank statement imported from a CSV (catch-up slice D). Money is integer cents: negative is money
+    out. `fingerprint` (date, amount, tidied description and which repeat it is in that file) stops a re-import doubling
+    up. `category_by` is "rule" or "you" (a hand correction, which a later rule never overwrites). No bank logins."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    posted_on: date = Field(index=True)
+    amount_cents: int
+    description: str = Field(default="", max_length=300)
+    merchant: str = Field(default="", max_length=120, index=True)
+    category: str = Field(default="Other", max_length=40, index=True)
+    category_by: str = "rule"
+    account: str = Field(default="", max_length=80)
+    fingerprint: str = Field(unique=True, index=True)
+    import_id: Optional[int] = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "csv"
+
+
+class SpendRule(Placed, table=True):
+    """A plain categorising rule Marcus taught by correcting a transaction: any description with this merchant goes to
+    this category. His rules win over the built-in starter list."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    merchant: str = Field(unique=True, index=True, max_length=120)
+    category: str = Field(max_length=40)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class BankImport(Placed, table=True):
+    """One saved statement import: what file, which layout, how many lines were new and how many were already in."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    file_name: str = Field(default="", max_length=200)
+    layout: str = Field(default="", max_length=60)
+    account: str = Field(default="", max_length=80)
+    added: int = 0
+    skipped: int = 0
+    first_on: Optional[date] = None
+    last_on: Optional[date] = None
+    created_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

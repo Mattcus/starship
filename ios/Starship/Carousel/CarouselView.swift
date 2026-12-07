@@ -71,6 +71,8 @@ struct CarouselView: View {
                     ChannelsView()
                 } else if key == VaultRoute.streams {
                     StreamsView()
+                } else if key == VaultRoute.spending {
+                    SpendingView()
                 } else {
                     RoomStage(room: rooms.first { $0.key == key }) {
                         if key == "bridge" {

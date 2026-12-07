@@ -104,6 +104,7 @@ struct VaultRoomView: View {
     @ViewBuilder private func content(_ screen: VaultScreen) -> some View {
         TimerBar { Task { await settle() } }
         summary(screen)
+        spendingLink
         if let freedom = screen.freedom { freedomCard(freedom) }
         if let work = screen.work { paidWork(work, screen: screen) }
         if !screen.invoices.isEmpty || !screen.paidInvoices.isEmpty { invoices(screen) }
@@ -114,6 +115,21 @@ struct VaultRoomView: View {
     }
 
     // MARK: Sections
+
+    /// Spending by category, from imported bank statements (catch-up slice D).
+    private var spendingLink: some View {
+        NavigationLink(value: VaultRoute.spending) {
+            Card {
+                HStack {
+                    Label("Spending", systemImage: "chart.pie").font(Theme.Font.bodyStrong)
+                    Spacer()
+                    Text("By category, from bank statements").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.Palette.textFaint)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
 
     private func summary(_ screen: VaultScreen) -> some View {
         Card(tint: Theme.Palette.surfaceRaised) {
