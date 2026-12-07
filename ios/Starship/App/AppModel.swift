@@ -983,6 +983,37 @@ final class AppModel {
         await flushQueue()
     }
 
+    // MARK: Rec Room (Phase 5, slice G)
+
+    /// Add or change something on the list (the whole record, matched on the ship by its client id).
+    func saveRec(_ row: RecItem) async {
+        enqueue(PendingWrite(method: "PUT", path: "api/v2/rec/items", body: Self.encode(row)))
+        await flushQueue()
+    }
+
+    func finishRec(_ key: String, rating: Int?) async {
+        struct Body: Encodable { let rating: Int? }
+        enqueue(PendingWrite(method: "POST", path: "api/v2/rec/items/\(key)/finish", body: Self.encode(Body(rating: rating))))
+        await flushQueue()
+    }
+
+    func removeRec(_ key: String) async {
+        enqueue(PendingWrite(method: "DELETE", path: "api/v2/rec/items/\(key)", body: nil))
+        await flushQueue()
+    }
+
+    /// "Check now" on the release tracker (only with Marcus's own TMDB/RAWG keys on the ship).
+    func checkReleases() async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/rec/releases/check", body: nil))
+        await flushQueue()
+    }
+
+    /// "Add to list" or "Not for me" on something the release tracker found.
+    func releaseAction(_ id: Int, _ action: String) async {
+        enqueue(PendingWrite(method: "POST", path: "api/v2/rec/releases/\(id)/\(action)", body: nil))
+        await flushQueue()
+    }
+
     // MARK: Gym (Phase 4, slice G): the build tracker
 
     func addMeasure(kind: String, value: Double, day: String, clientId: String = UUID().uuidString) async {

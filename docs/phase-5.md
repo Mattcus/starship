@@ -47,7 +47,7 @@
 16. **Packing list** from a template, plus outfits from the Stylist for the trip's forecast once it's within range.
 17. **Itinerary:** dated items that go to Navigation as ghost blocks he confirms.
 
-### G. Rec Room
+### G. Rec Room — built 2026-12-07 (D36)
 18. **Watch / play / read list:** shows, films, games, books and podcasts, added by hand (title, kind, length or episodes).
 19. **Now playing** with progress (season and episode, percent, chapter), **Up next**, and **history** of what he's finished.
 20. **"I've got 45 minutes":** plain rules pick from the list by length, his energy (latest check-in) and time of day.

@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice G (Rec Room) built
+
+- **The Rec Room opens:** "I've got…" chips (20 min to 2 hr) pick what fits from his own list; **Now playing** with progress, "Watched it" (next episode, rolling into the next season) and "Finished" with a star rating; **Up next** with a play button to start one; **Finished** folds away underneath. An editor for kind, title, where it's at, season and episode (or chapter, or percent), sitting length, "Needs focus" and notes.
+- **Release tracker:** "Coming up" and "You might like" shelves with Add to list and Not for me, and Check now. It needs Marcus's own `TMDB_API_KEY` and `RAWG_API_KEY` in the live `.env`; until then the room says so.
+- Server: tables `recitem`, `releasewatch` (migration 0050); `app/rec.py`; routes `GET /api/v2/rec`, `PUT /api/v2/rec/items`, `POST /api/v2/rec/items/{id}/{next|finish}`, `DELETE /api/v2/rec/items/{id}`, `POST /api/v2/rec/releases/check`, `POST /api/v2/rec/releases/{id}/{add|not-for-me}`; a daily 6:15 am check; the carousel glance; chat context. Phone: `Rooms/Rec/`. Decision D36.
+- Tests: backend 500 pass (the same two known failures); iPhone 149 pass. Checked in the simulator: picks for 45 min, "Watched it" on Severance (S2 E3 → E4), finishing Piranesi at 4 stars, and adding The Bear as needing focus.
+
+**Next:** Phase 5 slice H (Library).
+
 ## 2026-12-07: Phase 5 slice F (Quarters: trips) built
 
 - **Trips chip** in the Quarters: a card per trip with where, when and how many nights; the budget with **Save for it** (a Vault savings goal); **Bookings** (a starter checklist, tick as you go, add your own with cost and reference); **Packing** ("Add my usual list", tick as you pack, "Make this my usual list", and the Stylist's pick with "Pack these"); and an **Itinerary** whose timed items wait in Navigation as ghost blocks. Past trips fold away underneath.

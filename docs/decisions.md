@@ -154,6 +154,14 @@ Paid hours are logged in a `worklog` table, not on missions, so time can be invo
 - **Nothing is lost.** An edit keeps the old version as an archived plan. The rotation carries on from the same day. Weight progress follows each exercise by name, so a swap back picks up where it left off.
 - **Starter plans** now go from 1 to 6 days and are built from the place's kit: upper/lower at a gym from two days, full body otherwise.
 
+### D36 — 2026-12-07 · The Rec Room
+- **One list for everything:** shows, films, games, books and podcasts, each up next, now playing, finished or given up. Progress is the season and episode, a chapter, or percent through. Each has a sitting length (his, or a default per kind) and is easy or needs focus.
+- **"Watched it"** moves a show or podcast on one episode, into the next season after the last episode he gave. The phone works out the next episode and sends the whole record, so a retry from the offline queue can't skip one.
+- **"I've got N minutes"** (20 min to 2 hours) is plain rules: now playing first, then up next in his order; a sitting has to fit (books and podcasts fit any stretch). With today's check-in energy at 2 or less, or after 9 pm, things that need focus are left out ("Keeping it easy tonight").
+- **The release tracker** uses TMDB (films, shows) and RAWG (games) with keys Marcus makes himself and puts in `.env` (`TMDB_API_KEY`, which may be a v4 read token, and `RAWG_API_KEY`). Without them the room says what's missing and everything else works. Once a day (6:15 am) and on "Check now": link list items by title (and year), then look for a new season of his shows, new films and games in the genres he likes, and existing ones like what he rated 4 or 5. Only titles, ids, dates and genre ids are sent. What he likes is a genre score from his own list (rated 4–5 counts 2, 3 or no rating 1, 1–2 counts −1, playing 1). People (cast, creators) are not used yet.
+- **Shelves:** "Coming up" (by date) and "You might like", 8 each. Add to list puts it up next (a new season adds the show he already has); "Not for me" is remembered. Nothing already on his list is offered.
+- **No AI.** The crew can see the lists and shelves in chat.
+
 ### D35 — 2026-12-07 · The Quarters: trips
 - **A trip is kept like a goal:** a name, where, dates and a budget. "Save for it" makes a Vault savings goal (target = budget, due the day he leaves); changing the budget moves the goal. The goal stays if the trip is removed (it's money).
 - **Bookings** start as a checklist (flights, stay, getting around, activities, travel insurance); he can add his own with a cost and a reference. In the 30 days before he leaves, what's still to book joins Pressing, gently (never overdue).
