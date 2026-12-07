@@ -2,6 +2,14 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Backups off the Mac mini and on the phone (D39)
+
+- Each nightly backup is now also copied (compressed) to iCloud Drive › Starship Backups, and to any drive set in `STARSHIP_BACKUP_COPIES`. Off the Mac it keeps 14 nights plus a year of month-ends.
+- The phone keeps the newest backup (latest three) in Files › On My iPhone › Starship › Ship backups, checked once a day when the app opens. Settings › Backups shows every place, with "Save a copy now" and "Send the newest copy".
+- `backend/scripts/restore.sh` lists the backups and restores one (or a file from the phone), keeping the current database first.
+- Also fixed: the cache safety net from this morning used a percent-encoded path ("Application%20Support"), so it couldn't have moved a bad cache aside. It does now.
+- **To check after the first night:** Settings › Backups shows iCloud Drive with a tick. If it says the Mac may need to allow access, allow "Starship Menu" to use iCloud Drive in System Settings › Privacy & Security › Files and Folders.
+
 ## 2026-12-08: Quick scan fixes
 
 - The two long-standing test failures were the tests, not the app: one used a fixed November date, the other read the outfit before checking it was tomorrow's (after 7 pm). Both now work any day, any time. Server tests: all pass.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// App-wide things only (settings for each room live in the room): the server, and the paired devices.
+/// App-wide things only (settings for each room live in the room): the server, backups, Apple Health and the paired devices.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -22,6 +22,7 @@ struct SettingsView: View {
                         app.unpair()
                     }
                 }
+                BackupsSection()
                 healthSection
                 Section {
                     if let errorMessage {

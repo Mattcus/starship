@@ -111,7 +111,7 @@ final class AppModel {
                 phase = .locked
             }
             backgroundedAt = nil
-            Task { await flushQueue(); await syncHealth() }
+            Task { await flushQueue(); await syncHealth(); await keepPhoneBackup() }
         default:
             break
         }
@@ -611,6 +611,39 @@ final class AppModel {
         try await HealthBridge.requestAccess()
         healthConnected = true
         await syncHealth(force: true)
+    }
+
+    // MARK: Backups
+
+    func backupStatus() async throws -> BackupStatus {
+        guard let api else { throw APIError.unauthorized }
+        return try await api.get("api/v2/backups")
+    }
+
+    /// Keep the ship's newest backup on the phone. At most one check a day unless forced; downloads only a newer one.
+    /// Quiet: a failure just tries again next time (Settings shows how old the phone's copy is).
+    @discardableResult
+    func keepPhoneBackup(force: Bool = false) async -> Bool {
+        guard let api, force || PhoneBackups.isDue() else { return false }
+        do {
+            let status: BackupStatus = try await api.get("api/v2/backups")
+            guard let latest = status.latest else { return false }
+            let name = PhoneBackups.fileName(forSnapshot: latest.name)
+            if !PhoneBackups.copies().contains(where: { $0.lastPathComponent == name }) {
+                try PhoneBackups.save(try await api.data("api/v2/backups/latest", timeout: 90), name: name)
+            }
+            PhoneBackups.markChecked()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// "Save a copy now": a fresh snapshot on the ship, then straight onto the phone.
+    func backupNow() async throws {
+        guard let api else { throw APIError.unauthorized }
+        _ = try await api.data("api/v2/backups/now", method: "POST", timeout: 60)
+        guard await keepPhoneBackup(force: true) else { throw APIError.badResponse }
     }
 
     /// Send recent daily totals: two weeks the first time, then the last three days (today's totals keep growing).
