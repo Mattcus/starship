@@ -361,7 +361,11 @@ struct WardrobeRoomView: View {
 
     private func wear(_ ids: [Int], source: String, outfitId: Int?) {
         let date = loader.value?.pick?.date
-        loader.update { $0.pick?.worn = WearRecord(id: nil, date: date ?? "", itemIds: ids, outfitId: outfitId, source: source) }
+        loader.update { screen in
+            let wearing = screen.pick?.wearing(ids, outfitId: outfitId, items: screen.items, saved: screen.saved ?? [], layers: screen.layers)
+            screen.pick?.wearing = wearing
+            screen.pick?.worn = WearRecord(id: nil, date: date ?? "", itemIds: ids, outfitId: outfitId, source: source)
+        }
         Task { await app.wear(ids, date: date, source: source, outfitId: outfitId); await settle() }
     }
 

@@ -108,6 +108,7 @@ nonisolated struct WardrobeItemEdit: Encodable, Sendable {
 
 enum Wardrobe {
     static let layerOrder = ["top", "bottom", "one_piece", "outer", "shoes", "accessory"]
+    nonisolated static let slotOrder = ["outer", "top", "bottom", "one_piece", "shoes"]  // an outfit's pieces, outer layer to shoes (the ship's order)
     static let colourOrder = ["black", "white", "grey", "navy", "blue", "denim", "green", "olive", "brown", "tan", "beige",
                               "cream", "red", "burgundy", "pink", "purple", "yellow", "orange", "pattern"]
     static let seasonOrder = ["summer", "autumn", "winter", "spring"]

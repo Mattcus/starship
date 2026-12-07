@@ -19,7 +19,7 @@ struct OutfitPickCard: View {
                     .foregroundStyle(Theme.Palette.accent)
             }
             Text(context).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
-            if let main = pick.pick {
+            if let main = pick.shown {
                 HStack(alignment: .center, spacing: Theme.Space.m) {
                     // The mannequin wearing it, big; tap it to try other pieces.
                     Button { change(main) } label: {
@@ -48,16 +48,13 @@ struct OutfitPickCard: View {
                 Text("Missing for a full outfit: \(pick.missing.joined(separator: ", ")).")
                     .font(Theme.Font.caption).foregroundStyle(Theme.Palette.warning)
             }
-            if !pick.alternatives.isEmpty {
+            if !pick.others.isEmpty {
                 Text("Or").font(Theme.Font.caption).foregroundStyle(Theme.Palette.textFaint).padding(.top, Theme.Space.xs)
-                ForEach(pick.alternatives, id: \.itemIds) { other in
+                ForEach(pick.others, id: \.itemIds) { other in
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         OutfitRow(outfit: other, size: 48, open: { _ in change(other) })
                         HStack {
-                            Text(Self.short(other.reason, main: pick.pick?.reason)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
-                            if other.isWorn(pick.worn) {
-                                Image(systemName: "checkmark.circle.fill").font(Theme.Font.caption).foregroundStyle(Theme.Palette.success)
-                            }
+                            Text(Self.short(other.reason, main: pick.shown?.reason)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
                         }
                     }
                 }
@@ -184,20 +181,20 @@ struct BridgeOutfitRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(outfit.pick.saved.map { "Today's outfit · \($0.name)" } ?? "Today's outfit")
+            Text(outfit.shown.saved.map { "Today's outfit · \($0.name)" } ?? "Today's outfit")
                 .font(Theme.Font.caption).foregroundStyle(Theme.Palette.accent)
             HStack(alignment: .top, spacing: Theme.Space.s) {
-                OutfitFigure(pieces: outfit.pick.pieces.map(\.item)).frame(width: 36, height: 79)
-                OutfitRow(outfit: outfit.pick, size: 52)
+                OutfitFigure(pieces: outfit.shown.pieces.map(\.item)).frame(width: 36, height: 79)
+                OutfitRow(outfit: outfit.shown, size: 52)
             }
             .allowsHitTesting(false)
-            Text(OutfitPickCard.short(outfit.pick.reason, main: nil)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
-            ForEach(outfit.pick.warnings, id: \.self) { warning in
+            Text(OutfitPickCard.short(outfit.shown.reason, main: nil)).font(Theme.Font.caption).foregroundStyle(Theme.Palette.textSecondary)
+            ForEach(outfit.shown.warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle.fill").font(Theme.Font.caption).foregroundStyle(Theme.Palette.warning)
             }
             HStack(spacing: Theme.Space.s) {
                 if outfit.worn != nil {
-                    Label(outfit.pick.isWorn(outfit.worn) ? "Wearing it" : "Logged", systemImage: "checkmark.circle.fill")
+                    Label(outfit.shown.isWorn(outfit.worn) ? "Wearing it" : "Logged", systemImage: "checkmark.circle.fill")
                         .font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.success)
                 } else {
                     Button {

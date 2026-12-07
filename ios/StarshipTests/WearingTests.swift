@@ -35,4 +35,44 @@ struct WearingTests {
         #expect(!outfit.isWorn(WearRecord(id: nil, date: "2026-12-08", itemIds: [1, 2], source: "custom")))
         #expect(!outfit.isWorn(nil))
     }
+
+    @Test func theMannequinWearsWhatHeChoseUntilANewDay() throws {
+        var pick = try APIClient.decoder.decode(OutfitPick.self, from: Data(Self.pick.utf8))
+        let main = try #require(pick.pick)
+        #expect(pick.shown == main && pick.wearing == nil)  // wearing the pick: nothing changes
+        // He picked the other way to go: it moves up onto the mannequin, and Sasha's pick moves down.
+        var other = main
+        other.itemIds = [3, 7]
+        other.reason = "More relaxed · 17° start"
+        other.saved = nil
+        pick.alternatives = [other]
+        pick.wearing = pick.wearing([7, 3], outfitId: nil, items: [], saved: [], layers: [:])
+        pick.worn = WearRecord(id: nil, date: pick.date, itemIds: [7, 3], source: "pick")
+        #expect(pick.shown?.itemIds == [3, 7] && pick.shown?.reason == "17° start")
+        #expect(pick.others.map(\.itemIds) == [main.itemIds])
+        #expect(pick.others.first?.reason.hasPrefix("Sasha's pick") == true)
+        // The next morning the ship sends a new pick with nothing worn: back to Sasha's pick.
+        pick.worn = nil
+        #expect(pick.shown == main)
+    }
+
+    @Test func hisOwnOutfitIsBuiltFromTheCloset() throws {
+        let pick = try APIClient.decoder.decode(OutfitPick.self, from: Data(Self.pick.utf8))
+        let saved = try APIClient.decoder.decode([SavedOutfit].self, from: Data(Self.saved.utf8))
+        let items = saved[0].pieces.map(\.item)
+        let own = try #require(pick.wearing([7, 3], outfitId: nil, items: items, saved: [], layers: ["top": "Top", "bottom": "Bottom"]))
+        #expect(own.pieces.map(\.slot) == ["top", "bottom"] && own.reason == "Your own outfit")
+        let look = try #require(pick.wearing([3, 7], outfitId: 1, items: items, saved: saved, layers: [:]))
+        #expect(look.saved?.name == "Go-to" && look.reason == "Your saved “Go-to”")
+    }
+
+    @Test func theBridgeShowsWhatHesWearing() throws {
+        var outfit = try APIClient.decoder.decode(BridgeOutfit.self, from: Data(Self.bridge.utf8))
+        #expect(outfit.shown == outfit.pick)
+        var other = outfit.pick
+        other.itemIds = [3, 7]
+        outfit.wearing = other
+        outfit.worn = WearRecord(id: nil, date: outfit.date, itemIds: [3, 7], source: "custom")
+        #expect(outfit.shown.itemIds == [3, 7])
+    }
 }
