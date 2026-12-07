@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Shared bits for the Quarters' small forms: Cancel and Save, and a Remove at the bottom for a saved row.
-private struct EditorChrome: ViewModifier {
+struct EditorChrome: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let canSave: Bool
@@ -20,13 +20,13 @@ private struct EditorChrome: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func editorChrome(_ title: String, canSave: Bool, save: @escaping () -> Void) -> some View {
         modifier(EditorChrome(title: title, canSave: canSave, save: save))
     }
 }
 
-private func filled(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty }
+func filled(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty }
 
 /// A repeating job: what, how often, when next, and whether it's a "the night before" job like the bins.
 struct HomeJobEditor: View {

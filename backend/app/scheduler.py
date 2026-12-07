@@ -269,9 +269,9 @@ async def scheduler_tick() -> None:
             if fresh and session.exec(select(Nudge).where(Nudge.source_key == key)).first() is None:
                 steward = session.exec(select(CrewMember).where(CrewMember.seat == "steward", CrewMember.active.is_(True))).first()
                 if steward is not None:
-                    names = ", ".join(f"{row['title']} ({row['when'].lower()})" for row in fresh[:3])
+                    names = ", ".join(f"{row['title']} ({quarters._soft(row['when'])})" for row in fresh[:3])
                     message = f"On the list now: {names}. It's in the Quarters when you're ready."
-                    nudge = Nudge(title=f"{steward.name}: life admin", message=message, kind="follow_up", source_key=key,
+                    nudge = Nudge(title=f"{steward.name}: the Quarters", message=message, kind="follow_up", source_key=key,
                                   room="quarters", crew_member_id=steward.id, source=f"crew:{steward.name}")
                     session.add(nudge)
                     crew_life.post_crew_message(session, steward, message, kind="follow_up")

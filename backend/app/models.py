@@ -1303,3 +1303,81 @@ class ShoppingItem(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class Person(Placed, table=True):
+    """Someone in Marcus's life (Phase 5, slice C), typed in by him: family or friend for now; his wife ("partner")
+    and the kids ("child") use the same table in slices D and E. `catchup_days` is how often he'd like to be in touch
+    (0 = no rhythm); `last_in_touch` is the last day he was. A remove hides them."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    name: str = Field(default="", max_length=80)
+    circle: str = Field(default="family", index=True, max_length=20)  # family, friend, partner or child
+    relationship: str = Field(default="", max_length=60)  # "Brother", "Mum", "Uni friend"
+    catchup_days: int = 0
+    last_in_touch: Optional[date] = None
+    contact_id: Optional[int] = None  # a Phase 2 contact, if he links one
+    notes: str = Field(default="", max_length=1000)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class KeyDate(Placed, table=True):
+    """A date that comes round every year (Phase 5, slice C): a birthday, an anniversary or another day to remember.
+    `year` is optional (so "turning 40" only shows when he knows it). It joins the pressing list `warn_days` ahead;
+    `done_year` is the year he marked it handled (card sent, gift sorted), so it drops off until next year."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    person_id: Optional[int] = Field(default=None, index=True)
+    kind: str = Field(default="birthday", max_length=20)  # birthday, anniversary or other
+    title: str = Field(default="", max_length=160)  # for an anniversary or other date; a birthday uses the person's name
+    month: int = 1
+    day: int = 1
+    year: Optional[int] = None
+    warn_days: int = 14
+    done_year: Optional[int] = None
+    notes: str = Field(default="", max_length=1000)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class GiftIdea(Placed, table=True):
+    """A gift idea kept for one person (Phase 5, slice C). `status` is idea, bought, given or removed (hidden)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    person_id: int = Field(index=True)
+    text: str = Field(default="", max_length=200)
+    price_cents: Optional[int] = None
+    link: str = Field(default="", max_length=500)
+    status: str = Field(default="idea", index=True)
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class Gathering(Placed, table=True):
+    """A get-together (Phase 5, slice C): a family dinner, a catch-up, a party he's planning. `people` is a JSON list
+    of person ids; `guests` is JSON [{name, bringing}] for who's coming and what they're bringing. When it's marked
+    done, everyone in it counts as in touch that day. `status` is planned, done or cancelled."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=160)
+    on: Optional[date] = Field(default=None, index=True)
+    at_time: str = ""  # "HH:MM", local
+    place: str = Field(default="", max_length=160)
+    people: str = "[]"
+    guests: str = "[]"
+    notes: str = Field(default="", max_length=1000)
+    status: str = Field(default="planned", index=True)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
