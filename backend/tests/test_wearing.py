@@ -138,7 +138,7 @@ def test_the_api(client, db, closet):
     checked = client.post("/api/v2/wardrobe/outfit/check", json={"item_ids": ids}).json()
     assert checked["item_ids"] == ids and isinstance(checked["warnings"], list)
     screen = client.post("/api/v2/wardrobe/wear", json={"item_ids": ids, "client_id": "w1"}).json()
-    assert screen["pick"]["worn"]["item_ids"] == ids or screen["pick"]["title"] == "Tomorrow"
+    assert screen["pick"]["title"] == "Tomorrow" or screen["pick"]["worn"]["item_ids"] == ids  # after 7pm the card is tomorrow's
     assert client.post("/api/v2/wardrobe/wear", json={"item_ids": [9999]}).status_code == 422
     screen = client.post("/api/v2/wardrobe/outfits", json={"name": "Go-to", "item_ids": ids, "client_id": "o1"}).json()
     [look] = screen["saved"]

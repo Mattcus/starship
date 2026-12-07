@@ -8,7 +8,7 @@ struct StarshipApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        let container = try! ModelContainer(for: CachedScreen.self, PendingWrite.self)
+        let container = Self.openCache()
         self.container = container
         // The simulator never asks for Face ID (its Face ID is awkward to drive), and
         // UI tests can skip it with -skipLock. A real iPhone always asks.
@@ -18,6 +18,22 @@ struct StarshipApp: App {
         let requireUnlock = !ProcessInfo.processInfo.arguments.contains("-skipLock")
         #endif
         _app = State(initialValue: AppModel(container: container, requireUnlock: requireUnlock))
+    }
+
+    /// The offline cache. If it can't be opened (say a future change can't migrate it), the old file is moved aside,
+    /// not deleted, and a fresh cache starts, so the app never crashes on launch; screens refill from the ship.
+    static func openCache() -> ModelContainer {
+        let types: [any PersistentModel.Type] = [CachedScreen.self, PendingWrite.self]
+        let store = URL.applicationSupportDirectory.appending(path: "default.store")
+        if let container = try? ModelContainer(for: Schema(types), configurations: ModelConfiguration(url: store)) { return container }
+        let stamp = Int(Date().timeIntervalSince1970)
+        for suffix in ["", "-shm", "-wal"] {
+            let file = URL(filePath: store.path() + suffix)
+            try? FileManager.default.moveItem(at: file, to: URL(filePath: store.path() + ".unreadable-\(stamp)" + suffix))
+        }
+        if let container = try? ModelContainer(for: Schema(types), configurations: ModelConfiguration(url: store)) { return container }
+        // Last resort: keep running from memory for this launch.
+        return try! ModelContainer(for: Schema(types), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 
     var body: some Scene {
