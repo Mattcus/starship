@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-08: Catch-up slice E: Reduce Motion and larger text (D44)
+
+- With Reduce Motion on, the carousel snaps one room per swipe without spinning, the milestone celebration just fades in, and the breathing circle glows instead of growing.
+- Text follows the phone's text size, up to about twice the standard size; the home screen stops a little earlier. The pairing screen now scrolls instead of cutting words off.
+- Tests: server 546 passed; iPhone 184 passed. Checked in the simulator with Reduce Motion on and the largest text size: pairing, home (a fast flick moved exactly one room), the Bridge, Navigation and Settings. Some long words hyphenate in narrow chips at the biggest size ("Cre-ative"), but nothing that matters is cut off.
+
 ## 2026-12-08: Catch-up slice D: bank statements into the Vault (D43)
 
 - Vault › Spending: import a bank CSV from Files, check what's new before saving, and see the month's spending by category. Re-importing never doubles up. Tap a line to correct its category; that teaches the rule for that merchant.

@@ -86,7 +86,7 @@ private struct BridgeDisplay: View {
                         Symbol(name: now.symbol, tint: tint)
                         VStack(alignment: .leading, spacing: 1) {
                             Label(text: now.label)
-                            Text(now.value).font(Theme.Font.bodyStrong).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
+                            Text(now.value).font(Theme.Font.displayStrong).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1)
                         }
                     }
                 }

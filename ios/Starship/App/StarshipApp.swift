@@ -42,6 +42,9 @@ struct StarshipApp: App {
                 .environment(app)
                 .modelContainer(container)
                 .preferredColorScheme(.dark)
+                // Text grows with the phone's setting up to about twice the standard size (D44).
+                // The very largest sizes break the side-by-side rows, so they stop here.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .task { WatchLink.shared.start(app: app) }
         }
         .onChange(of: scenePhase) { _, phase in app.scenePhaseChanged(phase) }
