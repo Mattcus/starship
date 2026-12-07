@@ -10,6 +10,7 @@ nonisolated struct QuartersScreen: Codable, Sendable {
     var people: QuartersPeople?  // slice C
     var partner: QuartersPartner?  // slice D
     var kids: QuartersKids?  // slice E
+    var trips: QuartersTrips?  // slice F
 }
 
 /// The home (slice B): repeating jobs, projects, the wishlist, warranties and one shopping list.
@@ -476,5 +477,131 @@ nonisolated struct MilestoneRecord: Codable, Hashable, Sendable, Identifiable {
 
     static func blank(for person: String) -> MilestoneRecord {
         MilestoneRecord(id: nil, clientId: UUID().uuidString, person: person, title: "", on: QuartersDay.string(.now), when: "", notes: "")
+    }
+}
+
+// MARK: Trips (slice F)
+
+/// Trips: the ones ahead, a few past ones, Marcus's usual packing list and the climates he can pick.
+nonisolated struct QuartersTrips: Codable, Sendable {
+    var trips: [TripRecord]
+    var past: [TripRecord]
+    var usual: [String]
+    var climates: [TripClimate]
+}
+
+nonisolated struct TripClimate: Codable, Hashable, Sendable, Identifiable {
+    let key: String
+    let label: String
+    var id: String { key }
+}
+
+/// A trip, kept like a goal: dates, a budget (and its Vault savings goal), bookings, packing and an itinerary.
+nonisolated struct TripRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var title: String
+    var place: String
+    var starts: String?
+    var ends: String?
+    var nights: Int?
+    var when: String
+    var over: Bool
+    var budgetCents: Int?
+    var goalId: Int?
+    var savedCents: Int?
+    var climate: String
+    var wet: Bool
+    var nearHome: Bool
+    var notes: String
+    var status: String
+    var spentCents: Int
+    var bookings: [TripItemRecord]
+    var packing: [TripItemRecord]
+    var itinerary: [TripItemRecord]
+    var outfit: TripOutfit?
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank() -> TripRecord {
+        TripRecord(id: nil, clientId: UUID().uuidString, title: "", place: "", starts: nil, ends: nil, nights: nil, when: "", over: false,
+                   budgetCents: nil, goalId: nil, savedCents: nil, climate: "", wet: false, nearHome: false, notes: "", status: "planning",
+                   spentCents: 0, bookings: [], packing: [], itinerary: [], outfit: nil)
+    }
+
+    /// "Noosa Heads · In 20 days · 5 nights"
+    var summary: String {
+        var bits: [String] = []
+        if !place.isEmpty && place != title { bits.append(place) }
+        if !when.isEmpty { bits.append(when) }
+        if let nights, nights > 0 { bits.append(nights == 1 ? "1 night" : "\(nights) nights") }
+        return bits.joined(separator: " · ")
+    }
+}
+
+/// One line of a trip: a booking, something to pack, or an itinerary item (a ghost block in Navigation once it has a time).
+nonisolated struct TripItemRecord: Codable, Hashable, Sendable, Identifiable {
+    var id: Int?
+    var clientId: String
+    var tripId: Int?
+    var trip: String?  // sent when adding: the trip's id or client id
+    var kind: String
+    var title: String
+    var done: Bool
+    var on: String?
+    var atTime: String
+    var endTime: String
+    var place: String
+    var costCents: Int?
+    var ref: String
+    var notes: String
+    var block: String?  // proposed (waiting in Navigation) or approved
+    var key: String { id.map(String.init) ?? clientId }
+
+    static func blank(kind: String, trip: String, on: String? = nil) -> TripItemRecord {
+        TripItemRecord(id: nil, clientId: UUID().uuidString, tripId: nil, trip: trip, kind: kind, title: "", done: false, on: on,
+                       atTime: "", endTime: "", place: "", costCents: nil, ref: "", notes: "", block: nil)
+    }
+
+    /// "Sat 26 Dec · 7:15 am · Waiting in Navigation"
+    var itineraryDetail: String {
+        var bits: [String] = []
+        if let day = QuartersDay.date(on) { bits.append(day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) }
+        if let start = TripTime.date(atTime) {
+            var time = start.formatted(date: .omitted, time: .shortened)
+            if let end = TripTime.date(endTime) { time += "–" + end.formatted(date: .omitted, time: .shortened) }
+            bits.append(time)
+        }
+        if !place.isEmpty { bits.append(place) }
+        if block == "proposed" { bits.append("Waiting in Navigation") } else if block == "approved" { bits.append("In Navigation") }
+        return bits.joined(separator: " · ")
+    }
+}
+
+/// The Stylist's pick for the trip, to pack.
+nonisolated struct TripOutfit: Codable, Hashable, Sendable {
+    var basis: String  // forecast, climate or season
+    var words: String
+    var reason: String
+    var warnings: [String]
+    var pieces: [TripPiece]
+}
+
+nonisolated struct TripPiece: Codable, Hashable, Sendable {
+    var id: Int
+    var name: String
+    var slot: String
+}
+
+/// "07:15" ⇄ a Date today, for the time pickers.
+nonisolated enum TripTime {
+    static func date(_ text: String) -> Date? {
+        let bits = text.split(separator: ":").compactMap { Int($0) }
+        guard bits.count == 2 else { return nil }
+        return QuartersDay.calendar.date(bySettingHour: bits[0], minute: bits[1], second: 0, of: .now)
+    }
+
+    static func string(_ date: Date) -> String {
+        let parts = QuartersDay.calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 }

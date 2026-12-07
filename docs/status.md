@@ -2,6 +2,15 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-07: Phase 5 slice F (Quarters: trips) built
+
+- **Trips chip** in the Quarters: a card per trip with where, when and how many nights; the budget with **Save for it** (a Vault savings goal); **Bookings** (a starter checklist, tick as you go, add your own with cost and reference); **Packing** ("Add my usual list", tick as you pack, "Make this my usual list", and the Stylist's pick with "Pack these"); and an **Itinerary** whose timed items wait in Navigation as ghost blocks. Past trips fold away underneath.
+- Pressing gently lists bookings still open in the month before a trip and "Pack for …" in the last two days; tapping one opens Trips.
+- Server: tables `trip`, `tripitem` (migration 0049); routes `PUT /api/v2/quarters/trips`, `PUT /api/v2/quarters/tripitems`, `POST /api/v2/quarters/tripitems/{id}/tick`, `POST /api/v2/quarters/trips/{id}/{goal|pack-usual|save-usual|pack-outfit}`, `DELETE /api/v2/quarters/{trips|tripitems}/{id}`. The Quarters screen adds `trips`. Phone: `QuartersTripsView.swift` (with `TripEditor`, `TripItemEditor`). Decision D35.
+- Tests: backend 494 pass (the known date failure, plus `test_wearing::test_the_api`, which fails on main too after 7 pm because the outfit switches to tomorrow); iPhone 145 pass. Checked in the simulator: planning Noosa with a $3,000 budget, ticking Flights, adding the usual packing list, Save for it (a "Trip: Noosa" goal in the Vault) and a 9 am dinner that became a waiting ghost block.
+
+**Next:** Phase 5 slice G (Rec Room).
+
 ## 2026-12-07: Phase 5 slice E (Quarters: kids) built
 
 - **Kids chip** in the Quarters: a card per child with kinder or school, age and birthday, **Routines** (bedtime, mornings; Done right there, and they run on the Bridge too), **Milestones** with dates, and **Appointments and enrolments** (their Life admin items). **Things to do with the kids** shows the next free day off, its forecast and ideas that suit it, with "We did it". "Add another child" adds a second.

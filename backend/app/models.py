@@ -1420,3 +1420,54 @@ class ActivityIdea(Placed, table=True):
     updated_at: datetime = Field(default_factory=now_utc)
     tags: str = ""
     source: str = "phone"
+
+
+class Trip(Placed, table=True):
+    """A trip (Phase 5, slice F), kept like a goal: dates, a savings goal in the Vault (`goal_id`, made on his tap), a booking
+    checklist, a packing list and an itinerary (`tripitem`). `climate` (hot, warm, mild, cold; "" = go by the season) and
+    `wet` shape the Stylist's packing picks; `near_home` means the home forecast applies once it's in range. Nothing about
+    the destination is sent anywhere. `status` is planning, done or cancelled; a remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    title: str = Field(default="", max_length=160)
+    place: str = Field(default="", max_length=160)
+    starts: Optional[date] = None
+    ends: Optional[date] = None
+    budget_cents: Optional[int] = None
+    goal_id: Optional[int] = Field(default=None, index=True)
+    climate: str = Field(default="", max_length=10)
+    wet: bool = False
+    near_home: bool = False
+    notes: str = Field(default="", max_length=2000)
+    status: str = Field(default="planning", index=True, max_length=20)
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"
+
+
+class TripItem(Placed, table=True):
+    """One line of a trip (Phase 5, slice F): a booking (flights, stay…), something to pack, or an itinerary item.
+    A packing row with no `trip_id` is part of Marcus's usual packing list. An itinerary item with a time becomes a ghost
+    block in Navigation (`block_id`) that he confirms. A remove hides it."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client_id: str = Field(default="", index=True)
+    trip_id: Optional[int] = Field(default=None, index=True)
+    kind: str = Field(default="packing", index=True, max_length=20)
+    title: str = Field(default="", max_length=160)
+    done: bool = False
+    on: Optional[date] = None
+    at_time: str = Field(default="", max_length=5)
+    end_time: str = Field(default="", max_length=5)
+    place: str = Field(default="", max_length=160)
+    cost_cents: Optional[int] = None
+    ref: str = Field(default="", max_length=120)
+    notes: str = Field(default="", max_length=1000)
+    sort: int = 0
+    block_id: Optional[int] = None
+    archived: bool = False
+    created_at: datetime = Field(default_factory=now_utc)
+    updated_at: datetime = Field(default_factory=now_utc)
+    tags: str = ""
+    source: str = "phone"

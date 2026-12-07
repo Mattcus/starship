@@ -36,6 +36,12 @@ struct QuartersRoomView: View {
                         } else {
                             Card { Text("Pull down to load the kids.").foregroundStyle(Theme.Palette.textSecondary) }
                         }
+                    case .trips:
+                        if let trips = screen.trips {
+                            QuartersTripsView(loader: loader, trips: trips)
+                        } else {
+                            Card { Text("Pull down to load trips.").foregroundStyle(Theme.Palette.textSecondary) }
+                        }
                     case .home:
                         if let home = screen.home {
                             QuartersHomeView(loader: loader, home: home)
@@ -115,6 +121,8 @@ struct QuartersRoomView: View {
                                     section = .people
                                 } else if item.section == "partner" {
                                     section = .partner
+                                } else if item.section == "trips" {
+                                    section = .trips
                                 } else if let row = screen.admin.first(where: { $0.id == item.id }) {
                                     editing = row
                                 }
@@ -128,7 +136,7 @@ struct QuartersRoomView: View {
                                 .foregroundStyle(item.overdue ? Theme.Palette.badge : Theme.Palette.textSecondary)
                         }
                         Spacer()
-                        if item.kind != "warranty" {
+                        if item.kind != "warranty" && item.section != "trips" {
                         Button { pressingDone(item) } label: {
                             Label("Done", systemImage: "checkmark")
                                 .font(Theme.Font.caption)
@@ -215,6 +223,8 @@ struct QuartersRoomView: View {
         case "gathering": "fork.knife"
         case "datenight": "heart.fill"
         case "breakday": "sun.max.fill"
+        case "trip": "airplane"
+        case "packing": "suitcase.fill"
         case "birthday", "anniversary", "other": QuartersPeopleView.symbol(item.kind)
         default: AdminRow.symbol(item.kind)
         }
@@ -283,7 +293,7 @@ struct QuartersRoomView: View {
 }
 
 enum QuartersSection: String, CaseIterable, Identifiable {
-    case pressing, home, people, partner, kids, admin
+    case pressing, home, people, partner, kids, trips, admin
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -291,6 +301,7 @@ enum QuartersSection: String, CaseIterable, Identifiable {
         case .people: "People"
         case .partner: "Date night"
         case .kids: "Kids"
+        case .trips: "Trips"
         case .home: "Home"
         case .admin: "Life admin"
         }
@@ -302,6 +313,7 @@ enum QuartersSection: String, CaseIterable, Identifiable {
         case .people: "person.2"
         case .partner: "heart"
         case .kids: "figure.and.child.holdinghands"
+        case .trips: "airplane"
         case .admin: "doc.text"
         }
     }
