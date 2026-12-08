@@ -17,11 +17,20 @@ struct AvatarView: View {
     }
 }
 
+/// The bust's layers, back to front. The app draws them all; the art export (`docs/art-assets.md`) draws
+/// one at a time so each part can be redrawn by hand.
+nonisolated enum AvatarLayer: String, CaseIterable, Sendable {
+    case backdrop, hairBack, top, neck, ears, head, beard, cheeks, eyes, brows, nose, moustache, mouth, goatee,
+         hairFront, eyewear, headwear
+}
+
 /// The drawing, in a 1×1 square scaled to the view. Layers go back to front.
 struct AvatarPainter {
     let spec: AvatarSpec
     let expression: AvatarExpression
     let backdrop: Color?
+    /// Which layers to draw. Everything, except when exporting the art one part at a time.
+    var layers: Set<AvatarLayer> = Set(AvatarLayer.allCases)
 
     private typealias A = Theme.Avatar
 
@@ -74,28 +83,33 @@ struct AvatarPainter {
 
         // Backdrop
         if let backdrop {
-            fill(Circle().path(in: R(0, 0, 1, 1)), backdrop)
+            if layers.contains(.backdrop) { fill(Circle().path(in: R(0, 0, 1, 1)), backdrop) }
             c.clip(to: Circle().path(in: R(0, 0, 1, 1)))
         }
 
         // Hair behind the head
+        if layers.contains(.hairBack) {
         switch hair {
         case "afro": fill(Circle().path(in: R(0.5 - 0.33, hy - 0.10, 0.66, 0.62)), hairColour)
         case "long": fill(rounded(R(hx - 0.05, hy - 0.02, hw + 0.10, 0.84 - hy), 0.15), hairColour)
         case "bob": fill(rounded(R(hx - 0.05, hy - 0.02, hw + 0.10, hh * 0.80), 0.14), hairColour)
         default: break
         }
+        }
 
         // Hood behind the shoulders
-        if spec.collar == "hoodie" {
+        if layers.contains(.top), spec.collar == "hoodie" {
             fill(ellipse(R(0.24, 0.70, 0.52, 0.20)), cloth)
             fill(ellipse(R(0.24, 0.70, 0.52, 0.20)), A.shade.opacity(0.22))
         }
 
         // Neck, then shoulders
         let neck = R(0.43, chinY - 0.06, 0.14, 0.84 - (chinY - 0.06))
-        fill(Path(neck), skin)
-        fill(Path(neck), A.shade.opacity(0.12))
+        if layers.contains(.neck) {
+            fill(Path(neck), skin)
+            fill(Path(neck), A.shade.opacity(0.12))
+        }
+        if layers.contains(.top) {
         var shoulders = Path()
         shoulders.move(to: P(0.04, 1.02))
         shoulders.addQuadCurve(to: P(0.30, 0.80), control: P(0.06, 0.82))
@@ -160,17 +174,21 @@ struct AvatarPainter {
         default:
             neckOpening(0.075)
         }
+        }
 
         // Ears and head
-        for x in [hx - 0.035, hx + hw - 0.025] {
-            let ear = ellipse(R(x, eyeY - 0.045, 0.06, 0.10))
-            fill(ear, skin)
-            fill(ear, A.shade.opacity(0.10))
+        if layers.contains(.ears) {
+            for x in [hx - 0.035, hx + hw - 0.025] {
+                let ear = ellipse(R(x, eyeY - 0.045, 0.06, 0.10))
+                fill(ear, skin)
+                fill(ear, A.shade.opacity(0.10))
+            }
         }
-        fill(headPath, skin)
+        if layers.contains(.head) { fill(headPath, skin) }
 
         // Stubble and beard sit on the jaw
         let jaw = R(0, eyeY + 0.075, 1, 1)
+        if layers.contains(.beard) {
         switch spec.facialHair {
         case "stubble":
             fill(headPath, hairColour.opacity(0.28), within: jaw)
@@ -180,9 +198,10 @@ struct AvatarPainter {
             fill(ellipse(R(0.5 - 0.065, mouthY - 0.03, 0.13, 0.06)), skin)
         default: break
         }
+        }
 
         // Cheeks
-        if expression == .happy, spec.facialHair != "beard" {
+        if layers.contains(.cheeks), expression == .happy, spec.facialHair != "beard" {
             for side in [-1.0, 1.0] as [CGFloat] {
                 fill(ellipse(R(0.5 + side * eyeDX - 0.03, eyeY + 0.06, 0.06, 0.03)), A.blush.opacity(0.35))
             }
@@ -190,7 +209,7 @@ struct AvatarPainter {
 
         // Eyes
         let e: CGFloat = 0.042 * (expression == .surprised ? 1.2 : 1)
-        for side in [-1.0, 1.0] as [CGFloat] {
+        for side in [-1.0, 1.0] as [CGFloat] where layers.contains(.eyes) {
             let x = 0.5 + side * eyeDX
             let white: CGRect = switch spec.eyes {
             case "almond": R(x - e * 1.3, eyeY - e * 0.75, e * 2.6, e * 1.5)
@@ -221,7 +240,7 @@ struct AvatarPainter {
         case "arched": 0.016
         default: 0.019
         }
-        for side in [-1.0, 1.0] as [CGFloat] {
+        for side in [-1.0, 1.0] as [CGFloat] where layers.contains(.brows) {
             let x = 0.5 + side * eyeDX
             let inner = x - side * 0.05, outer = x + side * 0.05
             let innerY = browY + (expression == .focused ? 0.022 : 0)
@@ -239,13 +258,14 @@ struct AvatarPainter {
         var nose = Path()
         nose.move(to: P(0.49, eyeY + 0.07))
         nose.addQuadCurve(to: P(0.502, eyeY + 0.105), control: P(0.528, eyeY + 0.10))
-        stroke(nose, A.shade.opacity(0.28), 0.012)
+        if layers.contains(.nose) { stroke(nose, A.shade.opacity(0.28), 0.012) }
 
-        if spec.facialHair == "moustache" {
+        if layers.contains(.moustache), spec.facialHair == "moustache" {
             fill(rounded(R(0.5 - 0.07, mouthY - 0.045, 0.14, 0.032), 0.016), hairColour)
         }
 
         // Mouth
+        if layers.contains(.mouth) {
         switch expression {
         case .happy:
             var smile = Path()
@@ -265,13 +285,14 @@ struct AvatarPainter {
             line.addQuadCurve(to: P(0.5 + 0.045, mouthY), control: P(0.5, mouthY + 0.018))
             stroke(line, A.mouth, 0.013)
         }
+        }
 
-        if spec.facialHair == "goatee" {
+        if layers.contains(.goatee), spec.facialHair == "goatee" {
             fill(rounded(R(0.5 - 0.035, mouthY + 0.035, 0.07, max(0.03, min(0.07, chinY - mouthY - 0.02))), 0.02), hairColour)
         }
 
         // Hair in front: a cap of hair above the hairline, then each style's extras
-        if hair != "none" && hair != "mohawk" {
+        if layers.contains(.hairFront), hair != "none" && hair != "mohawk" {
             let hairline = hy + hh * (hair == "buzz" ? 0.16 : hair == "afro" ? 0.22 : 0.24)
             let top = hair == "buzz" ? ellipse(R(hx - 0.006, hy - 0.012, hw + 0.012, hh * 0.7))
                                      : ellipse(R(hx - 0.018, hy - 0.035, hw + 0.036, hh * 0.75))
@@ -298,11 +319,12 @@ struct AvatarPainter {
             default: break
             }
         }
-        if hair == "mohawk" {
+        if layers.contains(.hairFront), hair == "mohawk" {
             fill(rounded(R(0.5 - 0.04, hy - 0.09, 0.08, hh * 0.36), 0.04), hairColour)
         }
 
         // Eyewear
+        if layers.contains(.eyewear) {
         switch spec.eyewear {
         case "round", "square":
             for side in [-1.0, 1.0] as [CGFloat] {
@@ -339,9 +361,11 @@ struct AvatarPainter {
             stroke(bridge, A.ink, 0.012)
         default: break
         }
+        }
 
         // Headwear
         let hat = cloth == A.colour(A.cloth, "white") ? A.colour(A.cloth, "navy") : cloth
+        guard layers.contains(.headwear) else { return }
         switch spec.headwear {
         case "cap":
             fill(ellipse(R(hx - 0.03, hy - 0.06, hw + 0.06, hh * 0.8)), hat, within: R(0, 0, 1, hy + hh * 0.28))

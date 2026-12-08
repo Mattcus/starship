@@ -307,7 +307,7 @@ struct CarouselView: View {
 
 /// The top rim of the ship's hull: smooth dark metal curving round the drum, a fine line of light along
 /// its lower edge, and small vents that slide past as the building turns.
-private struct Roof: View {
+struct Roof: View {
     let turn: Double
     let sides: Int
 

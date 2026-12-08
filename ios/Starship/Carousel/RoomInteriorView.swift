@@ -45,59 +45,81 @@ struct RoomInteriorView: View {
     // MARK: The room's shell
 
     private func shell(back r: CGRect) -> some View {
-        let colour = colour, glow = glow, pattern = WallPattern.of(room.key)
+        let colour = colour, glow = glow, key = room.key
         return Canvas { context, size in
-            let w = size.width, h = size.height
-            let tl = CGPoint(x: r.minX, y: r.minY), tr = CGPoint(x: r.maxX, y: r.minY)
-            let bl = CGPoint(x: r.minX, y: r.maxY), br = CGPoint(x: r.maxX, y: r.maxY)
-            func quad(_ points: [CGPoint]) -> Path {
-                var path = Path()
-                path.addLines(points)
-                path.closeSubpath()
-                return path
-            }
-            func stroke(_ from: CGPoint, _ to: CGPoint, _ colour: Color, _ width: CGFloat) {
-                var path = Path()
-                path.move(to: from)
-                path.addLine(to: to)
-                context.stroke(path, with: .color(colour), lineWidth: width)
-            }
+            Self.paintShell(context, size: size, back: r, colour: colour, glow: glow, key: key)
+        }
+    }
 
-            // Ceiling, side walls, floor, back wall
-            context.fill(quad([.zero, CGPoint(x: w, y: 0), tr, tl]), with: .color(Theme.Palette.ceiling))
-            context.fill(quad([.zero, tl, bl, CGPoint(x: 0, y: h)]), with: .linearGradient(
-                Gradient(colors: [Theme.Palette.wallShade, Theme.Palette.wall]), startPoint: .zero, endPoint: CGPoint(x: r.minX, y: 0)))
-            context.fill(quad([CGPoint(x: w, y: 0), tr, br, CGPoint(x: w, y: h)]), with: .linearGradient(
-                Gradient(colors: [Theme.Palette.wallShade, Theme.Palette.wall]), startPoint: CGPoint(x: w, y: 0), endPoint: CGPoint(x: r.maxX, y: 0)))
-            let floor = quad([CGPoint(x: 0, y: h), CGPoint(x: w, y: h), br, bl])
-            context.fill(floor, with: .color(Theme.Palette.floor))
+    /// The empty room: ceiling, walls, floor, the back wall's pattern and the lights. `parts` lets the art
+    /// export draw the shell and the back-wall pattern apart (`docs/art-assets.md`).
+    static func paintShell(_ context: GraphicsContext, size: CGSize, back r: CGRect, colour: Color, glow: Double, key: String,
+                           parts: Set<ShellPart> = Set(ShellPart.allCases)) {
+        let pattern = WallPattern.of(key)
+        let w = size.width, h = size.height
+        let tl = CGPoint(x: r.minX, y: r.minY), tr = CGPoint(x: r.maxX, y: r.minY)
+        let bl = CGPoint(x: r.minX, y: r.maxY), br = CGPoint(x: r.maxX, y: r.maxY)
+        func quad(_ points: [CGPoint]) -> Path {
+            var path = Path()
+            path.addLines(points)
+            path.closeSubpath()
+            return path
+        }
+        func stroke(_ from: CGPoint, _ to: CGPoint, _ colour: Color, _ width: CGFloat) {
+            var path = Path()
+            path.move(to: from)
+            path.addLine(to: to)
+            context.stroke(path, with: .color(colour), lineWidth: width)
+        }
+
+        let floor = quad([CGPoint(x: 0, y: h), CGPoint(x: w, y: h), br, bl])
+        // Ceiling, side walls, floor, back wall
+        if parts.contains(.surfaces) {
+        context.fill(quad([.zero, CGPoint(x: w, y: 0), tr, tl]), with: .color(Theme.Palette.ceiling))
+        context.fill(quad([.zero, tl, bl, CGPoint(x: 0, y: h)]), with: .linearGradient(
+            Gradient(colors: [Theme.Palette.wallShade, Theme.Palette.wall]), startPoint: .zero, endPoint: CGPoint(x: r.minX, y: 0)))
+        context.fill(quad([CGPoint(x: w, y: 0), tr, br, CGPoint(x: w, y: h)]), with: .linearGradient(
+            Gradient(colors: [Theme.Palette.wallShade, Theme.Palette.wall]), startPoint: CGPoint(x: w, y: 0), endPoint: CGPoint(x: r.maxX, y: 0)))
+        context.fill(floor, with: .color(Theme.Palette.floor))
+        }
+        if parts.contains(.lights) {
             context.fill(floor, with: .linearGradient(Gradient(colors: [colour.opacity(0.22 * glow), colour.opacity(0)]),
                                                       startPoint: CGPoint(x: 0, y: r.maxY), endPoint: CGPoint(x: 0, y: h)))
+        }
+        if parts.contains(.surfaces) {
             context.fill(Path(r), with: .linearGradient(Gradient(colors: [Theme.Palette.wall, Theme.Palette.wallShade]),
                                                        startPoint: tl, endPoint: bl))
+        }
 
-            // The back wall's own pattern, so each room feels like its own place
+        // The back wall's own pattern, so each room feels like its own place
+        if parts.contains(.pattern) {
             var wall = context
             wall.clip(to: Path(r))
             pattern.draw(in: wall, rect: r, colour: colour, glow: glow)
-            // Cove light washing down the back wall from the ceiling
-            context.fill(Path(CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height * 0.4)), with: .linearGradient(
-                Gradient(colors: [colour.opacity(0.3 * glow), colour.opacity(0)]), startPoint: tl, endPoint: CGPoint(x: r.minX, y: r.minY + r.height * 0.4)))
-
-            // Floor seams running back to the wall
-            for step in 1..<4 {
-                let t = CGFloat(step) / 4
-                stroke(CGPoint(x: r.minX + r.width * t, y: r.maxY), CGPoint(x: w * t, y: h), Theme.Palette.seamLight, 1)
-            }
-            // The room's edges, and lines of light where the ceiling and floor meet the walls
-            for (from, to) in [(CGPoint.zero, tl), (CGPoint(x: w, y: 0), tr), (CGPoint(x: 0, y: h), bl), (CGPoint(x: w, y: h), br)] {
-                stroke(from, to, Theme.Palette.seam, 1)
-            }
-            stroke(.zero, tl, colour.opacity(0.45 * glow), 1.5)
-            stroke(CGPoint(x: w, y: 0), tr, colour.opacity(0.45 * glow), 1.5)
-            stroke(tl, tr, colour.opacity(0.95 * glow), 2.5)
-            stroke(bl, br, colour.opacity(0.6 * glow), 1.5)
         }
+        // Cove light washing down the back wall from the ceiling
+        if parts.contains(.lights) {
+        context.fill(Path(CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height * 0.4)), with: .linearGradient(
+            Gradient(colors: [colour.opacity(0.3 * glow), colour.opacity(0)]), startPoint: tl, endPoint: CGPoint(x: r.minX, y: r.minY + r.height * 0.4)))
+
+        }
+
+        // Floor seams running back to the wall
+        if parts.contains(.surfaces) {
+        for step in 1..<4 {
+            let t = CGFloat(step) / 4
+            stroke(CGPoint(x: r.minX + r.width * t, y: r.maxY), CGPoint(x: w * t, y: h), Theme.Palette.seamLight, 1)
+        }
+        // The room's edges, and lines of light where the ceiling and floor meet the walls
+        for (from, to) in [(CGPoint.zero, tl), (CGPoint(x: w, y: 0), tr), (CGPoint(x: 0, y: h), bl), (CGPoint(x: w, y: h), br)] {
+            stroke(from, to, Theme.Palette.seam, 1)
+        }
+        }
+        guard parts.contains(.lights) else { return }
+        stroke(.zero, tl, colour.opacity(0.45 * glow), 1.5)
+        stroke(CGPoint(x: w, y: 0), tr, colour.opacity(0.45 * glow), 1.5)
+        stroke(tl, tr, colour.opacity(0.95 * glow), 2.5)
+        stroke(bl, br, colour.opacity(0.6 * glow), 1.5)
     }
 
     private func furniture(back: CGRect) -> some View {
@@ -110,8 +132,11 @@ struct RoomInteriorView: View {
     }
 }
 
+/// The empty room's parts, so the art export can draw them apart.
+nonisolated enum ShellPart: CaseIterable, Sendable { case surfaces, pattern, lights }
+
 /// Where the back wall sits inside the opening; it slides opposite the turn to give the room depth.
-private struct BackWall {
+struct BackWall {
     let rect: CGRect
 
     init(size: CGSize, parallax: CGFloat) {
