@@ -1,5 +1,7 @@
 # Hand-made art: every asset, and what to watch for
 
+**Keep this list current.** Any change that adds, removes or changes something drawn (a room, furniture, a crew option, a decoration, a garment kind, a character icon) updates the counts here in the same change (see `CLAUDE.md`).
+
 What Marcus would need to draw to replace all of Starship's graphics with his own style (vector, e.g. Illustrator), and what could break. **Not scheduled**: this is for later, once the building is done. Also relevant to a product version (`docs/future-product.md`): original art makes it distinctive and avoids licensing questions.
 
 ## How the art works today
@@ -100,6 +102,19 @@ About **190 pieces** for a full custom look (icons 15–35, building and rooms ~
 11. **Dark backgrounds.** Everything sits on near-black navy, so check contrast. Dark outlines may disappear.
 12. **Animation later.** If rooms or crew should move (blinking, breathing, a steaming mug), Rive is already approved (`CLAUDE.md`). Drawing in separate parts now keeps that possible.
 13. **Nothing else is affected.** The web app and the Scriptable widget don't use this art. The Watch app only uses colours and its icon. Accessibility labels come from code, so they don't change.
+
+## File size and speed
+
+Not a worry for this kind of art.
+
+- **Size.** A flat vector piece like a hat or a chair is usually 2–20 KB as an SVG, so about 190 pieces come to roughly 1–4 MB before Xcode compresses them. For comparison, the app's own code is already several MB, and most App Store apps are 50–200 MB.
+- **What Xcode does with them.** With "Preserve Vector Data" switched on in the asset catalog, Xcode keeps the vector and also makes sharp ready-drawn versions for the phone's screen. Each phone only downloads the versions for its own screen.
+- **Speed.** The app already draws each room from a few dozen shapes, many times a second while the carousel turns. Drawing your pieces instead is about the same work, and the app can draw each room or crew face once and reuse it.
+- **What does make files heavy or slow:**
+  - Textured, brush-like or hand-sketched strokes become thousands of tiny points in an SVG. They can reach hundreds of KB per piece and draw slowly.
+  - For texture (paper grain, pencil shading), use one small, tile-able PNG overlay shared across pieces rather than vector texture.
+  - Clean up before export: simplify paths (Object › Path › Simplify), and in the SVG export options use 2 decimal places and "Minify".
+- **SVG or PNG.** SVG is smaller and stays sharp at any size for flat, shape-based art. PNG only wins for painterly or heavily textured art, and then it needs 2× and 3× versions for different screens.
 
 ## A sensible order, when the time comes
 
