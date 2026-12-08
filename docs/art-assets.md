@@ -1,8 +1,38 @@
 # Hand-made art: every asset, and what to watch for
 
-**Keep this list current.** Any change that adds, removes or changes something drawn (a room, furniture, a crew option, a decoration, a garment kind, a character icon) updates the counts here in the same change (see `CLAUDE.md`).
+**Keep this list current.** Any change that adds, removes or changes something drawn (a room, furniture, a crew option, a decoration, a garment kind, a character icon) updates the counts here and the art export (`ios/StarshipTests/ArtExport.swift`) in the same change (see `CLAUDE.md`).
 
 What Marcus would need to draw to replace all of Starship's graphics with his own style (vector, e.g. Illustrator), and what could break. **Not scheduled**: this is for later, once the building is done. Also relevant to a product version (`docs/future-product.md`): original art makes it distinctive and avoids licensing questions.
+
+## The working file: Starship Art Library.ai
+
+Marcus's Illustrator file with every piece of today's art laid out to redraw. It lives in **iCloud Drive › Starship Art › Starship Art Library.ai**, so it's backed up and isn't in git.
+
+- **One artboard per piece, named as its finished file** (the gold name above it, e.g. `crew-hair-afro-front`). That's 150 pieces to draw, in sections: Icons, The building, Rooms, Decorations, Crew, Wardrobe. Similar pieces sit together, so duplicating one hair style to start the next is easy.
+- **The YOUR ART layer starts as an editable copy of today's art.** Edit it in place or start fresh. The untouched originals are on the hidden "Current art" layer for comparison.
+- **Pieces that go together share a board size and lining-up box** (an invisible "registration (keep)" rectangle the size of the artboard), so they stack exactly. Room pieces are 400×600, crew parts 400×400 and clothes 300×660.
+- **Crew parts, room pieces, decorations and clothes are Illustrator symbols.** Double-click one to edit it, and every preview using it updates live:
+  - "all together" boards for each room: shell, back wall, the app's lights and furniture;
+  - four "mix and match" crew looks;
+  - three outfits on the mannequin.
+- **Templates sit under the art:**
+  - rooms: the back wall, vanishing lines, depth lines and the keep-clear spots (live display, crew, two decoration spots);
+  - crew: a faint plain bust and all four head outlines;
+  - clothes: the faint mannequin.
+- **Swatches** hold every colour in use. Key colours the app recolours (Skin, Hair, Top, Backdrop, Cloth, the room colours) have their own groups: draw those parts flat in exactly that colour.
+- **References** are things the app draws itself, for context only:
+  - each room's soft lights;
+  - the clothing look options (sleeves, necklines, fit, length, patterns);
+  - a sheet of all ~200 built-in icons;
+  - a whole building section.
+
+  The soft lights and the building section are pictures, because their fades can't be exported as vectors.
+- **Rebuilding it** (when the app's art changes):
+  1. `art/tools/export-current-art.sh` exports every piece as a vector PDF into `art/current/` (git-ignored).
+  2. In Illustrator, File › Scripts › Other Script… runs `art/tools/build-illustrator-library.jsx`.
+
+  It never overwrites the library: a new build is saved with the date in its name, and new or changed boards can be copied across.
+- **Export (later):** once the app can load files (the art hook), hide every layer except YOUR ART and export the gold-named artboards as SVG. A script for this comes with the art hook. Symbols may need expanding for Xcode, which the script will handle.
 
 ## How the art works today
 
@@ -12,7 +42,7 @@ What Marcus would need to draw to replace all of Starship's graphics with his ow
 
 ## The full list
 
-Rough counts; "pieces" means separate drawings, each on its own artboard.
+"Pieces" means separate drawings, each on its own artboard in the library. **150 in all** (14 icons, 4 building, 27 room, 8 decorations, 66 crew, 31 wardrobe).
 
 ### 1. App and icons
 
@@ -28,9 +58,9 @@ Rough counts; "pieces" means separate drawings, each on its own artboard.
 
 | Asset | Count | Notes |
 |---|---|---|
-| Building pieces | ~4 | Roof, the hull band between rooms, the dividers, and the name plate frame. |
+| Building pieces | 4 | Roof, the hull band between rooms, the dividers, and the name plate frame. |
 | Room shell | 1 shared, plus 13 back walls | Ceiling, side walls and floor are shared; each room has its own back-wall pattern. |
-| Furniture | ~40 pieces across 13 rooms | About 2–5 each. Today: Bridge console with screens and a chair; Navigation's round table with the projection; Studio desk, screens and speaker; Comms desk, panels and dish; the Vault counter and gold bars; Gym weight rack and dumbbell; Kitchen counter; Wardrobe mirror and rail; Quarters bed with pillows and blanket; Rec Room sofa area and table; Observatory telescope and plants; Library shelves and books; Shuttle pieces. Shared helpers (chair, plant, screen) can be drawn once and reused. |
+| Furniture | 13 boards (one per room), ~40 pieces in all | About 2–5 each. Today: Bridge console with screens and a chair; Navigation's round table with the projection; Studio desk, screens and speaker; Comms desk, panels and dish; the Vault counter and gold bars; Gym weight rack and dumbbell; Kitchen counter; Wardrobe mirror and rail; Quarters bed with pillows and blanket; Rec Room sofa area and table; Observatory telescope and plants; Library shelves and books; Shuttle pieces. Shared helpers (chair, plant, screen) can be drawn once and reused. |
 | Decorations (trophy rewards) | 8 | Plant, lamp, rug, trophy, globe, beanbag, fish tank, neon sign. Placed front left or back right in any room. |
 
 ### 3. Crew (the bust builder)
@@ -40,9 +70,9 @@ Colours are applied by the app (8 skin tones, 10 hair colours, 9 top colours, 8 
 | Part | Pieces | Notes |
 |---|---|---|
 | Head shapes | 4 | Oval, round, square, long. Includes ears. |
-| Neck and shoulders | 1 | |
+| Neck | 1 | Shoulders come with each top. |
 | Tops (collars) | 6 | Crew neck, V-neck, uniform, hoodie, turtleneck, flight jacket (a trophy look). |
-| Hair | 9 styles, ~13 pieces | Buzz, short, side part, curly, bob, long, bun, mohawk, afro. Bob, long and afro need a piece behind the head and one in front. |
+| Hair | 9 styles, 12 pieces | Buzz, short, side part, curly, bob, long, bun, mohawk, afro. Bob, long and afro need a piece behind the head and one in front. |
 | Eyes | 4 styles × 4 expressions = 16 | Round, almond, sleepy, wide; neutral, happy, focused, surprised. Or 4 eyes plus expression overlays. |
 | Brows | 4 | Straight, arched, thick, thin (the app tilts them for expressions). |
 | Mouths | 4 | One per expression. |
@@ -51,27 +81,27 @@ Colours are applied by the app (8 skin tones, 10 hair colours, 9 top colours, 8 
 | Eyewear | 5 | Round, square, visor, monocle, star shades (trophy). |
 | Headwear | 7 | Cap, beanie, headset, beret, captain's hat, crown, space helmet (the last three are trophies). |
 | Backdrop circle | 1 | |
-| **Total** | **~70 pieces** | |
+| **Total** | **66 pieces** | |
 
 ### 4. Wardrobe mannequin
 
 The outfit figure is built from settings (kind, sleeves, neckline, fit, length, pattern and exact colour), so hand-drawing every combination isn't realistic. Two options:
 
 - **Keep it drawn by the app** and just restyle it (line weight, shading, colours) to match. Least work.
-- **Draw it in parts**, about 40 pieces:
-  - the mannequin (head, body, hands);
-  - sleeves: none, short and long;
-  - necklines: crew, V, collar, hood, turtleneck and lapel;
-  - lengths: short, regular and long;
-  - bottoms: jeans, trackpants, chinos and trousers, and shorts;
-  - shoes: sneakers, boots and dress shoes;
-  - patterns: stripes, check and print, as tile-able overlays.
+- **Draw it in parts:** 31 pieces in the library.
+  - The mannequin (head, body and hands, with plain base clothes).
+  - Each kind in its usual look:
+    - tops (8): T-shirt, shirt, polo, long sleeve, jumper, hoodie, singlet, other;
+    - bottoms (6): jeans, trousers, chinos, shorts, trackpants, other;
+    - one-pieces (4): overalls, jumpsuit, suit, other;
+    - outer layers (6): jacket, coat, raincoat, blazer, vest, other;
+    - shoes (6): sneakers, runners, boots, dress shoes, sandals, other.
 
-  The app would still do the colours and fit widths.
+  The app still does the colours, patterns, fit and length. The library's reference boards show what each look option changes (sleeves, necklines, fit, length, patterns). An "art hook" for clothes would need those as separate pieces or rules, decided then.
 
-### Rough total
+### Total
 
-About **190 pieces** for a full custom look (icons 15–35, building and rooms ~65, crew ~70, Wardrobe ~40), or about **150** if the Wardrobe stays drawn by the app.
+**150 pieces** for a full custom look, as laid out in the library: 14 icons, 4 building, 27 room, 8 decorations, 66 crew and 31 wardrobe. That's about 120 if the Wardrobe stays drawn by the app, plus any extra character icons chosen from the ~200 built-in ones.
 
 ## What could break, and what to consider when drawing
 

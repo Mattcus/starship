@@ -19,7 +19,7 @@ struct BuildingSection: View {
             VStack(spacing: 0) {
                 HullBand(colour: colour, lit: lit).frame(height: band)
                 HStack(spacing: 0) {
-                    Divider().frame(width: divider)
+                    HullDivider().frame(width: divider)
                     RoomInteriorView(room: room, dayPart: dayPart, parallax: parallax, showsData: abs(parallax) < 0.5)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.window, style: .continuous))
                         .overlay(
@@ -33,7 +33,7 @@ struct BuildingSection: View {
                         )
                         .overlay(alignment: .topTrailing) { Badge(count: room.glance?.badge ?? 0).padding(Theme.Space.s + 2) }
                         .zoomSource(id: room.key, in: zoom)
-                    Divider().frame(width: divider)
+                    HullDivider().frame(width: divider)
                 }
                 .background(Theme.Palette.hull)
                 Nameplate(room: room, colour: colour).frame(height: base)
@@ -52,7 +52,7 @@ struct BuildingSection: View {
 }
 
 /// The hull above each room: brushed dark metal with one fine line of light in the room's colour.
-private struct HullBand: View {
+struct HullBand: View {
     let colour: Color
     let lit: Bool
 
@@ -71,7 +71,7 @@ private struct HullBand: View {
 }
 
 /// The slim frame between neighbouring rooms.
-private struct Divider: View {
+struct HullDivider: View {
     var body: some View {
         LinearGradient(colors: [Theme.Palette.hullShade, Theme.Palette.hull, Theme.Palette.hullShade],
                        startPoint: .leading, endPoint: .trailing)
@@ -80,7 +80,7 @@ private struct Divider: View {
 }
 
 /// Below each room: its icon and name on a plate.
-private struct Nameplate: View {
+struct Nameplate: View {
     let room: RoomSummary
     let colour: Color
 

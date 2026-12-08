@@ -90,22 +90,26 @@ struct FigurePainter {
     let c: GraphicsContext
     let s: CGFloat
     let outfit: FigureOutfit
+    /// Draw the mannequin itself. Off only when exporting the clothes one piece at a time (`docs/art-assets.md`).
+    var mannequin = true
 
     private typealias A = Theme.Avatar
     private var skin: Color { Theme.Clothing.mannequin }
 
     func paint() {
-        head()
-        body()
-        if let shoes = outfit.shoes { drawShoes(shoes) } else { bareFeet() }
+        if mannequin {
+            head()
+            body()
+        }
+        if let shoes = outfit.shoes { drawShoes(shoes) } else if mannequin { bareFeet() }
         let piece = outfit.onePiece
-        if outfit.top == nil, piece == nil || piece?.kind == "overalls" { baseTop() }
-        if outfit.bottom == nil, piece == nil { baseShorts() }
+        if mannequin, outfit.top == nil, piece == nil || piece?.kind == "overalls" { baseTop() }
+        if mannequin, outfit.bottom == nil, piece == nil { baseShorts() }
         if let bottom = outfit.bottom { drawBottom(bottom) }
         if let top = outfit.top { drawTop(top) }
         if let piece { drawOnePiece(piece) }
         if let outer = outfit.outer { drawOuter(outer) }
-        hands()
+        if mannequin { hands() }
     }
 
     // MARK: Helpers

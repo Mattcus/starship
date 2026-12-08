@@ -65,7 +65,7 @@ docs/        Specs, decisions log, data model.
 - One folder per feature: `Carousel/`, `Bridge/`, `Rooms/<Room>/`, `Crew/`, `Core/` (API client, cache, auth, design system).
 - Design tokens live in `Core/Design/` — colours, type, spacing, corner radii. No hard-coded colours in views.
 - Every screen must render from cache with no network (show a small "last updated" stamp).
-- Anything drawn (rooms, furniture, decorations, crew look options, garment kinds, character icons): when it's added, removed or changed, update the asset list in `docs/art-assets.md` in the same change. Marcus may replace all the art with his own later.
+- Anything drawn (rooms, furniture, decorations, crew look options, garment kinds, character icons): when it's added, removed or changed, update the asset list in `docs/art-assets.md` and the art export (`ios/StarshipTests/ArtExport.swift`) in the same change. Marcus may replace all the art with his own later.
 
 ## Things Marcus has decided (don't re-ask)
 

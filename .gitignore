@@ -20,3 +20,7 @@ __pycache__/
 backend/preview/
 backend/logs/
 backend/media/
+
+# Exported current art for the Illustrator library (regenerate with art/tools/export-current-art.sh)
+art/current/
+.build-art/

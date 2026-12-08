@@ -2,6 +2,12 @@
 
 Where things stand, so any Claude session can pick up without the earlier chats. Update this at the end of each working session.
 
+## 2026-12-09: Art library for hand-made art
+
+- Marcus's Illustrator working file, **iCloud Drive › Starship Art › Starship Art Library.ai**, with every piece of today's art (150 pieces, 210 artboards with templates, references and previews) laid out to redraw. How it works and how to rebuild it: `docs/art-assets.md`.
+- The app's drawing code can now draw crew parts, room parts and clothes one at a time, for the export. The room screens and Wardrobe mirror mix their colour wash into the glass instead of laying it on top. That looks the same and exports cleanly.
+- Tests: iPhone 185 passed (the export runs only when asked). The app looks unchanged in the simulator.
+
 ## 2026-12-08: Catch-up slice E: Reduce Motion and larger text (D44)
 
 - With Reduce Motion on, the carousel snaps one room per swipe without spinning, the milestone celebration just fades in, and the breathing circle glows instead of growing.

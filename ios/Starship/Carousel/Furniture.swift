@@ -85,11 +85,13 @@ nonisolated struct Sketch {
                     width: rect.width * 1.1, height: max(6, rect.height * 0.16)), Theme.Palette.roomShadow.opacity(0.35))
     }
 
-    /// A screen: dark glass with a soft wash of the room's colour.
+    /// A screen: dark glass with a soft wash of the room's colour. The wash is mixed into the glass rather than
+    /// laid over it, so it looks the same and also exports cleanly to vector art (`docs/art-assets.md`).
     func screen(_ rect: CGRect) {
         rounded(rect, 3, Theme.Palette.hullShade)
+        let glass = Theme.Palette.hullShade
         context.fill(Path(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerRadius: 2), with: .linearGradient(
-            Gradient(colors: [accent.opacity(0.55 * glow), accent.opacity(0.12 * glow)]),
+            Gradient(colors: [glass.mix(with: accent, by: 0.55 * glow, in: .device), glass.mix(with: accent, by: 0.12 * glow, in: .device)]),
             startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
         for row in 1...2 {
             let y = rect.minY + rect.height * CGFloat(row) / 3.4
@@ -300,7 +302,8 @@ nonisolated enum Furniture {
                                 height: h * 0.27 * k.scale(0.02))
             k.rounded(mirror.insetBy(dx: -3, dy: -3), mirror.width / 2, Theme.Palette.hullShade)
             k.context.fill(Path(roundedRect: mirror, cornerRadius: mirror.width / 2), with: .linearGradient(
-                Gradient(colors: [Theme.Palette.metal.opacity(0.55), Theme.Palette.hull]), startPoint: CGPoint(x: mirror.minX, y: mirror.minY),
+                Gradient(colors: [Theme.Palette.hullShade.mix(with: Theme.Palette.metal, by: 0.55, in: .device), Theme.Palette.hull]),
+                startPoint: CGPoint(x: mirror.minX, y: mirror.minY),
                 endPoint: CGPoint(x: mirror.maxX, y: mirror.maxY)))
             k.box(u0: 0.36, u1: 0.54, t: 0.6, height: 0.05, body: Theme.Palette.fabric, top: accent.opacity(0.7))
 
